@@ -23,6 +23,8 @@ export async function startCampaign(o: { title: string; subject: string; fromNam
   const row = await db.newsletter.create({
     data: {
       title: o.title,
+      // Sin slug, Mongo choca con el índice único (ya hay otra campaña con slug null).
+      slug: `${o.title}-${Date.now()}`,
       subject: o.subject,
       status: "SENT",
       sentAt: new Date(),
