@@ -10,8 +10,8 @@ describe("grabaciones del club", () => {
   it("el HLS vive en la carpeta de video del club (la que acepta gs y sirve el proxy)", () => {
     expect(hlsPrefixFor("c1", "r1")).toBe("fixtergeek/videos/club/c1/r1/hls");
   });
-  it("lista cuando llega el storyboard, que la caja sube al final", () => {
-    expect(readyMarkerKey("fixtergeek/videos/club/c1/r1/hls")).toBe("fixtergeek/videos/club/c1/r1/storyboard/storyboard.vtt");
+  it("lista en cuanto llega el master, que la caja sube con la primera calidad", () => {
+    expect(readyMarkerKey("fixtergeek/videos/club/c1/r1/hls")).toBe("fixtergeek/videos/club/c1/r1/hls/master.m3u8");
   });
   it("uploading pasa a ready cuando el MP4 ya está en el bucket", () => {
     expect(nextStatus({ status: "uploading", endedAt }, true)).toBe("ready");

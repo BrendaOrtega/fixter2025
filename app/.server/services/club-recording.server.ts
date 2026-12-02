@@ -19,7 +19,9 @@
 //                caja para sola a los 3 min sin nadie, y también al llegar al tope de minutos de su
 //                plan (`lastStop` en su `/rec/state`); la siguiente carga del club lo detecta y pide
 //                el HLS de ese archivo (`reconcile`).
-//   ready      → ya está `storyboard/storyboard.vtt`, que la caja sube DESPUÉS de todo el HLS.
+//   ready      → ya está `hls/master.m3u8`. Desde el 1-dic la caja lo sube en cuanto está el 1080p
+//                (con el póster antes) y lo resube al llegar 720p, 480p y subtítulos: el video se ve
+//                al minuto, no a la hora. El storyboard llega al final.
 //   failed     → 12 h sin llegar; el anfitrión tiene «Reintentar».
 // Sólo a miembros se les entrega la URL del proxy HLS firmada (`~/.server/hls`).
 import { db } from "~/.server/db";
@@ -41,9 +43,9 @@ export function hlsPrefixFor(communityId: string, recordingId: string) {
   return `fixtergeek/videos/club/${communityId}/${recordingId}/hls`;
 }
 
-/** El storyboard se sube al final de todo: si está, el HLS completo ya llegó. */
+/** El master: la caja lo sube en cuanto hay una calidad reproducible (publicación progresiva). */
 export function readyMarkerKey(prefix: string) {
-  return `${prefix.replace(/\/hls$/, "")}/storyboard/storyboard.vtt`;
+  return `${prefix.replace(/\/$/, "")}/master.m3u8`;
 }
 
 /** uploading → ready si ya está el marcador; → failed si se pasó del plazo. */
