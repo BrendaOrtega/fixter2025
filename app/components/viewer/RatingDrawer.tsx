@@ -96,7 +96,7 @@ export function RatingDrawer({
         // el navegador lo compone por encima de sus hermanos aunque tengan
         // mayor z-index, así que la hoja salía atenuada detrás de su propio
         // fondo.
-        className="fixed inset-0 bg-dark/60"
+        className="fixed inset-0 bg-background/60"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}

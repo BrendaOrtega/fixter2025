@@ -386,7 +386,7 @@ export const TranscriptPanel = ({
 
       {/* Fondo opaco y borde: sin ellos, en ventanas bajas el aviso se leía ENCIMA de
           la última línea de la transcripción, porque no tapa nada por sí solo. */}
-      <p className="shrink-0 border-t border-gray-700/50 bg-dark pt-2 text-[11px] leading-tight text-gray-600">
+      <p className="shrink-0 border-t border-gray-700/50 bg-background pt-2 text-[11px] leading-tight text-gray-600">
         Transcripción automática: puede tener errores.
       </p>
     </div>

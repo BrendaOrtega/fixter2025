@@ -336,7 +336,7 @@ export const VideoPlayer = ({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}
-            className="absolute bottom-24 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-dark/95 py-2 pl-4 pr-2 shadow-xl backdrop-blur"
+            className="absolute bottom-24 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-background/95 py-2 pl-4 pr-2 shadow-xl backdrop-blur"
           >
             <button
               type="button"

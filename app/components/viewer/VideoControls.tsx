@@ -97,7 +97,7 @@ const Menu = ({
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 8 }}
-        className="scrollbar-sutil absolute bottom-full right-0 mb-2 max-h-64 w-56 overflow-y-auto rounded-xl border border-white/10 bg-dark/95 p-1 shadow-xl backdrop-blur"
+        className="scrollbar-sutil absolute bottom-full right-0 mb-2 max-h-64 w-56 overflow-y-auto rounded-xl border border-white/10 bg-background/95 p-1 shadow-xl backdrop-blur"
       >
         {children}
       </motion.div>
@@ -553,7 +553,7 @@ export const VideoControls = ({
             style={{ left: posicionGlobo(), width: tile ? tile.w : ANCHO_GLOBO }}
             >
               <div
-                className="overflow-hidden rounded-xl border-2 border-brand-500 bg-dark/95 backdrop-blur"
+                className="overflow-hidden rounded-xl border-2 border-brand-500 bg-background/95 backdrop-blur"
                 // El resplandor de marca es lo que lo despega del video: sin él, sobre una
                 // imagen clara el globo se pierde.
                 style={{
@@ -595,7 +595,7 @@ export const VideoControls = ({
               </div>
 
               {/* La punta, para que el globo señale el punto exacto de la barra. */}
-              <div className="mx-auto -mt-[7px] h-3 w-3 rotate-45 border-b-2 border-r-2 border-brand-500 bg-dark" />
+              <div className="mx-auto -mt-[7px] h-3 w-3 rotate-45 border-b-2 border-r-2 border-brand-500 bg-background" />
             </motion.div>
           )}
         </AnimatePresence>

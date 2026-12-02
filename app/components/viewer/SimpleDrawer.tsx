@@ -99,7 +99,7 @@ export const Drawer = ({
           // Sin `backdrop-filter`: un elemento con blur se vuelve backdrop root
           // y Chrome lo compone por encima de sus hermanos aunque tengan mayor
           // z-index, así que el propio cajón salía atenuado detrás de su fondo.
-          className="fixed inset-0 bg-dark/70"
+          className="fixed inset-0 bg-background/70"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
