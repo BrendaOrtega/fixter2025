@@ -763,7 +763,15 @@ export default function CommunityAdmin({ loaderData }: Route.ComponentProps) {
       current="admin"
       navProps={(view) => ({ href: `/comunidad/${community.slug}${CLUB_TABS[view]}` })}
     >
-      <SectionHead title="Administrar club" />
+      <SectionHead
+        title="Administrar club"
+        action={
+          // Videopodcast del club (2-dic-2026): se crea o se administra en /podcast/…
+          <a href={`/podcast/nuevo?comunidad=${community.slug}`} className={btnGhost}>
+            Crea el podcast del club
+          </a>
+        }
+      />
       <nav aria-label="Secciones del panel" className="flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[#232D33] bg-[#141B20] px-3 lg:px-5">
         {tabs.map(([key, text]) => (
           <button

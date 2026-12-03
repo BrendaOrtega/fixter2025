@@ -40,9 +40,23 @@ export default [
   route("comunidad/:slug/quiz", "routes/comunidad.$slug.quiz.ts"), // quiz en vivo: estado y controles (recurso, sin UI)
   route("comunidad/:slug/quiz/lanzar", "routes/comunidad.$slug.quiz-lanzar.tsx"), // lanzar un quiz fuera de una llamada
   route("comunidad/:slug/evento/:file", "routes/comunidad.$slug.evento.$file.ts"), // .ics de un evento
+  // Videopodcasts de la comunidad (2-dic-2026): hosting propio tipo Omny/Acast con feed RSS en video.
+  ...prefix("podcast", [
+    index("routes/podcast.tsx"),
+    route("nuevo", "routes/podcast.nuevo.tsx"), // crear el podcast de una comunidad
+    route(":show", "routes/podcast.$show.tsx"),
+    route(":show/feed.xml", "routes/podcast.$show.feed.ts"),
+    route(":show/cover.jpg", "routes/podcast.$show.cover.ts"),
+    route(":show/admin", "routes/podcast.$show.admin.tsx"), // panel del anfitrión
+    route(":show/admin/upload", "routes/podcast.$show.admin.upload.ts"), // PUT firmado a Tigris
+    route(":show/:ep", "routes/podcast.$show.$ep.tsx"),
+    route(":show/:ep/media.mp4", "routes/podcast.$show.$ep.media.ts"), // enclosure: 302 firmado
+    route(":show/:ep/:asset", "routes/podcast.$show.$ep.asset.ts"), // thumb.jpg, chapters.json, transcript.vtt
+  ]),
   route("newsletters", "routes/newsletters.tsx"), // redirect → /secuencias
   route("newsletter", "routes/newsletter.tsx"), // redirect → /secuencias
   route("guides", "routes/guides.tsx"),
+  route("guides/videopodcast", "routes/guides.videopodcast.tsx"), // guía: publica tu videopodcast
   route("tutoriales", "routes/tutoriales.tsx"),
   route("tutoriales/*", "routes/tutoriales.$.tsx"), // redirect legacy → /tutoriales
   route("audio-demo", "routes/audio-demo.tsx"),

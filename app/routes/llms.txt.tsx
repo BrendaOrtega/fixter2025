@@ -1,4 +1,5 @@
 import { db } from "~/.server/db";
+import { formatDuration, visibleEpisodes } from "~/.server/podcast.server";
 
 /**
  * `/llms.txt` — el mapa del sitio para modelos de lenguaje (llmstxt.org).
@@ -117,6 +118,29 @@ export const loader = async () => {
   lineas.push("## Artículos recientes", "");
   for (const p of posts) {
     lineas.push(`- [${p.title}](${SITE}/blog/${p.slug})`);
+  }
+
+  // Videopodcasts de la comunidad: cada show con su feed RSS y los episodios ya publicados.
+  const shows = await db.podcastShow.findMany({ include: { episodes: true }, orderBy: { createdAt: "asc" } });
+  if (shows.length) {
+    lineas.push("", "## Podcasts de la comunidad", "");
+    lineas.push(
+      "FixterGeek aloja videopodcasts de sus comunidades, con un feed RSS en video que Apple Podcasts y",
+      `Spotify leen directo. Guía para publicar uno: ${SITE}/guides/videopodcast`,
+      ""
+    );
+    for (const show of shows) {
+      lineas.push(`### ${show.title}`, "");
+      lineas.push(`- **URL**: ${SITE}/podcast/${show.slug}`);
+      lineas.push(`- **Feed RSS**: ${SITE}/podcast/${show.slug}/feed.xml`);
+      if (show.spotifyUrl) lineas.push(`- **Spotify**: ${show.spotifyUrl}`);
+      if (show.appleUrl) lineas.push(`- **Apple Podcasts**: ${show.appleUrl}`);
+      lineas.push(`- **De qué trata**: ${show.description.replace(/\s+/g, " ").trim()}`);
+      for (const ep of visibleEpisodes(show.episodes)) {
+        lineas.push(`  - [${ep.title}](${SITE}/podcast/${show.slug}/${ep.slug}) · ${formatDuration(ep.durationSec)}`);
+      }
+      lineas.push("");
+    }
   }
 
   lineas.push(

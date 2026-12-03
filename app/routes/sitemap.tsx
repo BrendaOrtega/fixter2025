@@ -1,5 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { db } from "~/.server/db";
+import { escapeXml } from "~/lib/podcast/feed";
+import { visibleEpisodes } from "~/.server/podcast.server";
 
 // Helper para formatear fecha ISO correctamente
 const formatDate = (date: Date | null | undefined): string => {
@@ -53,8 +55,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   });
 
   const cursoPorId = new Map(courses.map((c) => [c.id, c.slug]));
-  const escapar = (t: string) =>
-    t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
   const videoItems = videos.flatMap((v) => {
     const cursoSlug = v.courseIds.map((id) => cursoPorId.get(id)).find(Boolean);
@@ -63,15 +63,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return [
       [
         `<url>`,
-        `<loc>${escapar(loc)}</loc>`,
+        `<loc>${escapeXml(loc)}</loc>`,
         `<lastmod>${formatDate(v.updatedAt)}</lastmod>`,
         `<changefreq>monthly</changefreq>`,
         `<priority>0.8</priority>`,
         `<video:video>`,
-        `<video:thumbnail_loc>${escapar(v.poster || `${baseUrl}/cover.png`)}</video:thumbnail_loc>`,
-        `<video:title>${escapar(v.title)}</video:title>`,
-        `<video:description>${escapar((v.description || v.title).slice(0, 2000))}</video:description>`,
-        `<video:player_loc>${escapar(loc)}</video:player_loc>`,
+        `<video:thumbnail_loc>${escapeXml(v.poster || `${baseUrl}/cover.png`)}</video:thumbnail_loc>`,
+        `<video:title>${escapeXml(v.title)}</video:title>`,
+        `<video:description>${escapeXml((v.description || v.title).slice(0, 2000))}</video:description>`,
+        `<video:player_loc>${escapeXml(loc)}</video:player_loc>`,
         ...(v.duration
           ? [`<video:duration>${Math.round(Number(v.duration) * 60)}</video:duration>`]
           : []),
@@ -81,6 +81,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       ].join(""),
     ];
   });
+
+  // Videopodcasts de la comunidad: el show y sus episodios ya publicados.
+  const shows = await db.podcastShow.findMany({ include: { episodes: true } });
+  const podcastItems = shows.flatMap((show) => [
+    `<url><loc>${baseUrl}/podcast/${show.slug}</loc><lastmod>${formatDate(show.updatedAt)}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
+    ...visibleEpisodes(show.episodes).map(
+      (ep) =>
+        `<url><loc>${escapeXml(`${baseUrl}/podcast/${show.slug}/${ep.slug}`)}</loc><lastmod>${formatDate(ep.publishAt)}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>`
+    ),
+  ]);
 
   // Posts del blog
   const postItems = allPosts.map((post) => {
@@ -118,6 +128,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     { path: "/pong", priority: "0.6", changefreq: "monthly" },
     // Otras páginas
     { path: "/faq", priority: "0.5", changefreq: "monthly" },
+    { path: "/podcast", priority: "0.7", changefreq: "weekly" },
+    { path: "/guides/videopodcast", priority: "0.6", changefreq: "monthly" },
     { path: "/subscribe", priority: "0.4", changefreq: "yearly" },
   ];
 
@@ -141,6 +153,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ...postItems,
     ...courseItems,
     ...videoItems,
+    ...podcastItems,
     `</urlset>`,
   ];
 
