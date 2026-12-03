@@ -15,7 +15,9 @@ import {
   CommunityModelSection,
   ClubWallPreview,
   CreatorCommunitiesBand,
+  PodcastHomeSection,
   type HomeClub,
+  type HomePodcast,
 } from "./home/club-sections";
 import { WebinarBar } from "~/components/common/WebinarBar";
 import { CallBoxesSection } from "~/components/community/CallBoxes";
@@ -178,16 +180,52 @@ async function loadHomeClub(): Promise<HomeClub | null> {
   }
 }
 
+/** El videopodcast de la comunidad para la home; `null` si todavía no hay show. */
+async function loadHomePodcast(): Promise<HomePodcast | null> {
+  try {
+    const { db } = await import("~/.server/db");
+    const { coverUrl, visibleEpisodes } = await import("~/.server/podcast.server");
+    const show = await db.podcastShow.findUnique({ where: { slug: "usando-ghosty-ia" }, include: { episodes: true } });
+    if (!show) return null;
+    const latest = visibleEpisodes(show.episodes)[0];
+    const next = show.episodes
+      .filter((e) => e.status === "ready" && e.publishAt.getTime() > Date.now())
+      .sort((a, b) => a.publishAt.getTime() - b.publishAt.getTime())[0];
+    const ep = latest ?? next;
+    return {
+      slug: show.slug,
+      title: show.title,
+      description: show.description,
+      cover: show.coverKey ? coverUrl(show) : null,
+      spotifyUrl: show.spotifyUrl,
+      appleUrl: show.appleUrl,
+      episode: ep
+        ? {
+            slug: ep.slug,
+            title: ep.title,
+            publishAt: ep.publishAt.toISOString(),
+            published: ep === latest,
+            thumb: ep.thumbnailKey ? `/podcast/${show.slug}/${ep.slug}/thumb.jpg` : null,
+          }
+        : null,
+    };
+  } catch (e) {
+    console.error("[home] podcast:", e);
+    return null;
+  }
+}
+
 // esto es para prerender, si no: evitar.
 export const loader = async ({ request }: Route.LoaderArgs) => {
   const user = await getUserOrNull(request);
   const isAdmin = user?.role === "ADMIN";
 
-  return { isAdmin, club: await loadHomeClub() };
+  const [club, podcast] = await Promise.all([loadHomeClub(), loadHomePodcast()]);
+  return { isAdmin, club, podcast };
 };
 
 export default function Page({ loaderData }: Route.ComponentProps) {
-  const { isAdmin, club } = loaderData || {};
+  const { isAdmin, club, podcast } = loaderData || {};
 
   useEffect(() => {
     window.scrollTo({
@@ -223,6 +261,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
           <ClubIncludedSection />
           <CommunityModelSection />
           <CallBoxesSection />
+          {podcast && <PodcastHomeSection podcast={podcast} />}
           <ClubWallPreview club={club} />
           <CreatorCommunitiesBand />
         </>

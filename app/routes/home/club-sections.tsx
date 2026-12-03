@@ -587,3 +587,62 @@ export function CreatorCommunitiesBand() {
     </section>
   );
 }
+
+export type HomePodcast = {
+  slug: string;
+  title: string;
+  description: string;
+  cover: string | null;
+  spotifyUrl: string | null;
+  appleUrl: string | null;
+  /** El último episodio publicado o, si todavía no sale ninguno, el próximo programado. */
+  episode: { slug: string; title: string; publishAt: string; published: boolean; thumb: string | null } | null;
+};
+
+const podcastDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Mexico_City" });
+
+/** Podcast de la comunidad (2-dic-2026): la portada del show, su último episodio y las plataformas. */
+export function PodcastHomeSection({ podcast }: { podcast: HomePodcast }) {
+  const href = `/podcast/${podcast.slug}`;
+  const ep = podcast.episode;
+  return (
+    <section className="mx-auto max-w-7xl px-4 py-20 md:px-[5%] xl:px-0">
+      <div className="grid items-center gap-10 rounded-3xl border border-[#232D33] bg-[#141B20] p-6 md:grid-cols-[300px_1fr] md:p-10">
+        {podcast.cover && (
+          <Link to={href} className="mx-auto block w-56 md:w-full">
+            <img src={podcast.cover} alt={`Portada de ${podcast.title}`} loading="lazy" className="w-full rounded-2xl" />
+          </Link>
+        )}
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-widest text-[#85DDCB]">Podcast de la comunidad</span>
+          <h2 className="mt-2 text-3xl font-bold text-[#F2F5F4] md:text-4xl">{podcast.title}</h2>
+          <p className="mt-3 max-w-2xl text-[#9AA7AA]">{podcast.description}</p>
+          {ep && (
+            <Link to={ep.published ? `${href}/${ep.slug}` : href} className="mt-5 block max-w-2xl rounded-2xl border border-[#232D33] bg-[#0E1317] p-4 transition hover:border-[#85DDCB]/50">
+              <p className="text-sm text-[#8DCF6E]" suppressHydrationWarning>
+                {ep.published ? "Último episodio" : `El primer episodio sale el ${podcastDate(ep.publishAt)} a las 10 am`}
+              </p>
+              <p className="mt-1 font-semibold text-[#F2F5F4]">{ep.title}</p>
+            </Link>
+          )}
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Link to={href} className="inline-flex items-center rounded-full bg-[#85DDCB] px-5 py-2.5 text-sm font-semibold text-[#0E1317] hover:bg-[#8DCF6E]">
+              Escucha {podcast.title}
+            </Link>
+            {podcast.spotifyUrl && (
+              <a href={podcast.spotifyUrl} target="_blank" rel="noreferrer" className="rounded-full border border-[#8DCF6E]/50 px-4 py-2 text-sm font-semibold text-[#8DCF6E] hover:bg-[#8DCF6E]/10">
+                Escúchalo en Spotify
+              </a>
+            )}
+            {podcast.appleUrl && (
+              <a href={podcast.appleUrl} target="_blank" rel="noreferrer" className="rounded-full border border-[#85DDCB]/50 px-4 py-2 text-sm font-semibold text-[#85DDCB] hover:bg-[#85DDCB]/10">
+                Escúchalo en Apple Podcasts
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
