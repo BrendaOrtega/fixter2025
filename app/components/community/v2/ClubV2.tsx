@@ -85,7 +85,8 @@ export function ClubV2(data: ClubData) {
       canMod={canMod}
       eventOpen={!!event?.open}
       recordingCount={recordingCount}
-      podcastHref={data.podcasts?.[0]?.path ?? null}
+      // Con show: su página. Sin show: sólo el anfitrión lo ve, para darlo de alta.
+      podcastHref={data.podcasts?.[0]?.path ?? (canMod ? `/comunidad/${community.slug}/podcast/nuevo` : null)}
       current={view}
       navProps={navProps}
     >

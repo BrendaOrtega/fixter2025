@@ -106,6 +106,11 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       photoURL: avatarUrlFor(user),
     },
     recordingCount: recordings.filter((r) => !r.hidden && r.status === "ready").length,
+    // Menú «Podcast»: el primer show del club o, si aún no tiene, la pantalla para crearlo.
+    podcastHref: await db.podcastShow
+      .findFirst({ where: { communityId: community.id }, orderBy: { createdAt: "asc" }, select: { slug: true } })
+      .then((s) => `/comunidad/${community.slug}/podcast/${s ? `${s.slug}/admin` : "nuevo"}`)
+      .catch(() => `/comunidad/${community.slug}/podcast/nuevo`),
     // Mundo: los cartuchos del registro y cuál está activo en este club.
     world: {
       active: activeCartridge(community.id),
@@ -739,7 +744,7 @@ const CLUB_TABS: Record<View, string> = { world: "", wall: "?tab=wall", events: 
 const TABS: Tab[] = ["transmision", "calendario", "grabaciones", "invitados", "miembros", "mundo", "quizzes"];
 
 export default function CommunityAdmin({ loaderData }: Route.ComponentProps) {
-  const { community, me, live, recordingCount, events, recordings, invites, callDays, members, quiz, world } = loaderData;
+  const { community, me, live, recordingCount, podcastHref, events, recordings, invites, callDays, members, quiz, world } = loaderData;
   const result = useActionData<{ ok?: string; error?: string }>();
   // La pestaña vive en `?tab=`: se puede ligar directo («Editar» de la próxima llamada → calendario).
   const [params, setParams] = useSearchParams();
@@ -760,6 +765,7 @@ export default function CommunityAdmin({ loaderData }: Route.ComponentProps) {
       me={me}
       canMod
       recordingCount={recordingCount}
+      podcastHref={podcastHref}
       current="admin"
       navProps={(view) => ({ href: `/comunidad/${community.slug}${CLUB_TABS[view]}` })}
     >
