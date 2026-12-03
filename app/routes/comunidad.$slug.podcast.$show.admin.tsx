@@ -1,13 +1,22 @@
-// `/podcast/:show/admin`: el panel del anfitrión del podcast (Omny/Acast en chico). Datos del show,
-// portada, episodios con subida directa a Tigris (PUT firmado, hasta 5 GB) y descargas de 30 días.
-// Lo usa el dueño del show, el dueño de su comunidad o un ADMIN.
+// `/comunidad/:slug/podcast/:show/admin`: el panel del anfitrión del podcast (Omny/Acast en chico).
+// Datos del show, portada, imagen para compartir, episodios con subida directa a Tigris (PUT firmado,
+// hasta 5 GB) y descargas de 30 días. Lo usa el dueño de la comunidad o un ADMIN.
 import { useState, type ReactNode } from "react";
 import { Form, useActionData, useNavigation, useRevalidator } from "react-router";
-import type { Route } from "./+types/podcast.$show.admin";
+import type { Route } from "./+types/comunidad.$slug.podcast.$show.admin";
 import { db } from "~/.server/db";
 import { Switch } from "~/components/common/Switch";
 import { CopyFeedButton, publishDate } from "~/components/podcast/PodcastUi";
-import { coverUrl, downloadStats, feedUrl, formatDuration, requireShowManager } from "~/.server/podcast.server";
+import {
+  coverUrl,
+  downloadStats,
+  feedUrl,
+  formatDuration,
+  ogImageUrl,
+  requireShowManager,
+  showPath,
+} from "~/.server/podcast.server";
+import { OG_IMAGE_SIZE, THUMB_SIZE } from "~/lib/podcast/seo";
 import { PODCAST_APP_LABELS, type PodcastApp } from "~/lib/podcast/user-agent";
 
 export const meta = () => [{ title: "Administrar podcast | FixterGeek" }, { name: "robots", content: "noindex" }];
@@ -16,25 +25,29 @@ export const meta = () => [{ title: "Administrar podcast | FixterGeek" }, { name
 const toCdmxInput = (d: Date) => new Date(d.getTime() - 6 * 3600e3).toISOString().slice(0, 16);
 const fromCdmxInput = (v: string) => new Date(`${v}:00-06:00`);
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const RESERVED = new Set(["admin", "feed.xml", "cover.jpg", "upload"]);
+const RESERVED = new Set(["admin", "feed.xml", "cover.jpg", "og.jpg", "upload"]);
 
 export const loader = async ({ request, params }: Route.LoaderArgs) => {
-  const { show } = await requireShowManager(request, params.show);
+  const { show, ref, community } = await requireShowManager(request, params.slug, params.show);
   const stats = await downloadStats(show.episodes.map((e) => e.id));
   const now = Date.now();
   return {
     show: {
       slug: show.slug,
+      path: showPath(ref),
+      club: { slug: community.slug, name: community.name },
       title: show.title,
       description: show.description,
       author: show.author,
+      hostName: show.hostName ?? "",
       ownerEmail: show.ownerEmail,
       category: show.category,
       explicit: show.explicit,
       spotifyUrl: show.spotifyUrl ?? "",
       appleUrl: show.appleUrl ?? "",
-      cover: show.coverKey ? coverUrl(show) : null,
-      feed: feedUrl(show.slug),
+      cover: show.coverKey ? coverUrl(ref, show) : null,
+      og: show.ogImageKey ? ogImageUrl(ref, show) : null,
+      feed: feedUrl(ref),
     },
     episodes: show.episodes.map((e) => ({
       id: e.id,
@@ -63,10 +76,10 @@ export const loader = async ({ request, params }: Route.LoaderArgs) => {
   };
 };
 
-type Kind = "media" | "thumb" | "transcript" | "cover";
+type Kind = "media" | "thumb" | "transcript" | "cover" | "og";
 
 export const action = async ({ request, params }: Route.ActionArgs) => {
-  const { show } = await requireShowManager(request, params.show);
+  const { show } = await requireShowManager(request, params.slug, params.show);
   const form = await request.formData();
   const intent = String(form.get("intent"));
   const text = (k: string) => String(form.get(k) ?? "").trim();
@@ -81,6 +94,7 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
         title,
         description,
         author: text("author") || show.author,
+        hostName: text("hostName") || null,
         ownerEmail: text("ownerEmail") || show.ownerEmail,
         category: text("category") || "Technology",
         explicit: form.get("explicit") === "on",
@@ -152,16 +166,16 @@ function Label({ text, children }: { text: string; children: ReactNode }) {
   );
 }
 
-/** Lee la duración del video en el navegador, antes de subirlo. */
-const videoDuration = (file: File) =>
-  new Promise<number>((resolve) => {
+/** Lee la duración y las medidas del video en el navegador, antes de subirlo. */
+const videoMeta = (file: File) =>
+  new Promise<{ duration: number; width: number; height: number }>((resolve) => {
     const v = document.createElement("video");
     v.preload = "metadata";
     v.onloadedmetadata = () => {
       URL.revokeObjectURL(v.src);
-      resolve(Number.isFinite(v.duration) ? v.duration : 0);
+      resolve({ duration: Number.isFinite(v.duration) ? v.duration : 0, width: v.videoWidth, height: v.videoHeight });
     };
-    v.onerror = () => resolve(0);
+    v.onerror = () => resolve({ duration: 0, width: 0, height: 0 });
     v.src = URL.createObjectURL(file);
   });
 
@@ -179,13 +193,14 @@ const imageSize = (file: File) =>
 
 /** Sube un archivo con PUT firmado y barra de progreso; al terminar avisa al servidor. */
 function Uploader({
-  slug,
+  base,
   kind,
   episodeId,
   accept,
   label,
 }: {
-  slug: string;
+  /** Ruta del show (`/comunidad/:slug/podcast/:show`). */
+  base: string;
   kind: Kind;
   episodeId?: string;
   accept: string;
@@ -198,7 +213,7 @@ function Uploader({
   const callAction = async (body: Record<string, string>) => {
     const fd = new FormData();
     for (const [k, v] of Object.entries(body)) fd.set(k, v);
-    const res = await fetch(`/podcast/${slug}/admin/upload`, { method: "POST", body: fd });
+    const res = await fetch(`${base}/admin/upload`, { method: "POST", body: fd });
     return (await res.json()) as { putUrl?: string; error?: string; ok?: string };
   };
 
@@ -212,7 +227,16 @@ function Uploader({
         return;
       }
     }
-    const durationSec = kind === "media" ? await videoDuration(file) : 0;
+    // Lo que se declara en `og:image:width/height` tiene que ser la medida real de la imagen.
+    const exact = kind === "og" ? OG_IMAGE_SIZE : kind === "thumb" ? THUMB_SIZE : null;
+    if (exact) {
+      const { w, h } = await imageSize(file);
+      if (w !== exact.width || h !== exact.height) {
+        setMessage(`La imagen mide ${w}×${h}. Súbela de ${exact.width}×${exact.height} px.`);
+        return;
+      }
+    }
+    const video = kind === "media" ? await videoMeta(file) : { duration: 0, width: 0, height: 0 };
     const contentType =
       file.type || (kind === "media" ? "video/mp4" : kind === "transcript" ? "text/vtt" : "image/jpeg");
     const signed = await callAction({ intent: "upload-url", kind, episodeId: episodeId ?? "" });
@@ -239,7 +263,9 @@ function Uploader({
       intent: "upload-done",
       kind,
       episodeId: episodeId ?? "",
-      durationSec: String(durationSec),
+      durationSec: String(video.duration),
+      width: String(video.width),
+      height: String(video.height),
     });
     setMessage(done.ok ?? done.error ?? null);
     revalidator.revalidate();
@@ -270,7 +296,7 @@ export default function PodcastAdmin({ loaderData }: Route.ComponentProps) {
 
   return (
     <main className="mx-auto max-w-5xl px-4 pb-20 pt-32 md:px-[5%] md:pt-40 xl:px-0">
-      <a href={`/podcast/${show.slug}`} className="text-sm font-semibold text-[#85DDCB] hover:underline">
+      <a href={show.path} className="text-sm font-semibold text-[#85DDCB] hover:underline">
         ← Ve la página pública del podcast
       </a>
       <h1 className="mt-3 text-3xl font-bold text-[#F2F5F4]">Administrar «{show.title}»</h1>
@@ -282,7 +308,7 @@ export default function PodcastAdmin({ loaderData }: Route.ComponentProps) {
         <h2 className="text-lg font-semibold text-[#F2F5F4]">Feed y distribución</h2>
         <p className="mt-1 break-all font-mono text-sm text-[#9AA7AA]">{show.feed}</p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <CopyFeedButton slug={show.slug} label="Copia la liga del feed" />
+          <CopyFeedButton url={show.feed} label="Copia la liga del feed" />
           <a href="https://podcastsconnect.apple.com/my-podcasts/new-feed" target="_blank" rel="noreferrer" className={ghost}>
             Manda el feed a Apple Podcasts Connect
           </a>
@@ -316,12 +342,24 @@ export default function PodcastAdmin({ loaderData }: Route.ComponentProps) {
       <section className={`${card} mt-6 grid gap-6 md:grid-cols-[200px_1fr]`}>
         <div>
           {show.cover ? (
-            <img src={show.cover} alt="Portada del show" className="w-full rounded-xl border border-[#232D33]" />
+            <img src={show.cover} alt={`Portada del videopodcast ${show.title}`} className="w-full rounded-xl border border-[#232D33]" />
           ) : (
             <p className="rounded-xl border border-dashed border-[#232D33] p-6 text-center text-sm text-[#7C8A8E]">El show todavía no tiene portada.</p>
           )}
           <div className="mt-3">
-            <Uploader slug={show.slug} kind="cover" accept="image/jpeg,image/png" label="Sube la portada" />
+            <Uploader base={show.path} kind="cover" accept="image/jpeg,image/png" label="Sube la portada" />
+          </div>
+          {/* La imagen que sale al compartir el show en WhatsApp, Facebook, LinkedIn y X. */}
+          <div className="mt-5">
+            {show.og && (
+              <img src={show.og} alt={`Imagen para compartir del videopodcast ${show.title}`} className="w-full rounded-xl border border-[#232D33]" />
+            )}
+            <p className="mt-2 text-xs text-[#7C8A8E]">
+              Imagen para compartir: {OG_IMAGE_SIZE.width}×{OG_IMAGE_SIZE.height} px. Sin ella, las redes usan la portada cuadrada.
+            </p>
+            <div className="mt-2">
+              <Uploader base={show.path} kind="og" accept="image/jpeg,image/png" label="Sube la imagen para compartir" />
+            </div>
           </div>
         </div>
         <Form method="post" className="grid gap-3">
@@ -333,8 +371,11 @@ export default function PodcastAdmin({ loaderData }: Route.ComponentProps) {
             <textarea name="description" defaultValue={show.description} rows={4} className={field} required />
           </Label>
           <div className="grid gap-3 md:grid-cols-2">
-            <Label text="Autor">
+            <Label text="Autor (el nombre del club o del equipo)">
               <input name="author" defaultValue={show.author} className={field} />
+            </Label>
+            <Label text="Quién conduce el show (vacío = tu nombre de perfil)">
+              <input name="hostName" defaultValue={show.hostName} className={field} />
             </Label>
             <Label text="Correo del dueño (Apple lo usa para verificar)">
               <input name="ownerEmail" type="email" defaultValue={show.ownerEmail} className={field} />
@@ -384,9 +425,9 @@ export default function PodcastAdmin({ loaderData }: Route.ComponentProps) {
                 {e.hasTranscript ? " · con transcripción" : ""}
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
-                <Uploader slug={show.slug} kind="media" episodeId={e.id} accept="video/mp4" label={e.hasMedia ? "Reemplaza el video" : "Sube el video MP4"} />
-                <Uploader slug={show.slug} kind="thumb" episodeId={e.id} accept="image/jpeg,image/png" label="Sube la miniatura" />
-                <Uploader slug={show.slug} kind="transcript" episodeId={e.id} accept=".vtt,text/vtt" label="Sube la transcripción VTT" />
+                <Uploader base={show.path} kind="media" episodeId={e.id} accept="video/mp4" label={e.hasMedia ? "Reemplaza el video" : "Sube el video MP4"} />
+                <Uploader base={show.path} kind="thumb" episodeId={e.id} accept="image/jpeg,image/png" label={`Sube la miniatura (${THUMB_SIZE.width}×${THUMB_SIZE.height})`} />
+                <Uploader base={show.path} kind="transcript" episodeId={e.id} accept=".vtt,text/vtt" label="Sube la transcripción VTT" />
               </div>
               <details className="mt-3">
                 <summary className="cursor-pointer text-sm text-[#85DDCB]">Edita el episodio</summary>

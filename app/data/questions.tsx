@@ -58,12 +58,12 @@ const questions = [
   {
     question: "¿Puedo publicar mi podcast en FixterGeek?",
     answer:
-      "Sí. Si tienes una comunidad en FixterGeek, desde el panel del club creas tu videopodcast: subes cada episodio en video, programas su fecha y FixterGeek lo aloja con su página pública, su feed RSS y las descargas de cada episodio. La guía completa está en fixtergeek.com/guides/videopodcast.",
+      "Sí. Si tienes una comunidad en FixterGeek, desde el panel del club creas uno o varios videopodcasts, que viven dentro de tu comunidad: subes cada episodio en video, programas su fecha y FixterGeek lo aloja con su página pública, su feed RSS y las descargas de cada episodio. La guía completa está en fixtergeek.com/guides/videopodcast.",
   },
   {
     question: "¿Cómo llego a Apple Podcasts y Spotify con mi podcast?",
     answer:
-      "Tu podcast tiene un feed RSS en video, por ejemplo fixtergeek.com/podcast/tu-podcast/feed.xml. Ese feed se pega una sola vez en Apple Podcasts Connect y en Spotify for Creators; desde ahí, cada episodio nuevo llega solo a las dos plataformas en su fecha de publicación.",
+      "Tu podcast tiene un feed RSS en video, por ejemplo fixtergeek.com/comunidad/tu-club/podcast/tu-podcast/feed.xml. Ese feed se pega una sola vez en Apple Podcasts Connect y en Spotify for Creators; desde ahí, cada episodio nuevo llega solo a las dos plataformas en su fecha de publicación.",
   },
 ];
 

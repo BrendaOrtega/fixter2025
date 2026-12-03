@@ -1,7 +1,8 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { db } from "~/.server/db";
 import { escapeXml } from "~/lib/podcast/feed";
-import { visibleEpisodes } from "~/.server/podcast.server";
+import { clubSlugsFor, coverUrl, episodeUrl, mediaUrl, ogImageUrl, showUrl, visibleEpisodes } from "~/.server/podcast.server";
+import { metaDescription } from "~/lib/podcast/seo";
 
 // Helper para formatear fecha ISO correctamente
 const formatDate = (date: Date | null | undefined): string => {
@@ -82,15 +83,45 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ];
   });
 
-  // Videopodcasts de la comunidad: el show y sus episodios ya publicados.
+  // Videopodcasts: cada show dentro de su comunidad, con su imagen, y cada episodio publicado con
+  // su `video:video` (miniatura, MP4 y duración) para los resultados de video de Google.
   const shows = await db.podcastShow.findMany({ include: { episodes: true } });
-  const podcastItems = shows.flatMap((show) => [
-    `<url><loc>${baseUrl}/podcast/${show.slug}</loc><lastmod>${formatDate(show.updatedAt)}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
-    ...visibleEpisodes(show.episodes).map(
-      (ep) =>
-        `<url><loc>${escapeXml(`${baseUrl}/podcast/${show.slug}/${ep.slug}`)}</loc><lastmod>${formatDate(ep.publishAt)}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>`
-    ),
-  ]);
+  const clubs = await clubSlugsFor(shows);
+  const podcastItems = shows.flatMap((show) => {
+    const club = clubs.get(show.communityId);
+    if (!club || club.unlisted) return [];
+    const ref = { club: club.slug, slug: show.slug };
+    const image = show.ogImageKey ? ogImageUrl(ref, show) : show.coverKey ? coverUrl(ref, show) : null;
+    return [
+      [
+        `<url><loc>${escapeXml(showUrl(ref))}</loc><lastmod>${formatDate(show.updatedAt)}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority>`,
+        ...(image ? [`<image:image><image:loc>${escapeXml(image)}</image:loc></image:image>`] : []),
+        `</url>`,
+      ].join(""),
+      ...visibleEpisodes(show.episodes).map((ep) => {
+        const loc = episodeUrl(ref, ep.slug);
+        const thumb = ep.thumbnailKey ? `${loc}/thumb.jpg` : image;
+        return [
+          `<url><loc>${escapeXml(loc)}</loc><lastmod>${formatDate(ep.publishAt)}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority>`,
+          ...(thumb ? [`<image:image><image:loc>${escapeXml(thumb)}</image:loc></image:image>`] : []),
+          ...(thumb
+            ? [
+                `<video:video>`,
+                `<video:thumbnail_loc>${escapeXml(thumb)}</video:thumbnail_loc>`,
+                `<video:title>${escapeXml(ep.title)}</video:title>`,
+                `<video:description>${escapeXml(metaDescription(ep.description, 2000))}</video:description>`,
+                `<video:content_loc>${escapeXml(mediaUrl(ref, ep.slug))}</video:content_loc>`,
+                ...(ep.durationSec ? [`<video:duration>${Math.round(ep.durationSec)}</video:duration>`] : []),
+                `<video:publication_date>${ep.publishAt.toISOString()}</video:publication_date>`,
+                `<video:family_friendly>${show.explicit ? "no" : "yes"}</video:family_friendly>`,
+                `</video:video>`,
+              ]
+            : []),
+          `</url>`,
+        ].join("");
+      }),
+    ];
+  });
 
   // Posts del blog
   const postItems = allPosts.map((post) => {
@@ -148,7 +179,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const xml = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
-    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">`,
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">`,
     ...staticItems,
     ...postItems,
     ...courseItems,

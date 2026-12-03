@@ -1591,12 +1591,17 @@ model PodcastShow {
   /// Categoría de Apple: «Technology» o «Business/Entrepreneurship».
   category    String  @default("Technology")
   explicit    Boolean @default(false)
-  /// Llave en Tigris (sin el prefijo `fixtergeek/`); se sirve por `/podcast/:show/cover.jpg`.
+  /// Llave en Tigris (sin el prefijo `fixtergeek/`); se sirve por `/comunidad/:slug/podcast/:show/cover.jpg`.
   coverKey    String?
+  /// Imagen para compartir de 1200×630 (`og:image`), servida por `…/og.jpg`; sin ella cae a la portada.
+  ogImageKey  String?
+  /// Quien conduce el show (el `author` Person del JSON-LD). Vacío = el nombre del dueño del club.
+  hostName    String?
   /// Dueño del show (User). String plano a propósito: sin @relation no se toca el modelo User.
   ownerId     String  @db.ObjectId
-  /// Comunidad a la que pertenece (opcional).
-  communityId String? @db.ObjectId
+  /// Comunidad a la que pertenece: el show vive en `/comunidad/:slug/podcast/:show` y lo administra
+  /// el dueño de esa comunidad. Obligatoria desde el 2-dic-2026.
+  communityId String  @db.ObjectId
   /// `podcast:guid`: UUID v5 del feed URL.
   podcastGuid String
   appleUrl    String?
@@ -1621,6 +1626,9 @@ model PodcastEpisode {
   /// Float y no Int: un PUT llega a 5 GB y el Int de Mongo es de 32 bits.
   mediaBytes    Float?
   durationSec   Int?
+  /// Medidas del video (las declara `og:video:width/height`); las lee el navegador al subirlo.
+  mediaWidth    Int?
+  mediaHeight   Int?
   thumbnailKey  String?
   transcriptKey String?
   season        Int?

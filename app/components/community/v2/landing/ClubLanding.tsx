@@ -1,3 +1,4 @@
+import { ClubPodcasts } from "~/components/podcast/PodcastUi";
 import { Suspense, useState, type ReactNode } from "react";
 import { Await, Form, useActionData, useNavigation, useSearchParams } from "react-router";
 import { CallBoxBand } from "~/components/community/CallBoxes";
@@ -389,6 +390,15 @@ export function ClubLanding(data: ClubData) {
           </div>
         </div>
       </section>
+
+      {/* ── Podcast del club: es público, se escucha sin ser miembro ── */}
+      {data.podcasts.length > 0 && (
+        <section className={section}>
+          <div className={wrap}>
+            <ClubPodcasts shows={data.podcasts} className="" />
+          </div>
+        </section>
+      )}
 
       {/* ── Membresía ── */}
       <section className={section}>

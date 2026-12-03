@@ -1,9 +1,10 @@
 // Piezas visuales de los podcasts de la comunidad (páginas públicas, panel y home), con la paleta
 // FixterGeek: fondo #0E1317, menta #85DDCB, verde #8DCF6E, tinta #F2F5F4 y gris #7C8A8E.
 import { useState } from "react";
+import { Link } from "react-router";
 import { FaApple, FaRss, FaSpotify } from "react-icons/fa";
 
-export type PlatformLinks = { slug: string; spotifyUrl: string | null; appleUrl: string | null };
+export type PlatformLinks = { feed: string; spotifyUrl: string | null; appleUrl: string | null };
 
 const pill =
   "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition hover:-translate-y-0.5";
@@ -22,15 +23,14 @@ export function PlatformButtons({ show, rss = true }: { show: PlatformLinks; rss
           <FaApple aria-hidden /> Escúchalo en Apple Podcasts
         </a>
       )}
-      {rss && <CopyFeedButton slug={show.slug} />}
+      {rss && <CopyFeedButton url={show.feed} />}
     </div>
   );
 }
 
 /** Copia la liga del feed para pegarla en cualquier app de podcasts. */
-export function CopyFeedButton({ slug, label = "Copia el feed RSS" }: { slug: string; label?: string }) {
+export function CopyFeedButton({ url, label = "Copia el feed RSS" }: { url: string; label?: string }) {
   const [copied, setCopied] = useState(false);
-  const url = `https://www.fixtergeek.com/podcast/${slug}/feed.xml`;
   return (
     <a
       href={url}
@@ -68,3 +68,53 @@ export function EpisodeVideo({ src, poster, title }: { src: string; poster?: str
 
 export const publishDate = (iso: string) =>
   new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Mexico_City" });
+
+export type ClubPodcast = {
+  title: string;
+  path: string;
+  cover: string | null;
+  episodeCount: number;
+  latest: { title: string; path: string; thumb: string | null; publishAt: string } | null;
+};
+
+/** Sección «Podcast» en la página del club: cada show con su último episodio publicado. */
+export function ClubPodcasts({ shows, className = "mt-14", title = "Podcast del club" }: { shows: ClubPodcast[]; className?: string; title?: string }) {
+  if (!shows.length) return null;
+  return (
+    <section className={className} id="podcast">
+      <h2 className="text-2xl font-bold text-[#F2F5F4] sm:text-3xl">{title}</h2>
+      <ul className="mt-6 grid gap-4">
+        {shows.map((s) => (
+          <li key={s.path} className="grid gap-5 rounded-2xl border border-[#232D33] bg-[#141B20] p-5 sm:grid-cols-[120px_1fr]">
+            {s.cover && (
+              <Link to={s.path} className="block w-28 sm:w-full">
+                <img src={s.cover} alt={`Portada del videopodcast ${s.title}`} loading="lazy" className="w-full rounded-xl" />
+              </Link>
+            )}
+            <div className="min-w-0">
+              <Link to={s.path} className="text-lg font-bold text-[#F2F5F4] hover:text-[#85DDCB]">
+                {s.title}
+              </Link>
+              <p className="text-sm text-[#7C8A8E]">
+                {s.episodeCount === 1 ? "1 episodio publicado" : `${s.episodeCount} episodios publicados`}
+              </p>
+              {s.latest && (
+                <Link to={s.latest.path} className="mt-3 flex items-center gap-3 rounded-xl border border-[#232D33] p-3 hover:border-[#85DDCB]/60">
+                  {s.latest.thumb && (
+                    <img src={s.latest.thumb} alt={`Miniatura del episodio ${s.latest.title}`} loading="lazy" className="aspect-video w-28 rounded-lg object-cover" />
+                  )}
+                  <span className="min-w-0">
+                    <span className="block text-xs text-[#7C8A8E]" suppressHydrationWarning>
+                      Último episodio · {publishDate(s.latest.publishAt)}
+                    </span>
+                    <span className="block font-semibold text-[#F2F5F4]">{s.latest.title}</span>
+                  </span>
+                </Link>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

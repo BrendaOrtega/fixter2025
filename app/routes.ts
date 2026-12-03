@@ -40,19 +40,22 @@ export default [
   route("comunidad/:slug/quiz", "routes/comunidad.$slug.quiz.ts"), // quiz en vivo: estado y controles (recurso, sin UI)
   route("comunidad/:slug/quiz/lanzar", "routes/comunidad.$slug.quiz-lanzar.tsx"), // lanzar un quiz fuera de una llamada
   route("comunidad/:slug/evento/:file", "routes/comunidad.$slug.evento.$file.ts"), // .ics de un evento
-  // Videopodcasts de la comunidad (2-dic-2026): hosting propio tipo Omny/Acast con feed RSS en video.
-  ...prefix("podcast", [
-    index("routes/podcast.tsx"),
-    route("nuevo", "routes/podcast.nuevo.tsx"), // crear el podcast de una comunidad
-    route(":show", "routes/podcast.$show.tsx"),
-    route(":show/feed.xml", "routes/podcast.$show.feed.ts"),
-    route(":show/cover.jpg", "routes/podcast.$show.cover.ts"),
-    route(":show/admin", "routes/podcast.$show.admin.tsx"), // panel del anfitrión
-    route(":show/admin/upload", "routes/podcast.$show.admin.upload.ts"), // PUT firmado a Tigris
-    route(":show/:ep", "routes/podcast.$show.$ep.tsx"),
-    route(":show/:ep/media.mp4", "routes/podcast.$show.$ep.media.ts"), // enclosure: 302 firmado
-    route(":show/:ep/:asset", "routes/podcast.$show.$ep.asset.ts"), // thumb.jpg, chapters.json, transcript.vtt
+  // Videopodcasts (2-dic-2026): hosting propio tipo Omny/Acast con feed RSS en video. Cada show vive
+  // dentro de su comunidad; `/podcast` es el directorio público y sus URLs viejas responden 301.
+  ...prefix("comunidad/:slug/podcast", [
+    route("nuevo", "routes/comunidad.$slug.podcast.nuevo.tsx"), // el anfitrión crea un show del club
+    route(":show", "routes/comunidad.$slug.podcast.$show.tsx"),
+    route(":show/feed.xml", "routes/comunidad.$slug.podcast.$show.feed.ts"),
+    route(":show/cover.jpg", "routes/comunidad.$slug.podcast.$show.cover.ts", { id: "podcast-cover" }), // 200 directo
+    route(":show/og.jpg", "routes/comunidad.$slug.podcast.$show.cover.ts", { id: "podcast-og" }), // 1200×630, 200 directo
+    route(":show/admin", "routes/comunidad.$slug.podcast.$show.admin.tsx"), // panel del anfitrión
+    route(":show/admin/upload", "routes/comunidad.$slug.podcast.$show.admin.upload.ts"), // PUT firmado a Tigris
+    route(":show/:ep", "routes/comunidad.$slug.podcast.$show.$ep.tsx"),
+    route(":show/:ep/media.mp4", "routes/comunidad.$slug.podcast.$show.$ep.media.ts"), // enclosure: 302 firmado
+    route(":show/:ep/:asset", "routes/comunidad.$slug.podcast.$show.$ep.asset.ts"), // thumb.jpg, chapters.json, transcript.vtt
   ]),
+  route("podcast", "routes/podcast.tsx"), // directorio de los podcasts de todas las comunidades
+  route("podcast/*", "routes/podcast.legacy.ts"), // `/podcast/:show/…` de antes → 301 a la comunidad
   route("newsletters", "routes/newsletters.tsx"), // redirect → /secuencias
   route("newsletter", "routes/newsletter.tsx"), // redirect → /secuencias
   route("guides", "routes/guides.tsx"),

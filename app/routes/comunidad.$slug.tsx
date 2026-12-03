@@ -68,6 +68,8 @@ import { CommunityIllustration } from "~/components/community/CommunityIllustrat
 import { clubCallRoom, getCallLink, isCallHost, type CallSkin } from "~/.server/services/club-call.server";
 import { EmojiConfetti } from "~/components/common/EmojiConfetti";
 import getMetaTags from "~/utils/getMetaTags";
+import { ClubPodcasts, type ClubPodcast } from "~/components/podcast/PodcastUi";
+import { coverUrl, episodePath, listClubShows, showPath, thumbPath, visibleEpisodes } from "~/.server/podcast.server";
 import { ClubV2 } from "~/components/community/v2/ClubV2";
 import { ClubLanding } from "~/components/community/v2/landing/ClubLanding";
 
@@ -122,6 +124,35 @@ function settle<T, F>(work: Promise<T>, fallback: F): Promise<T | F> {
   ]);
 }
 
+/** Los videopodcasts del club (públicos) con su último episodio; un error no tumba la página. */
+async function clubPodcasts(communityId: string, clubSlug: string): Promise<ClubPodcast[]> {
+  try {
+    const shows = await listClubShows(communityId);
+    return shows.map((show) => {
+      const ref = { club: clubSlug, slug: show.slug };
+      const episodes = visibleEpisodes(show.episodes);
+      const latest = episodes[0];
+      return {
+        title: show.title,
+        path: showPath(ref),
+        cover: show.coverKey ? coverUrl(ref, show) : null,
+        episodeCount: episodes.length,
+        latest: latest
+          ? {
+              title: latest.title,
+              path: episodePath(ref, latest.slug),
+              thumb: latest.thumbnailKey ? thumbPath(ref, latest.slug) : null,
+              publishAt: latest.publishAt.toISOString(),
+            }
+          : null,
+      };
+    });
+  } catch (e) {
+    console.error("[comunidad] podcasts:", e);
+    return [];
+  }
+}
+
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   recordPageVisit(request); // analítica por UTM, sin cookies
   // La comunidad y la sesión no dependen una de la otra.
@@ -158,7 +189,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       !!user && !isInside && membership?.provider !== "grant" && !isMember && (await isCourseBuyer(user));
     return { invite, membership, isMember, isInside, canClaimGift };
   })();
-  const [{ invite, membership, isMember, isInside, canClaimGift }, memberCount, event, courseCount, recordingCount] =
+  const [{ invite, membership, isMember, isInside, canClaimGift }, memberCount, event, courseCount, recordingCount, podcasts] =
     await Promise.all([
       identity,
       db.membership.count({
@@ -174,6 +205,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           OR: [{ hiddenAt: null }, { hiddenAt: { isSet: false } }],
         },
       }),
+      clubPodcasts(community.id, community.slug),
     ]);
   const canMod = canModerate(user, community);
   // Quién confirmó la próxima llamada: se enseñan hasta 8 caras, las más recientes.
@@ -237,6 +269,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     wall,
     recordings,
     recordingCount,
+    podcasts,
     rec,
     // Invitado de hoy, o el webinar gratis del 18-nov: abierto a cualquiera con sesión iniciada.
     isCallGuest: !isInside && (isCallGuestToday(invite) || (!!user && isOpenWebinarCall(event))),
@@ -981,6 +1014,9 @@ export default function CommunityHome({ loaderData }: Route.ComponentProps) {
             }
           </Await>
         </Suspense>
+
+        {/* ── Podcast del club (público) ── */}
+        <ClubPodcasts shows={loaderData.podcasts} />
 
         {/* ── Qué incluye: es venta, el miembro ya está adentro ── */}
         {!isInside && (

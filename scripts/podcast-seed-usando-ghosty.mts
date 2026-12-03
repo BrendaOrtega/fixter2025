@@ -1,12 +1,16 @@
 /**
  * Alta del primer videopodcast alojado en FixterGeek: «Usando Ghosty IA» (2-dic-2026).
- * Sube a Tigris la portada, los MP4 de los segmentos 1 y 3 del taller Anti-Factory y sus
+ * Sube a Tigris la portada, la imagen para compartir (1200×630), los MP4 de los segmentos 1 y 3 del taller Anti-Factory y sus
  * miniaturas, y crea el show y los 2 episodios programados (3 y 6 de diciembre, 10:00 CDMX).
  *
  *   npx tsx --env-file=.env scripts/podcast-seed-usando-ghosty.mts --dry-run   # sólo muestra
  *   npx tsx --env-file=.env scripts/podcast-seed-usando-ghosty.mts             # sube y escribe
  *
  * Es idempotente: si un archivo ya está en Tigris con el mismo tamaño, no lo vuelve a subir.
+ *
+ * El show vive en la comunidad del Club de Agentes de IA: /comunidad/club-de-agentes/podcast/usando-ghosty-ia.
+ * La imagen OG sale de `videopodcast/arte/og/og.html` (el arte de la portada en horizontal):
+ *   chrome --headless --window-size=1200,630 --force-device-scale-factor=1 --screenshot=og.png og.html
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
@@ -15,11 +19,14 @@ import { join } from "node:path";
 import { db } from "../app/.server/db";
 import { getPutFileUrl } from "../app/.server/tigrs";
 import { feedUrl, objectBytes, podcastKeys } from "../app/.server/podcast.server";
+import { imageSize } from "../app/lib/podcast/image-size";
+import { OG_IMAGE_SIZE } from "../app/lib/podcast/seo";
 import { podcastGuidFor } from "../app/lib/podcast/guid";
 
 const dryRun = process.argv.includes("--dry-run");
 const ROOT = new URL("../videos/taller-anti-factory-1dic/", import.meta.url).pathname;
 const SHOW_SLUG = "usando-ghosty-ia";
+const CLUB_SLUG = "club-de-agentes";
 
 const SHOW = {
   slug: SHOW_SLUG,
@@ -27,6 +34,7 @@ const SHOW = {
   description:
     "Videopodcast de FixterGeek sobre cómo trabajar con agentes de IA en la vida real: Héctor «bliss» y Brenda construyen software, lanzan anuncios y atienden clientes con Ghosty, y te enseñan el método paso a paso. Cada episodio sale de una sesión en vivo del Club de Agentes de IA.",
   author: "FixterGeek",
+  hostName: "Héctor Bliss",
   category: "Technology",
   spotifyUrl: "https://creators.spotify.com/home/show/7E7hJcl2Ql3xwADzuYwS3F",
 };
@@ -65,6 +73,18 @@ const durationOf = (file: string) =>
       execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).toString().trim()
     )
   );
+
+/** Ancho y alto del video (para `og:video:width/height`). */
+const sizeOf = (file: string) => {
+  const [width, height] = execFileSync("ffprobe", [
+    "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file,
+  ])
+    .toString()
+    .trim()
+    .split(",")
+    .map(Number);
+  return { mediaWidth: width || null, mediaHeight: height || null };
+};
 
 const tmp = mkdtempSync(join(tmpdir(), "podcast-seed-"));
 /** PNG → JPG con sips (Apple y las apps prefieren JPG; la portada queda de 3000 px). */
@@ -109,27 +129,40 @@ async function upload(file: string, key: string, contentType: string) {
   return size;
 }
 
-const owner = await db.community.findUnique({
-  where: { slug: "club-de-agentes" },
+// `club` es la comunidad (su id va a `communityId`); el dueño del show es el dueño del club.
+const club = await db.community.findUnique({
+  where: { slug: CLUB_SLUG },
   select: { id: true, ownerId: true, owner: { select: { email: true } } },
 });
-if (!owner) throw new Error("No existe el Club de Agentes de IA");
+if (!club) throw new Error("No existe el Club de Agentes de IA");
+const ref = { club: CLUB_SLUG, slug: SHOW_SLUG };
 
-console.log(`${dryRun ? "DRY-RUN · " : ""}Show ${SHOW.title} → ${feedUrl(SHOW_SLUG)}`);
+console.log(`${dryRun ? "DRY-RUN · " : ""}Show ${SHOW.title} → ${feedUrl(ref)}`);
 const cover = toJpeg(join(ROOT, "videopodcast/arte/spotify/cover.png"), "cover.jpg");
 await upload(cover, podcastKeys.cover(SHOW_SLUG), "image/jpeg");
+const og = toJpeg(join(ROOT, "videopodcast/arte/og/og.png"), "og.jpg");
+const ogSize = imageSize(readFileSync(og));
+if (ogSize?.width !== OG_IMAGE_SIZE.width || ogSize?.height !== OG_IMAGE_SIZE.height) {
+  throw new Error(`La imagen OG mide ${ogSize?.width}×${ogSize?.height}; debe medir 1200×630`);
+}
+await upload(og, podcastKeys.og(SHOW_SLUG), "image/jpeg");
 
 const showData = {
   ...SHOW,
-  ownerEmail: owner.owner.email,
-  ownerId: owner.ownerId,
-  communityId: owner.id,
-  podcastGuid: podcastGuidFor(feedUrl(SHOW_SLUG)),
+  ownerEmail: club.owner.email,
+  ownerId: club.ownerId,
+  communityId: club.id,
   coverKey: podcastKeys.cover(SHOW_SLUG),
+  ogImageKey: podcastKeys.og(SHOW_SLUG),
 };
+// `podcast:guid` se fija al crear y no cambia nunca, aunque el feed se mude de URL.
 const show = dryRun
   ? null
-  : await db.podcastShow.upsert({ where: { slug: SHOW_SLUG }, create: showData, update: showData });
+  : await db.podcastShow.upsert({
+      where: { slug: SHOW_SLUG },
+      create: { ...showData, podcastGuid: podcastGuidFor(feedUrl(ref)) },
+      update: showData,
+    });
 
 for (const ep of EPISODES) {
   const source = join(ROOT, ep.media);
@@ -147,6 +180,7 @@ for (const ep of EPISODES) {
     mediaKey: podcastKeys.media(SHOW_SLUG, ep.slug),
     mediaBytes,
     durationSec,
+    ...sizeOf(media),
     thumbnailKey: podcastKeys.thumb(SHOW_SLUG, ep.slug),
     season: 1,
     number: ep.number,
@@ -161,5 +195,5 @@ for (const ep of EPISODES) {
   console.log("  ✓ episodio guardado");
 }
 
-console.log(dryRun ? "\nDry-run: no se subió ni se escribió nada." : `\n✓ Listo. Feed: ${feedUrl(SHOW_SLUG)}`);
+console.log(dryRun ? "\nDry-run: no se subió ni se escribió nada." : `\n✓ Listo. Feed: ${feedUrl(ref)}`);
 await db.$disconnect();

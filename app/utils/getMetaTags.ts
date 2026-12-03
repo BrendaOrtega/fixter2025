@@ -2,15 +2,21 @@ export type GetBasicMetaTagsPros = {
   title?: string;
   description?: string;
   image?: string;
-  imageWidth?: number;
-  imageHeight?: number;
+  /** `null` = no se conocen: no se declaran (mejor nada que medidas falsas). */
+  imageWidth?: number | null;
+  imageHeight?: number | null;
+  /** Describe la imagen; sin él se repite el título. */
+  imageAlt?: string;
   url?: string;
   twitterCard?: "summary" | "summary_large_image";
-  type?: "website" | "article" | "book" | "video.other";
+  type?: "website" | "article" | "book" | "video.other" | "video.episode";
   /** Duración en segundos: Open Graph y los buscadores la usan para las tarjetas de vídeo. */
   videoDuration?: number;
   /** URL del vídeo en sí, cuando la página ES un vídeo. */
   videoUrl?: string;
+  /** `video.episode`: el MP4 directo (`og:video:type` video/mp4) y sus medidas. */
+  videoWidth?: number;
+  videoHeight?: number;
   fbAppId?: string;
   keywords?: string;
   author?: string;
@@ -40,7 +46,8 @@ export default function getMetaTags({
   url = "https://www.fixtergeek.com",
   twitterCard = "summary_large_image",
   type = "website",
-  fbAppId = "1234567890",
+  // Sin app real de Facebook no se declara: el «1234567890» de antes Facebook lo marcaba como error.
+  fbAppId,
   keywords,
   author = "Héctor Bliss",
   locale = "es_MX",
@@ -48,7 +55,11 @@ export default function getMetaTags({
   modifiedTime,
   videoDuration,
   videoUrl,
+  videoWidth,
+  videoHeight,
+  imageAlt,
 }: GetBasicMetaTagsPros) {
+  const fbApp = fbAppId ? [{ property: "fb:app_id", content: fbAppId }] : [];
   if (!title) {
     return [
       {
@@ -58,10 +69,7 @@ export default function getMetaTags({
         name: "description",
         content: description,
       },
-      {
-        property: "fb:app_id",
-        content: fbAppId,
-      },
+      ...fbApp,
       {
         property: "og:locale",
         content: locale,
@@ -129,17 +137,15 @@ export default function getMetaTags({
       property: "og:image:type",
       content: inferImageMime(image),
     },
-    {
-      property: "og:image:width",
-      content: String(imageWidth),
-    },
-    {
-      property: "og:image:height",
-      content: String(imageHeight),
-    },
+    ...(imageWidth && imageHeight
+      ? [
+          { property: "og:image:width", content: String(imageWidth) },
+          { property: "og:image:height", content: String(imageHeight) },
+        ]
+      : []),
     {
       property: "og:image:alt",
-      content: title,
+      content: imageAlt ?? title,
     },
     {
       property: "og:type",
@@ -170,16 +176,28 @@ export default function getMetaTags({
           { name: "twitter:card", content: "player" },
         ]
       : []),
+    // Episodio de un videopodcast: el MP4 directo, que Facebook y LinkedIn reproducen en la tarjeta.
+    ...(type === "video.episode" && videoUrl
+      ? [
+          { property: "og:video", content: videoUrl },
+          { property: "og:video:secure_url", content: videoUrl },
+          { property: "og:video:type", content: "video/mp4" },
+          ...(videoWidth && videoHeight
+            ? [
+                { property: "og:video:width", content: String(videoWidth) },
+                { property: "og:video:height", content: String(videoHeight) },
+              ]
+            : []),
+          ...(videoDuration ? [{ property: "video:duration", content: String(Math.round(videoDuration)) }] : []),
+        ]
+      : []),
     // Locale (importante para GEO - indica idioma y región)
     {
       property: "og:locale",
       content: locale,
     },
-    // Facebook App ID
-    {
-      property: "fb:app_id",
-      content: fbAppId,
-    },
+    // Facebook App ID (sólo si hay uno real)
+    ...fbApp,
     // Article timestamps (si aplica)
     ...(publishedTime
       ? [
@@ -229,6 +247,10 @@ export default function getMetaTags({
     {
       name: "twitter:image",
       content: image,
+    },
+    {
+      name: "twitter:image:alt",
+      content: imageAlt ?? title,
     },
     // Robots meta (asegura indexación)
     {

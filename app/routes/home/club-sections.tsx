@@ -589,39 +589,45 @@ export function CreatorCommunitiesBand() {
 }
 
 export type HomePodcast = {
-  slug: string;
+  /** `/comunidad/:slug/podcast/:show` */
+  path: string;
   title: string;
+  /** Nombre de la comunidad dueña del show. */
+  club: string;
   description: string;
   cover: string | null;
   spotifyUrl: string | null;
   appleUrl: string | null;
   /** El último episodio publicado o, si todavía no sale ninguno, el próximo programado. */
-  episode: { slug: string; title: string; publishAt: string; published: boolean; thumb: string | null } | null;
+  episode: { path: string; title: string; publishAt: string; published: boolean; thumb: string | null } | null;
 };
 
 const podcastDate = (iso: string) =>
   new Date(iso).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Mexico_City" });
 
+const podcastTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" });
+
 /** Podcast de la comunidad (2-dic-2026): la portada del show, su último episodio y las plataformas. */
 export function PodcastHomeSection({ podcast }: { podcast: HomePodcast }) {
-  const href = `/podcast/${podcast.slug}`;
+  const href = podcast.path;
   const ep = podcast.episode;
   return (
     <section className="mx-auto max-w-7xl px-4 py-20 md:px-[5%] xl:px-0">
       <div className="grid items-center gap-10 rounded-3xl border border-[#232D33] bg-[#141B20] p-6 md:grid-cols-[300px_1fr] md:p-10">
         {podcast.cover && (
           <Link to={href} className="mx-auto block w-56 md:w-full">
-            <img src={podcast.cover} alt={`Portada de ${podcast.title}`} loading="lazy" className="w-full rounded-2xl" />
+            <img src={podcast.cover} alt={`Portada del videopodcast ${podcast.title}`} loading="lazy" className="w-full rounded-2xl" />
           </Link>
         )}
         <div>
-          <span className="text-xs font-semibold uppercase tracking-widest text-[#85DDCB]">Podcast de la comunidad</span>
+          <span className="text-xs font-semibold uppercase tracking-widest text-[#85DDCB]">Podcast de {podcast.club}</span>
           <h2 className="mt-2 text-3xl font-bold text-[#F2F5F4] md:text-4xl">{podcast.title}</h2>
           <p className="mt-3 max-w-2xl text-[#9AA7AA]">{podcast.description}</p>
           {ep && (
-            <Link to={ep.published ? `${href}/${ep.slug}` : href} className="mt-5 block max-w-2xl rounded-2xl border border-[#232D33] bg-[#0E1317] p-4 transition hover:border-[#85DDCB]/50">
+            <Link to={ep.published ? ep.path : href} className="mt-5 block max-w-2xl rounded-2xl border border-[#232D33] bg-[#0E1317] p-4 transition hover:border-[#85DDCB]/50">
               <p className="text-sm text-[#8DCF6E]" suppressHydrationWarning>
-                {ep.published ? "Último episodio" : `El primer episodio sale el ${podcastDate(ep.publishAt)} a las 10 am`}
+                {ep.published ? "Último episodio" : `El primer episodio sale el ${podcastDate(ep.publishAt)} a las ${podcastTime(ep.publishAt)}`}
               </p>
               <p className="mt-1 font-semibold text-[#F2F5F4]">{ep.title}</p>
             </Link>

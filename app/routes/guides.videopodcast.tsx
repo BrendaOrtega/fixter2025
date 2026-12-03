@@ -1,5 +1,6 @@
 // `/guides/videopodcast`: guía pública para publicar el videopodcast de un club en Apple y Spotify
-// desde FixterGeek. Los pasos son los del panel real (`/podcast/:show/admin`).
+// desde FixterGeek, redactada para cualquier anfitrión. Los pasos son los del panel real
+// (`/comunidad/:slug/podcast/:show/admin`).
 import { Link } from "react-router";
 import { Footer } from "~/components/Footer";
 import getMetaTags from "~/utils/getMetaTags";
@@ -9,15 +10,15 @@ const URL = "https://www.fixtergeek.com/guides/videopodcast";
 const STEPS: Array<{ title: string; body: string }> = [
   {
     title: "Crea el podcast desde el panel de tu club",
-    body: "En el panel de tu comunidad elige «Crea el podcast del club». Escribe el título, la URL (por ejemplo, fixtergeek.com/podcast/mi-podcast) y una descripción que diga de qué trata el show y para quién es.",
+    body: "Si eres dueño de una comunidad en FixterGeek, entra al panel de tu club y elige «Crea el podcast del club». Escribe el título, la URL (tu show queda en fixtergeek.com/comunidad/tu-club/podcast/tu-show) y una descripción que diga de qué trata el show y para quién es. Un club puede tener varios shows.",
   },
   {
-    title: "Sube la portada",
-    body: "Apple pide una imagen cuadrada de 1400 a 3000 píxeles, en JPG o PNG. El panel revisa las medidas en tu navegador antes de subirla, así que una portada equivocada no llega a Apple.",
+    title: "Sube la portada y la imagen para compartir",
+    body: "Apple pide una portada cuadrada de 1400 a 3000 píxeles, en JPG o PNG. Para WhatsApp, Facebook, LinkedIn y X sube además una imagen horizontal de 1200×630 con el mismo arte; sin ella, las redes recortan la portada cuadrada. El panel revisa las medidas antes de guardarlas.",
   },
   {
     title: "Crea cada episodio y sube su video",
-    body: "Cada episodio nace como borrador con su título, su URL y su descripción. El video MP4 sube directo al almacenamiento con una barra de progreso, y un archivo puede pesar hasta 5 GB. Si la descripción trae líneas como «03:04 Título», FixterGeek las convierte en capítulos que Apple y otras apps muestran.",
+    body: "Cada episodio nace como borrador con su título, su URL y su descripción. El video MP4 sube directo al almacenamiento con una barra de progreso, y un archivo puede pesar hasta 5 GB. Si la descripción trae líneas como «03:04 Título», FixterGeek las convierte en capítulos que Apple y otras apps muestran. La miniatura del episodio va de 1280×720.",
   },
   {
     title: "Programa la fecha de publicación",
@@ -74,9 +75,9 @@ export default function VideopodcastGuide() {
           ))}
         </ol>
         <p className="mt-10 text-[#9AA7AA]">
-          Mira un ejemplo publicado:{" "}
-          <Link to="/podcast/usando-ghosty-ia" className="text-[#85DDCB] hover:underline">
-            Usando Ghosty IA
+          Mira los shows que ya publican los clubes en el{" "}
+          <Link to="/podcast" className="text-[#85DDCB] hover:underline">
+            directorio de videopodcasts
           </Link>
           .
         </p>

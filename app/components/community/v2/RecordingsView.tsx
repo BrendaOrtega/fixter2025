@@ -4,6 +4,7 @@ import { ClubVideo } from "../ClubVideo";
 import { PlayIcon } from "./icons";
 import { EmptyNote, SectionHead, Tag, Wrap, btnGhost, card, shortDate } from "./ui";
 import type { ClubData, ClubRecording } from "./types";
+import { ClubPodcasts } from "~/components/podcast/PodcastUi";
 
 // Grabaciones: la más reciente destacada y el resto en cuadrícula con póster y duración. Al dar clic
 // se abre arriba el reproductor oficial (ClubVideo pide las URLs firmadas sólo cuando se monta).
@@ -178,9 +179,14 @@ export function RecordingsView({ data }: { data: ClubData }) {
         title="Grabaciones"
         action={
           canMod && (
-            <a href={`/comunidad/${community.slug}/admin`} className={btnGhost}>
-              Administrar grabaciones
-            </a>
+            <span className="flex flex-wrap gap-2">
+              <a href={`/comunidad/${community.slug}/admin`} className={btnGhost}>
+                Administrar grabaciones
+              </a>
+              <a href={`/comunidad/${community.slug}/podcast/nuevo`} className={btnGhost}>
+                Podcasts del club
+              </a>
+            </span>
           )
         }
       />
@@ -190,6 +196,8 @@ export function RecordingsView({ data }: { data: ClubData }) {
             {(list) => <RecordingsGrid slug={community.slug} recordings={list} />}
           </Await>
         </Suspense>
+        {/* Los videopodcasts del club viven junto a las grabaciones (2-dic-2026). */}
+        <ClubPodcasts shows={data.podcasts} className="mt-10" />
       </Wrap>
     </>
   );

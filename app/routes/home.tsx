@@ -180,34 +180,56 @@ async function loadHomeClub(): Promise<HomeClub | null> {
   }
 }
 
-/** El videopodcast de la comunidad para la home; `null` si todavía no hay show. */
+/**
+ * El videopodcast para la home: el show de una comunidad pública con el episodio publicado más
+ * reciente (o, si ninguno ha salido, el próximo programado). `null` si todavía no hay shows.
+ */
 async function loadHomePodcast(): Promise<HomePodcast | null> {
   try {
     const { db } = await import("~/.server/db");
-    const { coverUrl, visibleEpisodes } = await import("~/.server/podcast.server");
-    const show = await db.podcastShow.findUnique({ where: { slug: "usando-ghosty-ia" }, include: { episodes: true } });
-    if (!show) return null;
-    const latest = visibleEpisodes(show.episodes)[0];
-    const next = show.episodes
-      .filter((e) => e.status === "ready" && e.publishAt.getTime() > Date.now())
-      .sort((a, b) => a.publishAt.getTime() - b.publishAt.getTime())[0];
-    const ep = latest ?? next;
+    const { clubSlugsFor, coverUrl, episodePath, showPath, thumbPath, visibleEpisodes } = await import(
+      "~/.server/podcast.server"
+    );
+    const shows = await db.podcastShow.findMany({ include: { episodes: true } });
+    const clubs = await clubSlugsFor(shows);
+    const now = Date.now();
+    const candidates = shows.flatMap((show) => {
+      const club = clubs.get(show.communityId);
+      if (!club || club.unlisted) return [];
+      const latest = visibleEpisodes(show.episodes)[0];
+      const next = show.episodes
+        .filter((e) => e.status === "ready" && e.publishAt.getTime() > now)
+        .sort((a, b) => a.publishAt.getTime() - b.publishAt.getTime())[0];
+      const ep = latest ?? next;
+      return ep ? [{ show, club, ep, published: ep === latest }] : [];
+    });
+    // Primero el que publicó más reciente; si ninguno ha publicado, el que sale antes.
+    candidates.sort((a, b) =>
+      a.published !== b.published
+        ? Number(b.published) - Number(a.published)
+        : a.published
+          ? b.ep.publishAt.getTime() - a.ep.publishAt.getTime()
+          : a.ep.publishAt.getTime() - b.ep.publishAt.getTime()
+    );
+    const pick = candidates[0];
+    if (!pick) return null;
+    const { show, club, ep, published } = pick;
+    const ref = { club: club.slug, slug: show.slug };
     return {
-      slug: show.slug,
+      path: showPath(ref),
       title: show.title,
+      club: club.name,
       description: show.description,
-      cover: show.coverKey ? coverUrl(show) : null,
+      cover: show.coverKey ? coverUrl(ref, show) : null,
       spotifyUrl: show.spotifyUrl,
       appleUrl: show.appleUrl,
-      episode: ep
-        ? {
-            slug: ep.slug,
-            title: ep.title,
-            publishAt: ep.publishAt.toISOString(),
-            published: ep === latest,
-            thumb: ep.thumbnailKey ? `/podcast/${show.slug}/${ep.slug}/thumb.jpg` : null,
-          }
-        : null,
+      episode: {
+        path: episodePath(ref, ep.slug),
+        title: ep.title,
+        publishAt: ep.publishAt.toISOString(),
+        published,
+        thumb: ep.thumbnailKey ? thumbPath(ref, ep.slug) : null,
+      },
     };
   } catch (e) {
     console.error("[home] podcast:", e);

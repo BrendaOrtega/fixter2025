@@ -766,8 +766,8 @@ export default function CommunityAdmin({ loaderData }: Route.ComponentProps) {
       <SectionHead
         title="Administrar club"
         action={
-          // Videopodcast del club (2-dic-2026): se crea o se administra en /podcast/…
-          <a href={`/podcast/nuevo?comunidad=${community.slug}`} className={btnGhost}>
+          // Videopodcasts del club (2-dic-2026): se crean y administran en /comunidad/:slug/podcast/…
+          <a href={`/comunidad/${community.slug}/podcast/nuevo`} className={btnGhost}>
             Crea el podcast del club
           </a>
         }

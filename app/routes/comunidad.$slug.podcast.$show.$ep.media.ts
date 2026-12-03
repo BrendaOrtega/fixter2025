@@ -1,16 +1,13 @@
-// `/podcast/:show/:ep/media.mp4`: el enclosure del feed. Anota la descarga (sin esperar) y
+// `/comunidad/:slug/podcast/:show/:ep/media.mp4`: el enclosure del feed. Anota la descarga (sin esperar) y
 // redirige con 302 a una liga firmada de Tigris por 6 h; Tigris contesta el `Range` con 206.
 // Un HEAD se contesta aquí mismo: la liga firmada sólo vale para GET.
-import type { Route } from "./+types/podcast.$show.$ep.media";
-import { db } from "~/.server/db";
-import { recordDownload, signedRead } from "~/.server/podcast.server";
+import type { Route } from "./+types/comunidad.$slug.podcast.$show.$ep.media";
+import { recordDownload, requireClubShow, signedRead } from "~/.server/podcast.server";
 import { isPublished } from "~/lib/podcast/feed";
 
 export const loader = async ({ params, request }: Route.LoaderArgs) => {
-  const show = await db.podcastShow.findUnique({ where: { slug: params.show }, select: { id: true } });
-  const ep = show
-    ? await db.podcastEpisode.findUnique({ where: { showId_slug: { showId: show.id, slug: params.ep } } })
-    : null;
+  const { show } = await requireClubShow(params.slug, params.show);
+  const ep = show.episodes.find((e) => e.slug === params.ep);
   if (!ep?.mediaKey || !isPublished(ep, new Date())) throw new Response("Episodio no encontrado", { status: 404 });
 
   if (request.method === "HEAD") {
