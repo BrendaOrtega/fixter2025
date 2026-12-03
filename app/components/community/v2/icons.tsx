@@ -39,6 +39,13 @@ const PATHS = {
       <circle cx="8" cy="17" r="2.5" />
     </>
   ),
+  // videopodcast del club: micrófono
+  mic: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" />
+    </>
+  ),
   image: (
     <>
       <rect x="3" y="5" width="18" height="14" rx="2" />

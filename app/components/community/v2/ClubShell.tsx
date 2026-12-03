@@ -45,6 +45,7 @@ export function ClubShell({
   canMod,
   eventOpen = false,
   recordingCount = 0,
+  podcastHref = null,
   current,
   navProps,
   children,
@@ -54,6 +55,8 @@ export function ClubShell({
   canMod: boolean;
   eventOpen?: boolean;
   recordingCount?: number;
+  /** Página del videopodcast del club; sin show, el menú no lo muestra. */
+  podcastHref?: string | null;
   /** Sección encendida en los menús. */
   current: View | "admin";
   /** Props de la liga de cada sección (href, aria-current y, si aplica, onClick). */
@@ -111,6 +114,13 @@ export function ClubShell({
                   )}
                   {item.view === "recs" && recordingCount > 0 && <span className="ml-auto text-xs">{recordingCount}</span>}
                 </a>
+                {item.view === "recs" && podcastHref && (
+                  // El podcast vive en su propia página (feed, episodios y SEO), no es una vista del club.
+                  <a href={podcastHref} className={sideLink}>
+                    <Icon name="mic" />
+                    Podcast
+                  </a>
+                )}
               </div>
             ))}
             {canMod && (

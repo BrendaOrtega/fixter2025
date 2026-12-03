@@ -85,6 +85,7 @@ export function ClubV2(data: ClubData) {
       canMod={canMod}
       eventOpen={!!event?.open}
       recordingCount={recordingCount}
+      podcastHref={data.podcasts?.[0]?.path ?? null}
       current={view}
       navProps={navProps}
     >
