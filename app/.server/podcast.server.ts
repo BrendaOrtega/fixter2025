@@ -108,8 +108,13 @@ export async function requireShowManager(request: Request, slug: string) {
 }
 
 /** Bytes reales de un objeto en Tigris: se pide el byte 0 y se lee el total de `Content-Range`. */
-export async function objectBytes(key: string) {
-  const res = await fetch(await signedRead(key, 300), { headers: { Range: "bytes=0-0" } });
+export async function objectBytes(key: string, attempts = 3): Promise<number> {
+  // Tras una subida larga, la conexión que reusa `fetch` puede venir cerrada: se reintenta.
+  const res = await fetch(await signedRead(key, 300), { headers: { Range: "bytes=0-0" } }).catch((e) => {
+    if (attempts > 1) return null;
+    throw e;
+  });
+  if (!res) return objectBytes(key, attempts - 1);
   const total = res.headers.get("content-range")?.split("/")[1];
   await res.body?.cancel();
   if (!res.ok) return 0;
