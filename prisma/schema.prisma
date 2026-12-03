@@ -1577,3 +1577,79 @@ model CommunityQuizGame {
   @@index([communityId, status, createdAt])
   @@map("community_quiz_games")
 }
+
+/// Videopodcast alojado en FixterGeek (2-dic-2026), como Omny o Acast: feed RSS propio que Apple
+/// Podcasts y Spotify leen directo. Núcleo del feed en `app/lib/podcast/`.
+model PodcastShow {
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
+  slug        String  @unique
+  title       String
+  description String
+  author      String
+  ownerEmail  String
+  language    String  @default("es-MX")
+  /// Categoría de Apple: «Technology» o «Business/Entrepreneurship».
+  category    String  @default("Technology")
+  explicit    Boolean @default(false)
+  /// Llave en Tigris (sin el prefijo `fixtergeek/`); se sirve por `/podcast/:show/cover.jpg`.
+  coverKey    String?
+  /// Dueño del show (User). String plano a propósito: sin @relation no se toca el modelo User.
+  ownerId     String  @db.ObjectId
+  /// Comunidad a la que pertenece (opcional).
+  communityId String? @db.ObjectId
+  /// `podcast:guid`: UUID v5 del feed URL.
+  podcastGuid String
+  appleUrl    String?
+  spotifyUrl  String?
+
+  episodes  PodcastEpisode[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+}
+
+model PodcastEpisode {
+  id     String      @id @default(auto()) @map("_id") @db.ObjectId
+  showId String      @db.ObjectId
+  show   PodcastShow @relation(fields: [showId], references: [id], onDelete: Cascade)
+
+  slug          String
+  /// Estable para siempre: si cambia, las apps lo toman como episodio nuevo.
+  guid          String
+  title         String
+  description   String
+  mediaKey      String?
+  /// Float y no Int: un PUT llega a 5 GB y el Int de Mongo es de 32 bits.
+  mediaBytes    Float?
+  durationSec   Int?
+  thumbnailKey  String?
+  transcriptKey String?
+  season        Int?
+  number        Int?
+  /// Sale en el feed y en la página sólo a partir de esta hora.
+  publishAt     DateTime
+  /// draft | ready
+  status        String   @default("draft")
+
+  downloads PodcastDownload[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@unique([showId, slug])
+}
+
+/// Una descarga por episodio, IP y día (criterio IAB). La IP no se guarda: sólo su sha256 con sal.
+model PodcastDownload {
+  id        String         @id @default(auto()) @map("_id") @db.ObjectId
+  episodeId String         @db.ObjectId
+  episode   PodcastEpisode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  /// AAAA-MM-DD en UTC
+  day       String
+  /// apple | spotify | overcast | pocketcasts | browser | bot | other
+  app       String
+  country   String?
+  ipHash    String
+  createdAt DateTime       @default(now())
+
+  @@unique([episodeId, day, ipHash])
+  @@index([episodeId, createdAt])
+}
