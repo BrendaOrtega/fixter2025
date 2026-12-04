@@ -13,6 +13,7 @@ triggers:
   - "que Ghosty entre y salga de cuadro"
   - "Ghosty sorprendido / confundido / pensando / triste / asustado / riéndose"
   - "que Ghosty diga sí o no, se incline, festeje, duerma, espere, trabaje o siga algo con la mirada"
+  - "corazones, destellos, moneda o palomita de éxito alrededor de Ghosty"
 origin: rig de fixter2025/videos/ghosty-identidad (7 oct 2026) + gestos de ghosty-verificado-2 (16 oct 2026), extraído el 20 oct 2026
 ---
 
@@ -125,6 +126,29 @@ silueta del ojo y metidos en `eyeL`/`eyeR`. `rig.js` los crea sólo cuando un ge
 así que un `<svg>` pegado de la v1 sigue sirviendo sin cambios. `GhostyRig.pathAt(pts, u)` da el mismo camino que usa
 `follow` (para mover el objetivo en la escena). `nod`, `shake` y `celebrate` fijan la pupila desde el centro: úsalos
 con la mirada al frente.
+
+
+## Efectos v3 (4 dic 2026, aditivos; demo `efectos.html`, 14.4 s)
+Son patrones que se vieron en phantom.com (corazones, estrellas, moneda, éxito) y aquí se dibujaron desde cero. No se usa
+ningún asset de Phantom. Los efectos viven en la capa `#gFx`, hermana de `#gHop` y en coordenadas del lienzo. Si la escena no la
+trae, el rig la crea. **Nunca tocan a Ghosty**: salen de donde está Ghosty en el instante `t` y no se puede llamar a dos
+efectos encima del cuerpo. Combínalos con un gesto: el efecto solo no actúa.
+
+| efecto | firma | dura | para qué | cue de SFX |
+|---|---|---|---|---|
+| `hearts` | `(t, {n 6, colors rosa/lila, rise 150, spread 80, dur 1.4, size 1})` | ~1.8 s | enamorado, «me encanta», like; va con `happy` | `pop` en t, `sparkle` en t+0.25 |
+| `sparkles` | `(t, {n 4, color "#fbbf24", radius 105, dur 0.9, size 1.4})` | ~1.2 s | idea, «¡listo!», algo nuevo; va con `think` o `surprise` | `twinkle` |
+| `coin` | `(t, {h 110, dur 1.5, spins 3, size 1})` | 1.5 s | pago, ganancia, créditos; va con `proud` | `coin` |
+| `check` | `(t, {side "R", hold 1.2, color "#22c55e", size 1})` | ~1.8 s | tarea hecha, enviado, verificado; va con `nod` | `ding` en t+0.1 (back.out 2.4) |
+
+Combos probados en la demo: `happy(t).hearts(t)` · `think(t).sparkles(t+0.6)` · `proud(t).coin(t+0.1)` ·
+`nod(t).check(t)` · `celebrate(t)` + `hearts(t+0.35)` + `sparkles(t+0.9)`.
+
+**Curvas de UI** (las más usadas en phantom.com), como funciones para cualquier tween de la escena (tarjetas, textos,
+pastillas): `ease: GhostyRig.ease.snap` = `cubic-bezier(.22,1,.36,1)` (botones y tarjetas), `.settle` =
+`(.25,1,.5,1)` (mecer y temblar), `.glide` = `(.16,1,.3,1)` (saltos y avisos; la usan los efectos). Se resuelven a mano,
+sin CustomEase. Para tarjetas que flotan de fondo, el patrón de Phantom es: 2–3 derivas con duraciones distintas
+(4 / 5 / 3.6 s), ±4–8° y 5–10 px, con `yoyo` y repeticiones finitas (nunca `repeat:-1`).
 
 ## Parámetros de `recipe.html`
 | clave | tipo | default | qué controla |

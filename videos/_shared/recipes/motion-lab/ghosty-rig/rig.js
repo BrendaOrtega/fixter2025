@@ -37,6 +37,19 @@
     return 1 - smooth((t - t0 - d) / b);
   };
 
+  // curvas de salida de UI (phantom.com, 4 dic 2026): cubic-bezier resuelto a mano, sin CustomEase
+  const bezier = (x1, y1, x2, y2) => {
+    const B = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+    const dB = (a, b, u) => 3 * a * (1 - u) ** 2 + 6 * (b - a) * u * (1 - u) + 3 * (1 - b) * u * u;
+    return (x) => {
+      x = clamp(x, 0, 1); if (x === 0 || x === 1) return x;
+      let u = x;
+      for (let i = 0; i < 8; i++) { const d = dB(x1, x2, u); if (Math.abs(d) < 1e-6) break; u = clamp(u - (B(x1, x2, u) - x) / d, 0, 1); }
+      return B(y1, y2, u);
+    };
+  };
+  const EASE_UI = { snap: bezier(0.22, 1, 0.36, 1), settle: bezier(0.25, 1, 0.5, 1), glide: bezier(0.16, 1, 0.3, 1) };
+
   let RIG_UID = 0;
   // punto de un camino [[x, y], …] en u ∈ [0, 1] (Catmull-Rom uniforme; tramos de igual tiempo)
   const pathAt = (pts, u) => {
@@ -244,6 +257,41 @@
     };
     // dónde están los ojos en el lienzo a la hora t (para follow)
     const eyeAt = (t) => { if (!ready) resolve(); const m = motion(t); return { x: m.x, y: m.y - (BASE[1] - EYES[1]) * m.s, s: m.s }; };
+
+    // ---- v3: capa de efectos (hermana de #gHop, coordenadas del lienzo) ----
+    const NSV = "http://www.w3.org/2000/svg";
+    const FX_PINK = ["#f472b6", "#c084fc", "#fb7185", "#a78bfa"];
+    let FXL = null;
+    const fxLayer = () => {
+      if (FXL) return FXL;
+      FXL = root.querySelector("#gFx");
+      if (!FXL) { FXL = document.createElementNS(NSV, "g"); FXL.setAttribute("id", "gFx"); el.hop.parentNode.insertBefore(FXL, el.hop.nextSibling); }
+      return FXL;
+    };
+    const fxEl = (inner) => {
+      const g = document.createElementNS(NSV, "g");
+      g.setAttribute("visibility", "hidden"); // estado del cuadro 0 en el DOM
+      g.innerHTML = inner; fxLayer().appendChild(g); return g;
+    };
+    const heartPath = (c) => `<path d="M0 10 C-9 4 -16 -1 -16 -7.5 C-16 -12.5 -12 -16 -7.5 -16 C-4 -16 -1.5 -14 0 -11.5 C1.5 -14 4 -16 7.5 -16 C12 -16 16 -12.5 16 -7.5 C16 -1 9 4 0 10Z" fill="${c}"/>`;
+    const starPath = (c) => `<path d="M0 -16 C1.6 -5 5 -1.6 16 0 C5 1.6 1.6 5 0 16 C-1.6 5 -5 1.6 -16 0 C-5 -1.6 -1.6 -5 0 -16Z" fill="${c}"/>`;
+    const coinGroup = () => `<circle r="22" fill="#d97706"/><circle class="gCoinFace" r="19" fill="#fbbf24"/><circle r="13" fill="none" stroke="#fde68a" stroke-width="2.5"/><path d="M0 -7 L2 -2 L7 -2 L3 1.5 L4.5 7 L0 3.8 L-4.5 7 L-3 1.5 L-7 -2 L-2 -2Z" fill="#fde68a"/>`;
+    const checkGroup = (c) => `<circle r="24" fill="${c}"/><path d="M-10 1 L-3 8 L11 -7" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    // salida rápida que frena suave: cubic-bezier(.16,1,.3,1), la «glide» de abajo
+    const rEase = (u) => EASE_UI.glide(u);
+    // corre un efecto: f(u, origen) -> {x, y, r, s, sx?, a}; el origen (pie, ojos, cabeza, escala) se fija al primer cuadro
+    const fxRun = (g, t, d, f) => {
+      const pr = { u: 0 }; let o = null;
+      const draw = () => {
+        if (!o) { const e = eyeAt(t); o = { x: e.x, eyeY: e.y, headY: e.y - 34 * e.s, s: e.s }; }
+        const v = f(pr.u, o);
+        g.setAttribute("transform", `translate(${v.x.toFixed(2)} ${v.y.toFixed(2)}) rotate(${(v.r || 0).toFixed(2)}) scale(${(v.s * (v.sx ?? 1)).toFixed(4)} ${v.s.toFixed(4)})`);
+        g.setAttribute("opacity", clamp(v.a ?? 1, 0, 1).toFixed(3));
+      };
+      tl.set(g, { visibility: "visible" }, t);
+      tl.fromTo(pr, { u: 0 }, { u: 1, duration: d, ease: "none", immediateRender: false, onUpdate: draw }, t);
+      tl.set(g, { visibility: "hidden" }, t + d);
+    };
 
     const api = {
       cues,
@@ -515,9 +563,61 @@
         motionFn(t0, D, (u, tt) => { const g = toGaze(P(u), tt), e = smooth((u * D) / 0.3) * smooth(((1 - u) * D) / 0.3); return { r: g[0] * 0.35 * e, dx: g[0] * 0.5 * e }; });
         cue(t0, "glance", "follow"); return api;
       },
+
+      // ================= v3 (aditivo, 4 dic 2026): efectos alrededor de Ghosty =================
+      // Patrones vistos en phantom.com (corazones, estrellas, moneda, éxito), dibujados aquí desde cero.
+      // Viven en una capa propia (#gFx, hermana de #gHop, en coordenadas del lienzo): nunca tocan a Ghosty.
+      // Salen de donde está Ghosty en el instante t (se calcula al pintar, así que da igual el orden de las llamadas).
+      /** Corazones que suben desde la cabeza y se desvanecen (enamorado, «me encanta», like). */
+      hearts(t, { n = 6, colors = FX_PINK, rise = 150, spread = 80, dur = 1.4, size = 1 } = {}) {
+        for (let i = 0; i < n; i++) {
+          const k = n > 1 ? (i / (n - 1)) * 2 - 1 : 0, j = noise(i + 7 * n), d = i * 0.07;
+          const e = fxEl(heartPath(colors[i % colors.length]));
+          fxRun(e, t + d, dur, (u, o) => {
+            const r = rEase(u), s = o.s * size * (0.55 + 0.25 * ((i * 37) % 3) / 2) * (u < 0.22 ? backOut(u / 0.22, 2) : 1);
+            return {
+              x: o.x + (k * spread + j * 10) * o.s * r + Math.sin(u * 7 + i) * 6 * o.s,
+              y: o.headY - 10 * o.s - rise * o.s * r, r: k * 16 * r, s, a: u < 0.6 ? 1 : 1 - smooth((u - 0.6) / 0.4),
+            };
+          });
+        }
+        cue(t, "pop", "hearts"); cue(t + 0.25, "sparkle", "hearts"); return api;
+      },
+      /** Destellos de 4 puntas que brotan alrededor de la cabeza (idea, «¡listo!», algo brillante). */
+      sparkles(t, { n = 4, color = "#fbbf24", radius = 105, dur = 0.9, size = 1.4 } = {}) {
+        for (let i = 0; i < n; i++) {
+          const ang = (-160 + (140 * i) / Math.max(1, n - 1) + noise(i + 3) * 12) * Math.PI / 180, d = [0, 0.18, 0.08, 0.26, 0.13, 0.3][i % 6];
+          const rad = radius * (0.85 + 0.25 * Math.abs(noise(i + 11))), big = i % 2 ? 0.7 : 1;
+          fxRun(fxEl(starPath(color)), t + d, dur, (u, o) => ({
+            x: o.x + Math.cos(ang) * rad * o.s, y: o.eyeY + Math.sin(ang) * rad * o.s,
+            r: 90 * rEase(u), s: o.s * size * big * (u < 0.4 ? backOut(u / 0.4, 1.8) : 1 - smooth((u - 0.4) / 0.6)), a: 1,
+          }));
+        }
+        cue(t, "twinkle", "sparkles"); return api;
+      },
+      /** Moneda que brota sobre la cabeza, gira sobre su eje y se esfuma (ganancia, pago, créditos). */
+      coin(t, { h = 110, dur = 1.5, spins = 3, size = 1 } = {}) {
+        const e = fxEl(coinGroup()), face = e.querySelector(".gCoinFace");
+        fxRun(e, t, dur, (u, o) => {
+          const c = Math.cos(u * spins * 2 * Math.PI);
+          face.setAttribute("fill", c >= 0 ? "#fbbf24" : "#f59e0b");
+          const pop = u < 0.18 ? backOut(u / 0.18, 2) : 1, fade = u < 0.8 ? 1 : 1 - smooth((u - 0.8) / 0.2);
+          return { x: o.x, y: o.headY - 20 * o.s - h * o.s * rEase(Math.min(1, u / 0.5)), r: 0, s: o.s * size * pop, sx: Math.max(0.08, Math.abs(c)), a: fade };
+        });
+        cue(t, "coin", "coin"); return api;
+      },
+      /** Palomita de éxito que salta junto a Ghosty, se sostiene y se va (tarea hecha, enviado, verificado). */
+      check(t, { side = "R", hold = 1.2, color = "#22c55e", size = 1 } = {}) {
+        const sg = side === "L" ? -1 : 1, D = 0.34 + hold + 0.3;
+        fxRun(fxEl(checkGroup(color)), t, D, (u, o) => {
+          const tt = u * D, k = tt < 0.34 ? backOut(tt / 0.34, 2.4) : tt < 0.34 + hold ? 1 : 1 - smooth((tt - 0.34 - hold) / 0.3);
+          return { x: o.x + sg * 92 * o.s, y: o.eyeY - 30 * o.s, r: sg * 8 * (1 - Math.min(1, tt / 0.34)), s: o.s * size * Math.max(0, k), a: 1 };
+        });
+        cue(t + 0.34 / 3.4, "ding", "check"); return api;
+      },
       render,
     };
     return api;
   }
-  G.GhostyRig = { create, DIRS, pathAt };
+  G.GhostyRig = { create, DIRS, pathAt, ease: EASE_UI };
 })(window);
