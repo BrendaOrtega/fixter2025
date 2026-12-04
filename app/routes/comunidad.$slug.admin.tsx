@@ -209,8 +209,10 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   if (intent === "rec-rename") {
     const title = str("title").slice(0, 140);
     if (!title) return data({ error: "El título no puede ir vacío." }, { status: 400 });
-    await db.communityRecording.updateMany({ where: { id: str("id"), communityId: community.id }, data: { title } });
-    return { ok: "Grabación renombrada." };
+    // Tema vacío = vuelve al que sale del título.
+    const topic = str("topic").slice(0, 60) || null;
+    await db.communityRecording.updateMany({ where: { id: str("id"), communityId: community.id }, data: { title, topic } });
+    return { ok: "Grabación actualizada." };
   }
   if (intent === "rec-hide" || intent === "rec-unhide") {
     await db.communityRecording.updateMany({
@@ -510,10 +512,15 @@ const recStatus: Record<string, string> = {
 function Recordings({ recordings, slug }: { recordings: RecView[]; slug: string }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
+  const topics = [...new Set(recordings.map((r) => r.topic))];
   if (recordings.length === 0) {
     return <p className="text-[#7C8A8E]">Todavía no hay grabaciones. El anfitrión graba con «● Grabar» dentro de la llamada.</p>;
   }
   return (
+    <>
+    <datalist id="rec-topics">
+      {topics.map((t) => <option key={t} value={t} />)}
+    </datalist>
     <ul className="grid gap-3">
       {recordings.map((r) => (
         <li key={r.id} className={`${card} ${r.hidden ? "opacity-60" : ""}`}>
@@ -536,9 +543,19 @@ function Recordings({ recordings, slug }: { recordings: RecView[]; slug: string 
             )}
             <div className="min-w-0 flex-1">
               {renaming === r.id ? (
-                <Form method="post" className="flex gap-2" onSubmit={() => setRenaming(null)}>
+                <Form method="post" className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]" onSubmit={() => setRenaming(null)}>
                   <input type="hidden" name="id" value={r.id} />
-                  <input name="title" defaultValue={r.title} maxLength={140} className={input} autoFocus />
+                  <input name="title" defaultValue={r.title} maxLength={140} className={input} aria-label="Título" autoFocus />
+                  {/* Tema: agrupa en Grabaciones; la lista sugiere los que ya existen para no duplicarlos. */}
+                  <input
+                    name="topic"
+                    defaultValue={r.topicSet ? r.topic : ""}
+                    placeholder={r.topic}
+                    maxLength={60}
+                    list="rec-topics"
+                    className={input}
+                    aria-label="Tema"
+                  />
                   <button name="intent" value="rec-rename" className="text-sm font-semibold text-brand-500">Guardar</button>
                 </Form>
               ) : (
@@ -549,11 +566,12 @@ function Recordings({ recordings, slug }: { recordings: RecView[]; slug: string 
                 {r.minutes ? ` · ${r.minutes} min` : ""} · {recStatus[r.status] ?? r.status}
                 {r.hidden ? " · oculta" : ""}
                 {r.eventTitle ? ` · evento «${r.eventTitle}»` : ""}
+                {` · tema «${r.topic}»`}
               </p>
             </div>
             <div className="flex items-center gap-1">
               {renaming !== r.id && (
-                <button type="button" onClick={() => setRenaming(r.id)} className={iconBtn} title="Renombrar" aria-label="Renombrar"><Pencil size={16} /></button>
+                <button type="button" onClick={() => setRenaming(r.id)} className={iconBtn} title="Renombrar y cambiar tema" aria-label="Renombrar y cambiar tema"><Pencil size={16} /></button>
               )}
               {r.canRetry && (
                 <Form method="post">
@@ -588,6 +606,7 @@ function Recordings({ recordings, slug }: { recordings: RecView[]; slug: string 
         </li>
       ))}
     </ul>
+    </>
   );
 }
 

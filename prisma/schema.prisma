@@ -1473,6 +1473,8 @@ model CommunityRecording {
 
   room         String
   title        String
+  /// Tema con el que se agrupa en Grabaciones (lo pone el anfitrión). Sin él, sale del título antes de « · ».
+  topic        String?
   storageKey   String
   /// recording | uploading | ready | failed
   status       String    @default("uploading")

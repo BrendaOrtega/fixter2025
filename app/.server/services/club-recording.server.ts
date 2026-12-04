@@ -187,6 +187,11 @@ async function reconcile(communityId: string) {
   }
 }
 
+/** Tema de una grabación: el que puso el anfitrión o, sin él, lo que va antes de « · » en el título. */
+export function recordingTopic(r: { topic?: string | null; title: string }) {
+  return r.topic?.trim() || r.title.split(" · ")[0].trim() || "Llamadas";
+}
+
 /** Grabaciones del club; de paso cierra las abandonadas y confirma las que se estaban subiendo. */
 export async function listRecordings(communityId: string, canMod: boolean) {
   await reconcile(communityId).catch(() => null);
@@ -194,7 +199,7 @@ export async function listRecordings(communityId: string, canMod: boolean) {
   const rows = await db.communityRecording.findMany({
     where: { communityId, ...(canMod ? {} : notHidden) },
     orderBy: { createdAt: "desc" },
-    take: 50,
+    take: 500,
   });
   for (const r of rows.filter((x) => x.status === "uploading")) {
     const marker = readyMarkerKey(r.storageKey.replace(/\/master\.m3u8$/, ""));
@@ -209,6 +214,8 @@ export async function listRecordings(communityId: string, canMod: boolean) {
     .map((r) => ({
       id: r.id,
       title: r.title,
+      topic: recordingTopic(r),
+      topicSet: !!r.topic?.trim(),
       status: r.status,
       endedAt: (r.status === "recording" ? r.createdAt : r.endedAt).toISOString(),
       minutes:

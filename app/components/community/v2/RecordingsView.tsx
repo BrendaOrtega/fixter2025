@@ -8,6 +8,8 @@ import { ClubPodcasts } from "~/components/podcast/PodcastUi";
 
 // Grabaciones: la más reciente destacada y el resto en cuadrícula con póster y duración. Al dar clic
 // se abre arriba el reproductor oficial (ClubVideo pide las URLs firmadas sólo cuando se monta).
+// Clasificación (3-dic-2026): chips de tema arriba (como los espacios de Circle o los módulos de Skool)
+// y la lista partida por mes, de lo más nuevo a lo más viejo (como el historial de YouTube).
 
 const grid = "grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3";
 
@@ -46,6 +48,59 @@ function DurationChip({ minutes }: { minutes: number | null | undefined }) {
     <span className="absolute bottom-2 right-2 rounded-md bg-[#0E1317]/85 px-1.5 py-0.5 text-[11px] font-semibold text-[#F2F5F4]">
       {d}
     </span>
+  );
+}
+
+const monthFmt = new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric", timeZone: "America/Mexico_City" });
+
+/** «Diciembre 2026»: el encabezado de cada mes (con la hora de CDMX, igual en servidor y cliente). */
+function monthLabel(iso: string) {
+  const parts = monthFmt.formatToParts(new Date(iso));
+  const month = parts.find((p) => p.type === "month")?.value ?? "";
+  const year = parts.find((p) => p.type === "year")?.value ?? "";
+  return `${month.charAt(0).toUpperCase()}${month.slice(1)} ${year}`;
+}
+
+/** Agrupa por mes conservando el orden (la lista ya llega de la más nueva a la más vieja). */
+function byMonth(list: ClubRecording[]) {
+  const groups: { label: string; items: ClubRecording[] }[] = [];
+  for (const r of list) {
+    const label = monthLabel(r.endedAt);
+    const last = groups[groups.length - 1];
+    if (last?.label === label) last.items.push(r);
+    else groups.push({ label, items: [r] });
+  }
+  return groups;
+}
+
+/** Temas ordenados por su grabación más reciente, con cuántas trae cada uno. */
+function topicsOf(list: ClubRecording[]) {
+  const counts = new Map<string, number>();
+  for (const r of list) counts.set(r.topic, (counts.get(r.topic) ?? 0) + 1);
+  return [...counts].map(([name, count]) => ({ name, count }));
+}
+
+function TopicChips({ topics, total, active, onPick }: {
+  topics: { name: string; count: number }[];
+  total: number;
+  active: string | null;
+  onPick: (topic: string | null) => void;
+}) {
+  const chip = (on: boolean) =>
+    `shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+      on ? "border-[#F2F5F4] bg-[#F2F5F4] text-background" : "border-[#232D33] bg-[#141B20] text-[#9AA7AA] hover:bg-[#1C252B] hover:text-[#F2F5F4]"
+    }`;
+  return (
+    <nav aria-label="Temas" className="-mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1">
+      <button type="button" aria-pressed={!active} onClick={() => onPick(null)} className={chip(!active)}>
+        Todas <span className="opacity-60">{total}</span>
+      </button>
+      {topics.map((t) => (
+        <button key={t.name} type="button" aria-pressed={active === t.name} onClick={() => onPick(t.name)} className={chip(active === t.name)}>
+          {t.name} <span className="opacity-60">{t.count}</span>
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -98,12 +153,19 @@ function RecordingsGrid({ slug, recordings }: { slug: string; recordings: ClubRe
   // `?grabacion=<id>` abre esa grabación de entrada (p. ej. la liga de la landing de Anti-Factory).
   const [searchParams] = useSearchParams();
   const [playingId, setPlayingId] = useState<string | null>(() => searchParams.get("grabacion"));
+  // `?tema=` abre filtrado; el chip cambia sólo el estado local (sin navegar ni recargar el loader).
+  const [topic, setTopic] = useState<string | null>(() => searchParams.get("tema"));
   const playing = recordings.find((r) => r.id === playingId && r.status === "ready");
   if (recordings.length === 0) {
     return <EmptyNote>Todavía no hay grabaciones. Cada llamada queda aquí completa cuando termina.</EmptyNote>;
   }
+  const topics = topicsOf(recordings);
+  const activeTopic = topic && topics.some((t) => t.name === topic) ? topic : null;
   // La que se está viendo no se repite abajo: su tarjeta ya es el reproductor.
-  const rest = recordings.filter((r) => r.id !== playing?.id);
+  const rest = recordings.filter((r) => r.id !== playing?.id && (!activeTopic || r.topic === activeTopic));
+  const months = byMonth(rest);
+  // La destacada sólo en «Todas» y sin reproductor abierto: con un tema elegido manda la lista.
+  const featuredId = !playing && !activeTopic ? rest[0]?.id : null;
   const play = (id: string) => {
     setPlayingId(id);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -139,16 +201,26 @@ function RecordingsGrid({ slug, recordings }: { slug: string; recordings: ClubRe
           </div>
         </section>
       )}
-      {rest.length > 0 && (
-        <>
-          {playing && <h3 className="mb-2.5 text-sm font-semibold text-[#7C8A8E]">Más grabaciones</h3>}
-          <ul className={grid}>
-            {rest.map((r, i) => (
-              <RecordingCard key={r.id} recording={r} featured={!playing && i === 0} onPlay={() => play(r.id)} />
-            ))}
-          </ul>
-        </>
-      )}
+      {playing && rest.length > 0 && <h3 className="mb-2.5 text-sm font-semibold text-[#7C8A8E]">Más grabaciones</h3>}
+      {/* Con un solo tema los chips no aportan nada. */}
+      {topics.length > 1 && <TopicChips topics={topics} total={recordings.length} active={activeTopic} onPick={setTopic} />}
+      <div className="grid gap-8">
+        {months.map((m) => (
+          <section key={m.label} aria-label={m.label}>
+            <h3 className="mb-3 flex items-baseline gap-2 text-sm font-semibold text-[#F2F5F4]">
+              {m.label}
+              <span className="text-xs font-normal text-[#7C8A8E]">
+                {m.items.length} {m.items.length === 1 ? "grabación" : "grabaciones"}
+              </span>
+            </h3>
+            <ul className={grid}>
+              {m.items.map((r) => (
+                <RecordingCard key={r.id} recording={r} featured={r.id === featuredId} onPlay={() => play(r.id)} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </>
   );
 }
