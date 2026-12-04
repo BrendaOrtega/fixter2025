@@ -19,7 +19,7 @@ import { occurrencesOf } from "~/.server/services/club-events.server";
 import { deleteRecording, listRecordings, retryRecording } from "~/.server/services/club-recording.server";
 import { generateRecordingMoments, parseMoments } from "~/.server/club-moments";
 import { MomentsEditor } from "~/components/community/MomentsEditor";
-import { cdmxDay, parseEmails, upsertInvites } from "~/.server/services/club-invites.server";
+import { CLUB_INVITES_OPEN, cdmxDay, parseEmails, upsertInvites } from "~/.server/services/club-invites.server";
 import { isMembershipActive } from "~/.server/services/membership.server";
 import { badgesForMembers } from "~/.server/services/badges.server";
 import { BadgeList } from "~/components/community/ClubWall";
@@ -270,6 +270,8 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   }
 
   if (intent === "invite") {
+    // Deprecadas el 4-dic-2026: el acceso al club es sólo de paga.
+    if (!CLUB_INVITES_OPEN) return data({ error: "Las invitaciones por correo ya no están disponibles: el acceso al club es de paga." }, { status: 410 });
     const emails = parseEmails(str("emails"));
     if (emails.length === 0) return data({ error: "No encontré correos válidos." }, { status: 400 });
     const giftDays = Math.min(365, Math.max(0, Number(str("giftDays")) || 0));
@@ -843,7 +845,8 @@ function Members({ members, quietDays }: Pick<Route.ComponentProps["loaderData"]
 }
 
 const CLUB_TABS: Record<View, string> = { world: "", wall: "?tab=wall", events: "?tab=events", recs: "?tab=recs", courses: "?tab=courses", me: "?tab=me" };
-const TABS: Tab[] = ["transmision", "calendario", "grabaciones", "invitados", "miembros", "mundo", "quizzes"];
+// «invitados» ya no es pestaña: las invitaciones por correo se deprecaron el 4-dic-2026.
+const TABS: Tab[] = ["transmision", "calendario", "grabaciones", "miembros", "mundo", "quizzes"];
 
 export default function CommunityAdmin({ loaderData }: Route.ComponentProps) {
   const { community, me, live, recordingCount, podcastHref, events, recordings, invites, callDays, members, quietDays, quiz, world } = loaderData;
@@ -856,7 +859,6 @@ export default function CommunityAdmin({ loaderData }: Route.ComponentProps) {
     ["calendario", "Calendario"],
     ["grabaciones", `Grabaciones (${recordings.length})`],
     ["transmision", "Transmisión"],
-    ["invitados", `Invitados (${invites.length})`],
     ["miembros", `Miembros (${members.filter((m) => m.active).length})`],
     ["mundo", "Mundo"],
     ...(quiz.enabled ? ([["quizzes", "Quizzes"]] as Array<[Tab, string]>) : []),

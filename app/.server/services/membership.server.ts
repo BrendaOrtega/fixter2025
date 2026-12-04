@@ -225,8 +225,8 @@ export const BUYER_GIFT_DAYS = 90;
 /**
  * Interruptor de los regalos de 3 meses (compradores y registro de Anti-Factory). La promo se acabó
  * el 4-dic-2026: el acceso al club es sólo de paga. Apagado, nadie puede reclamar ni recibir un
- * regalo nuevo; los regalos ya dados siguen vigentes hasta su fecha y las invitaciones por correo
- * del anfitrión (`club-invites.server.ts`) no dependen de esto.
+ * regalo nuevo; los regalos ya dados siguen vigentes hasta su fecha. Las invitaciones por correo
+ * del anfitrión tienen su propio interruptor, también apagado (`CLUB_INVITES_OPEN`).
  */
 export const CLUB_GIFT_OPEN: boolean = false;
 

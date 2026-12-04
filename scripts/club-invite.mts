@@ -10,7 +10,10 @@
  * --call DIA   YYYYMMDD (CDMX) en que entra a la llamada aunque no sea miembro; se puede repetir
  */
 import { db } from "../app/.server/db";
-import { upsertInvites } from "../app/.server/services/club-invites.server";
+import { CLUB_INVITES_OPEN, upsertInvites } from "../app/.server/services/club-invites.server";
+
+// Deprecado el 4-dic-2026: el acceso al club es sólo de paga.
+if (!CLUB_INVITES_OPEN) throw new Error("Las invitaciones por correo están deprecadas (CLUB_INVITES_OPEN = false).");
 
 const args = process.argv.slice(2);
 const write = args.includes("--write");

@@ -7,6 +7,14 @@ import { isMembershipActive } from "~/.server/services/membership.server";
 
 const DAY_MS = 24 * 60 * 60_000;
 
+/**
+ * Invitaciones por correo del anfitrión: deprecadas el 4-dic-2026 (el acceso al club es sólo de
+ * paga). Apagado, una invitación ya no regala membresía y el panel no crea nuevas. Los pases de
+ * llamada (`callDays`) que escribe la compra de un taller siguen valiendo, y las membresías de
+ * invitado ya dadas duran hasta su fecha.
+ */
+export const CLUB_INVITES_OPEN: boolean = false;
+
 /** `YYYYMMDD` del día en CDMX (el mismo que nombra la sala de la llamada). */
 export function cdmxDay(d = new Date()): string {
   const p = Object.fromEntries(
@@ -36,7 +44,7 @@ export async function applyInvite(user: { id: string; email: string }, community
     where: { communityId_email: { communityId, email: user.email.trim().toLowerCase() } },
   });
   if (!invite) return null;
-  if (invite.giftDays > 0 && !invite.giftAt) {
+  if (CLUB_INVITES_OPEN && invite.giftDays > 0 && !invite.giftAt) {
     const current = await db.membership.findUnique({
       where: { communityId_userId: { communityId, userId: user.id } },
     });
