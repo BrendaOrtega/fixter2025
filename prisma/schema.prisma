@@ -1501,6 +1501,34 @@ model CommunityRecording {
   @@map("community_recordings")
 }
 
+/// Actividad de un miembro en su club (4-dic-2026): una fila por comunidad + persona + tipo +
+/// referencia + día de CDMX, que se va sumando (nunca una fila por request).
+/// Ids planos, sin @relation: no toca `User` ni `Community`. Sin @@unique a propósito: el servicio
+/// busca y suma, así funciona aunque los índices aún no existan; dos filas del mismo día (carrera
+/// rara) no estorban porque el panel siempre suma.
+model CommunityActivity {
+  id          String @id @default(auto()) @map("_id") @db.ObjectId
+  communityId String @db.ObjectId
+  userId      String @db.ObjectId
+  /// visit | recording_play | call_join
+  kind        String
+  /// Id de la grabación o nombre de la sala del día (`fx-<slug>-<YYYYMMDD>`); "" en las visitas.
+  refId       String @default("")
+  /// `YYYYMMDD` en CDMX
+  day         String
+  /// Visitas (separadas por 10 min), reproducciones o entradas a la sala.
+  count       Int    @default(0)
+  /// Segundos vistos de la grabación o dentro de la llamada.
+  seconds     Int    @default(0)
+
+  firstAt DateTime @default(now())
+  lastAt  DateTime @default(now())
+
+  @@index([communityId, userId, kind, day])
+  @@index([communityId, kind, day])
+  @@map("community_activity")
+}
+
 /// Invitado del club por correo (10-nov-2026): sin fricción. Al iniciar sesión con ese correo
 /// recibe `giftDays` de membresía sin tarjeta, y en cada día de `callDays` (YYYYMMDD de CDMX)
 /// entra a la llamada aunque ya no sea miembro.

@@ -222,6 +222,14 @@ export async function createBillingPortal(userId: string, communitySlug: string)
 
 export const BUYER_GIFT_DAYS = 90;
 
+/**
+ * Interruptor de los regalos de 3 meses (compradores y registro de Anti-Factory). La promo se acabó
+ * el 4-dic-2026: el acceso al club es sólo de paga. Apagado, nadie puede reclamar ni recibir un
+ * regalo nuevo; los regalos ya dados siguen vigentes hasta su fecha y las invitaciones por correo
+ * del anfitrión (`club-invites.server.ts`) no dependen de esto.
+ */
+export const CLUB_GIFT_OPEN: boolean = false;
+
 /** ¿Compró algo en FixterGeek? Curso que no es gratis, o algún libro. */
 export async function isCourseBuyer(user: { courses: string[]; books: string[] }) {
   if (user.books.length > 0) return true;
@@ -237,6 +245,7 @@ export async function canClaimBuyerGift(
   user: { id: string; courses: string[]; books: string[] },
   communityId: string
 ) {
+  if (!CLUB_GIFT_OPEN) return false;
   const current = await db.membership.findUnique({
     where: { communityId_userId: { communityId, userId: user.id } },
     select: { provider: true, status: true, currentPeriodEnd: true },

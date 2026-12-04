@@ -17,6 +17,7 @@ import { db } from "~/.server/db";
 import { toggleGoing } from "~/.server/services/club-events.server";
 import { getUserOrNull } from "~/.server/dbGetters";
 import {
+  CLUB_GIFT_OPEN,
   claimBuyerGift,
   createBillingPortal,
   createMembershipCheckout,
@@ -62,6 +63,7 @@ import {
   isOpenWebinarCall,
 } from "~/.server/services/anti-factory.server";
 import { badgesForMembers } from "~/.server/services/badges.server";
+import { recordVisit } from "~/.server/services/club-activity.server";
 import { ClubVideo } from "~/components/community/ClubVideo";
 import { clubIncluded as included } from "~/components/community/clubIncluded";
 import { CommunityIllustration } from "~/components/community/CommunityIllustration";
@@ -184,12 +186,13 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       : null;
     const isMember = isMembershipActive(membership);
     const isInside = canParticipate(user, membership, community);
-    // Mismo criterio que `canClaimBuyerGift`, sin volver a leer la membresía.
+    // Mismo criterio que `canClaimBuyerGift`, sin volver a leer la membresía. Con la promo cerrada
+    // (`CLUB_GIFT_OPEN`) nadie ve el botón del regalo.
     const canClaimGift =
-      !!user && !isInside && membership?.provider !== "grant" && !isMember && (await isCourseBuyer(user));
+      CLUB_GIFT_OPEN && !!user && !isInside && membership?.provider !== "grant" && !isMember && (await isCourseBuyer(user));
     return { invite, membership, isMember, isInside, canClaimGift };
   })();
-  const [{ invite, membership, isMember, isInside, canClaimGift }, memberCount, event, courseCount, recordingCount, podcasts] =
+  const [{ invite, membership, isMember, isInside, canClaimGift }, memberCount, event, courseCount, recordingCount, podcasts, myBadges] =
     await Promise.all([
       identity,
       db.membership.count({
@@ -206,8 +209,16 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         },
       }),
       clubPodcasts(community.id, community.slug),
+      // Insignias de quien mira (Fundador, Anfitrión…): se le enseñan junto a su nombre en el club.
+      user
+        ? badgesForMembers(community, [user.id]).then((b) => b[user.id] ?? []).catch(() => [])
+        : Promise.resolve([]),
     ]);
   const canMod = canModerate(user, community);
+  // Invitado de hoy, o el webinar gratis del 18-nov: abierto a cualquiera con sesión iniciada.
+  const isCallGuest = !isInside && (isCallGuestToday(invite) || (!!user && isOpenWebinarCall(event)));
+  // Actividad: visita de quien tiene acceso (miembro, anfitrión o invitado). No se espera ni tumba nada.
+  if (user && (isInside || isCallGuest)) recordVisit(community.id, user.id);
   // Quién confirmó la próxima llamada: se enseñan hasta 8 caras, las más recientes.
   const goingIds = event?.going ?? [];
   const goingPeople = goingIds.length
@@ -262,6 +273,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
           id: user.id,
           name: user.displayName || user.username || user.email.split("@")[0],
           photoURL: avatarUrlFor(user),
+          badges: myBadges,
         }
       : null,
     membership,
@@ -271,8 +283,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     recordingCount,
     podcasts,
     rec,
-    // Invitado de hoy, o el webinar gratis del 18-nov: abierto a cualquiera con sesión iniciada.
-    isCallGuest: !isInside && (isCallGuestToday(invite) || (!!user && isOpenWebinarCall(event))),
+    isCallGuest,
     event: event
       ? {
           id: event.id,
@@ -592,7 +603,7 @@ const faqs = [
   },
   {
     q: "Ya compré un curso, ¿qué pasa con él?",
-    a: "Es tuyo para siempre, aunque dejes el club. Además tienes 3 meses gratis: inicia sesión y actívalos aquí.",
+    a: "Es tuyo para siempre, aunque dejes el club.",
   },
   {
     q: "¿Qué pasa con los cursos si cancelo?",
@@ -918,15 +929,6 @@ export default function CommunityHome({ loaderData }: Route.ComponentProps) {
                 <p className="mt-3 text-brand-500">Estamos confirmando tu pago; recarga en unos segundos.</p>
               )}
               <div className="mt-5">{joinBlock}</div>
-              {!isLoggedIn && (
-                <p className="mt-5 rounded-xl border border-brand-500 p-3 text-sm text-brand-500">
-                  🎁 ¿Ya eres estudiante de FixterGeek? Tienes <strong>3 meses gratis</strong>.{" "}
-                  <a href={`/login?next=/comunidad/${community.slug}`} className="font-bold underline">
-                    Inicia sesión
-                  </a>{" "}
-                  y se activan aquí.
-                </p>
-              )}
             </div>
           )}
         </section>

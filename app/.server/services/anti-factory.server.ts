@@ -2,7 +2,7 @@
 // entrega al pagar: qué precio le toca a quien compra, las dos sesiones y el cumplimiento que llama
 // el webhook de Stripe. La landing es `app/routes/anti-factory.tsx`.
 import { db } from "~/.server/db";
-import { grantMembership, hasActiveMembership, isMembershipActive } from "~/.server/services/membership.server";
+import { CLUB_GIFT_OPEN, grantMembership, hasActiveMembership, isMembershipActive } from "~/.server/services/membership.server";
 import { cdmxDay, upsertInvites } from "~/.server/services/club-invites.server";
 import { recordPurchase, type FulfillmentStep } from "~/.server/services/fulfillment.server";
 import { successPurchase } from "~/mailSenders/successPurchase";
@@ -205,6 +205,9 @@ export async function giveAntiFactoryGift(userId: string, communityId: string): 
   });
   if (isMembershipActive(current)) return "member";
   if (current?.provider === "grant") return "used";
+  // Promo cerrada (`CLUB_GIFT_OPEN`): el registro sigue, pero ya no da membresía. Se trata igual que
+  // a quien ya usó su regalo: le queda el pase por invitación a la llamada de esos dos días.
+  if (!CLUB_GIFT_OPEN) return "used";
   const until = new Date(Date.now() + ANTI_FACTORY_GIFT_DAYS * 24 * 60 * 60 * 1000);
   await grantMembership({ userId, communityId, until });
   return "granted";

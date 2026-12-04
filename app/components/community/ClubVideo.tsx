@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { VideoPlayer } from "~/components/viewer/VideoPlayer";
+import { useRecordingActivity } from "~/hooks/useClubActivity";
 
 type Assets = { src: string; title?: string; captions?: string | null; storyboard?: string };
 
@@ -9,6 +10,9 @@ type Assets = { src: string; title?: string; captions?: string | null; storyboar
 export function ClubVideo({ srcUrl, poster }: { srcUrl: string; poster?: string | null }) {
   const [assets, setAssets] = useState<Assets | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Actividad del club: play real y segundos vistos, por latidos a `/comunidad/:slug/actividad`.
+  const [, clubSlug = null, recordingId = null] = srcUrl.match(/^\/comunidad\/([^/]+)\/grabacion\/([a-f0-9]{24})$/) ?? [];
+  const onVideoRef = useRecordingActivity(clubSlug, recordingId);
 
   useEffect(() => {
     let vivo = true;
@@ -42,6 +46,7 @@ export function ClubVideo({ srcUrl, poster }: { srcUrl: string; poster?: string 
         poster={poster ?? undefined}
         captionsUrl={assets.captions ?? undefined}
         storyboardUrl={assets.storyboard}
+        onVideoRef={onVideoRef}
         embedded
       />
     </div>

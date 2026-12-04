@@ -67,7 +67,7 @@ const CTA_CLASS =
   "h-11 w-full rounded-xl px-4 text-lg font-semibold transition-[filter] hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#85DDCB] disabled:opacity-60 sm:w-auto sm:px-8 lg:h-14 lg:text-xl";
 
 /// La grabación del webinar gratis del 18-nov en el club (CommunityRecording 6afe4a7bac008b86643afe8b).
-/// Las grabaciones normales del club sólo las reproducen los miembros: los 3 meses del registro la abren.
+/// Las grabaciones normales del club sólo las reproducen los miembros (desde el 4-dic-2026 el registro ya no regala membresía).
 const WEBINAR_RECORDING_URL = "/comunidad/club-de-agentes?tab=recs&grabacion=6afe4a7bac008b86643afe8b";
 
 /// Navegadores dentro de apps (anuncios de Meta, TikTok, LinkedIn…): Google rechaza ahí el OAuth con
@@ -567,7 +567,7 @@ const RegisterSheet = ({ open, onClose, inApp }: { open: boolean; onClose: () =>
               <>
                 <p id="register-title" className="pr-8 text-2xl font-bold sm:text-3xl" style={DISPLAY}>Regístrate gratis</p>
                 <p className="mt-1 text-[14px] leading-snug sm:text-[15px]" style={{ color: `${INK}cc` }}>
-                  Te avisamos de las dos sesiones y te llevas 3 meses del Club de Agentes de IA.
+                  Te avisamos de las dos sesiones y entras a la llamada del Club de Agentes de IA esos dos días.
                 </p>
                 {inApp ? (
                   // Dentro de Instagram, Facebook, TikTok…: Google no deja entrar, la liga por correo sí.
@@ -636,7 +636,7 @@ const RegisterSheet = ({ open, onClose, inApp }: { open: boolean; onClose: () =>
 // Lo que te llega al registrarte; `short` es la versión que cabe en el celular
 const POINTS = [
   { short: "Avisos de las dos sesiones", long: "Avisos de las dos sesiones para tu calendario" },
-  { short: "3 meses del club gratis", long: "3 meses gratis del Club de Agentes de IA" },
+  { short: "Pase a la llamada del club", long: "Pase a la llamada del Club de Agentes de IA los dos días" },
   { short: "Preguntas en vivo", long: "Preguntas en vivo en la llamada del club" },
   { short: "Quiz en vivo", long: "Quiz en vivo: el premio es revisar tu repo en vivo y mención en pantalla" },
 ];
@@ -808,8 +808,8 @@ export default function Route() {
                     <p role="alert" style={{ color: GREEN }}>{error}</p>
                   ) : (
                     <>
-                      <p className="sm:hidden">Te avisamos de las dos sesiones y te llevas 3 meses del club.</p>
-                      <p className="hidden sm:block">Regístrate gratis: te avisamos de las dos sesiones y te llevas 3 meses del Club de Agentes de IA.</p>
+                      <p className="sm:hidden">Te avisamos de las dos sesiones y entras a la llamada del club.</p>
+                      <p className="hidden sm:block">Regístrate gratis: te avisamos de las dos sesiones y entras a la llamada del Club de Agentes de IA esos dos días.</p>
                     </>
                   )}
                 </div>

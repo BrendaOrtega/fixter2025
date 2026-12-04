@@ -30,9 +30,4 @@ export const clubIncluded = (courseCount: number) => [
     title: "Precio de miembro en talleres",
     body: "Los talleres y eventos de pago tienen precio especial para miembros del club.",
   },
-  {
-    icon: "🎁",
-    title: "3 meses gratis si ya eres estudiante",
-    body: "Si ya tomaste un curso o libro de pago en FixterGeek, entras sin tarjeta durante tres meses.",
-  },
 ];

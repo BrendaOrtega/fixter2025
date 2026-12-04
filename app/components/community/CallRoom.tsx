@@ -4,9 +4,10 @@
 // El botón Grabar/Detener de la sala no le pega a la caja: manda la intención al padre (`gs:rec`) y
 // aquí se ejecuta contra el action de `/comunidad/:slug/llamada` con la credencial de partner.
 // Nunca cruza una credencial el iframe, sólo «quiero grabar» y «se está grabando».
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { QuizPanel } from "~/components/community/QuizPanel";
+import { useCallActivity } from "~/hooks/useClubActivity";
 
 type RecReply = { intent: string; recording?: boolean; error?: string; liveTargets?: string[]; watchUrls?: string[]; liveErrors?: string[] };
 
@@ -21,6 +22,10 @@ export function CallRoom({ slug, src, onLeave, compact = false }: { slug: string
   const leaveRef = useRef(onLeave);
   leaveRef.current = onLeave;
   const action = `/comunidad/${slug}/llamada`;
+  // Asistencia: cuando la sala ya cargó se anota la entrada y late cada minuto, con `fetch` propio
+  // (no el fetcher de arriba). Cambiar este estado vuelve a pintar, pero el iframe no se remonta.
+  const [loaded, setLoaded] = useState(false);
+  useCallActivity(slug, loaded);
 
   const tell = (msg: Record<string, unknown>) => frame.current?.contentWindow?.postMessage({ t: "gs:rec:state", ...msg }, "*");
 
@@ -69,6 +74,7 @@ export function CallRoom({ slug, src, onLeave, compact = false }: { slug: string
           ref={frame}
           src={src}
           title="Llamada del club"
+          onLoad={() => setLoaded(true)}
           className="absolute inset-0 h-full w-full border-0"
           allow="camera; microphone; display-capture; autoplay; fullscreen; speaker-selection; clipboard-write"
           allowFullScreen

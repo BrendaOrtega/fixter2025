@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { giftTrialEnd, isMembershipActive, toMembershipStatus } from "../membership.server";
+import { CLUB_GIFT_OPEN, canClaimBuyerGift, claimBuyerGift, giftTrialEnd, isMembershipActive, toMembershipStatus } from "../membership.server";
 
 describe("toMembershipStatus", () => {
   it("activa y en prueba dan acceso", () => {
@@ -43,5 +43,15 @@ describe("giftTrialEnd", () => {
   it("sin regalo no hay prueba", () => {
     expect(giftTrialEnd(null, now)).toBeNull();
     expect(giftTrialEnd({ provider: "stripe", status: "active", currentPeriodEnd: new Date("2027-01-01") }, now)).toBeNull();
+  });
+});
+
+describe("regalo a compradores (promo cerrada desde el 4-dic-2026)", () => {
+  // Con la promo cerrada ni siquiera se consulta la base: un comprador ya no puede reclamar.
+  const buyer = { id: "u1", courses: ["c1"], books: ["libro"] };
+  it("el interruptor está apagado", () => expect(CLUB_GIFT_OPEN).toBe(false));
+  it("un comprador ya no puede reclamar los 3 meses", async () => {
+    expect(await canClaimBuyerGift(buyer, "com1")).toBe(false);
+    expect(await claimBuyerGift(buyer, "com1")).toBeNull();
   });
 });

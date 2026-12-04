@@ -331,18 +331,18 @@ describe("lista de compradores para la cortesía de Ghosty Studio", () => {
   });
 });
 
-describe("registro gratis con 3 meses del club", () => {
+describe("registro gratis (promo de 3 meses cerrada desde el 4-dic-2026)", () => {
   const user = { id: "u1", email: "Cami@Mail.mx", name: "Cami" };
-  it("sin membresía: regala 90 días, deja el tag y manda la confirmación una vez", async () => {
+  it("sin membresía: ya no regala membresía; deja el tag, el pase a la llamada y manda la confirmación una vez", async () => {
     const r = await registerAntiFactory(user);
-    expect(r.gift).toBe("granted");
-    const days = (fake.grants[0].getTime() - Date.now()) / 86_400_000;
-    expect(Math.round(days)).toBe(90);
+    expect(r.gift).toBe("used");
+    expect(fake.grants).toHaveLength(0);
+    expect(fake.invites["cami@mail.mx"].callDays).toEqual(["20261201", "20261203"]);
     expect(fake.tags["cami@mail.mx"]).toContain("anti-factory-registro-dic26");
     expect(fake.mails).toEqual(["confirm:cami@mail.mx"]);
     const again = await registerAntiFactory(user);
     expect(again.already).toBe(true);
-    expect(fake.grants).toHaveLength(1);
+    expect(fake.grants).toHaveLength(0);
     expect(fake.mails).toHaveLength(1);
   });
   it("con membresía vigente no regala y le dice que ya está dentro", async () => {
@@ -358,7 +358,8 @@ describe("registro gratis con 3 meses del club", () => {
   });
   it("el tag que deja el magic link al iniciar sesión no cuenta como registro terminado", async () => {
     fake.tags["cami@mail.mx"] = ["anti-factory-registro-dic26"];
-    expect((await registerAntiFactory(user)).gift).toBe("granted");
+    expect((await registerAntiFactory(user)).gift).toBe("used");
+    expect(fake.grants).toHaveLength(0);
     expect(fake.mails).toEqual(["confirm:cami@mail.mx"]);
   });
   it("quien se registró entra a la sesión del taller", async () => {

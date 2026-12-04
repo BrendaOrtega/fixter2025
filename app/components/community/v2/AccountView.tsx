@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Form, useNavigation } from "react-router";
 import { EmptyNote, SectionHead, Wrap, btn, btnGhost, card, longDate } from "./ui";
 import type { ClubData } from "./types";
+import { BadgeList } from "../ClubWall";
 
 // «Mi membresía» y «Cursos incluidos»: lo que hoy enseña el bloque «Hola, …» de la casa del
 // club (fechas, meses gratis, «Administrar mi membresía»), en renglones.
@@ -75,7 +76,11 @@ export function MembershipView({ data }: { data: ClubData }) {
       <SectionHead title="Mi membresía" />
       <Wrap>
         <div className={card}>
-          {me && <Row label="Miembro">{me.name}</Row>}
+          {me && (
+            <Row label="Miembro">
+              {me.name} <BadgeList badges={me.badges} />
+            </Row>
+          )}
           <Row label="Plan">{planLabel(membership, community, canMod)}</Row>
           <Row label="Estado">{statusLabel(membership, canMod)}</Row>
           {isStripe && !membership?.cancelAtPeriodEnd && periodEnd && (

@@ -7,6 +7,7 @@ const base: import("../badges.server").MemberStats = {
   comments: 0,
   likesReceived: 0,
   joinedAt: null,
+  hasActiveMembership: true,
   isStudentGift: false,
   isHost: false,
 };
@@ -14,11 +15,25 @@ const keys = (s: Partial<typeof base>) =>
   badgesFor({ ...base, ...s }).map((b) => b.key);
 
 describe("badgesFor", () => {
-  it("un miembro sin actividad y fuera del primer mes no tiene insignias", () => {
+  it("un miembro sin actividad que entró ya en 2027 no tiene insignias", () => {
+    expect(keys({ joinedAt: FOUNDERS_UNTIL })).toEqual([]);
     expect(keys({ joinedAt: new Date(FOUNDERS_UNTIL.getTime() + 1) })).toEqual([]);
   });
-  it("entrar en el primer mes da Fundador", () => {
+  it("entrar en 2026 da Fundador, hasta el último minuto del 31-dic en CDMX", () => {
+    expect(FOUNDERS_UNTIL.toISOString()).toBe("2027-01-01T06:00:00.000Z");
     expect(keys({ joinedAt: new Date("2026-11-10T20:00:00Z") })).toEqual(["founder"]);
+    expect(keys({ joinedAt: new Date("2026-12-15T20:00:00Z") })).toEqual(["founder"]);
+    expect(keys({ joinedAt: new Date("2027-01-01T05:59:59Z") })).toEqual(["founder"]);
+  });
+  it("Fundador dice cuándo entró, ya no «primer mes»", () => {
+    const [b] = badgesFor({ ...base, joinedAt: new Date("2026-11-10T20:00:00Z") });
+    expect(b.hint).toBe("Entró al club en 2026");
+  });
+  it("sin membresía vigente no hay Fundador, aunque haya entrado en 2026", () => {
+    expect(keys({ joinedAt: new Date("2026-11-10T20:00:00Z"), hasActiveMembership: false })).toEqual([]);
+  });
+  it("el anfitrión conserva Anfitrión sin membresía", () => {
+    expect(keys({ isHost: true, hasActiveMembership: false })).toEqual(["host"]);
   });
   it("el regalo de estudiante da Estudiante", () => {
     expect(keys({ isStudentGift: true })).toEqual(["student"]);

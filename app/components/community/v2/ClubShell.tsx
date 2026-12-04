@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 import { Avatar } from "./ui";
+import { BadgeList, type WallBadge } from "../ClubWall";
 import type { View } from "./types";
 
 // Cascarón de la casa v2 del club: barra del club, barra lateral agrupada y menú inferior en
@@ -51,7 +52,7 @@ export function ClubShell({
   children,
 }: {
   community: { slug: string; name: string };
-  me: { id: string; name: string; photoURL: string | null } | null;
+  me: { id: string; name: string; photoURL: string | null; badges?: WallBadge[] } | null;
   canMod: boolean;
   eventOpen?: boolean;
   recordingCount?: number;
@@ -64,6 +65,8 @@ export function ClubShell({
   children: ReactNode;
 }) {
   const adminHref = `/comunidad/${community.slug}/admin`;
+  // Lanzar un quiz fuera de la llamada (dentro de la llamada vive en el panel «Quiz» de la sala).
+  const quizHref = `/comunidad/${community.slug}/quiz/lanzar`;
 
   return (
     <div className={`club-v2 min-h-screen bg-background text-sm leading-normal text-[#D9E0DE] antialiased`}>
@@ -130,6 +133,10 @@ export function ClubShell({
                   <Icon name="settings" />
                   Administrar club
                 </a>
+                <a href={quizHref} className={sideLink}>
+                  <Icon name="quiz" />
+                  Lanzar quiz
+                </a>
               </>
             )}
           </nav>
@@ -156,6 +163,7 @@ export function ClubShell({
           </a>
         ))}
         {canMod && (
+          <>
           <a
             href={adminHref}
             aria-current={current === "admin" ? "page" : undefined}
@@ -164,6 +172,11 @@ export function ClubShell({
             <Icon name="settings" />
             Club
           </a>
+          <a href={quizHref} className="grid justify-items-center gap-0.5 py-1 text-[10px] text-[#7C8A8E]">
+            <Icon name="quiz" />
+            Quiz
+          </a>
+          </>
         )}
       </nav>
     </div>
@@ -175,7 +188,7 @@ function AccountMenu({
   me,
   membershipProps,
 }: {
-  me: { id: string; name: string; photoURL: string | null };
+  me: { id: string; name: string; photoURL: string | null; badges?: WallBadge[] };
   membershipProps: LinkProps;
 }) {
   const [open, setOpen] = useState(false);
@@ -197,7 +210,9 @@ function AccountMenu({
   }, [open]);
   const item = "block w-full rounded-md px-2.5 py-2 text-left text-[13px] text-[#D9E0DE] hover:bg-[#1C252B]";
   return (
-    <div ref={ref} className="relative ml-auto shrink-0 lg:ml-0">
+    <div ref={ref} className="relative ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+      {/* Sus insignias (Fundador, Anfitrión…) a la vista junto al avatar: sólo el icono, el nombre va en `title`. */}
+      <BadgeList badges={me.badges} compact />
       <button
         type="button"
         aria-haspopup="menu"
@@ -213,7 +228,10 @@ function AccountMenu({
           role="menu"
           className="absolute right-0 top-full z-40 mt-2 min-w-[200px] rounded-[10px] border border-[#232D33] bg-[#141B20] p-1 shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
         >
-          <p className="truncate px-2.5 py-2 text-xs text-[#7C8A8E]">{me.name}</p>
+          <p className="truncate px-2.5 pt-2 text-xs text-[#7C8A8E]">{me.name}</p>
+          <div className="px-2.5 pb-2 pt-1 empty:pt-0">
+            <BadgeList badges={me.badges} />
+          </div>
           <a
             {...membershipProps}
             role="menuitem"

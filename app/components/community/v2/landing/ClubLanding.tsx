@@ -42,7 +42,8 @@ const PlusIcon = () => (
 );
 
 /**
- * Unirse: pago mensual o anual, o los 3 meses gratis de quien ya es estudiante. Sin sesión, el
+ * Unirse: pago mensual o anual. El bloque de regalo (`canClaimGift`) sólo sale con la promo abierta
+ * (`CLUB_GIFT_OPEN` en `membership.server.ts`; cerrada desde el 4-dic-2026). Sin sesión, el
  * servidor manda a iniciar sesión y regresa aquí.
  */
 function JoinBlock({ data, center = false, showError = false }: { data: ClubData; center?: boolean; showError?: boolean }) {
@@ -250,7 +251,7 @@ const faqs = [
   },
   {
     q: "Ya compré un curso, ¿qué pasa con él?",
-    a: "Es tuyo para siempre, aunque dejes el club. Además tienes 3 meses gratis: inicia sesión y actívalos aquí.",
+    a: "Es tuyo para siempre, aunque dejes el club.",
   },
   {
     q: "¿Qué pasa con los cursos si cancelo?",
@@ -305,15 +306,6 @@ export function ClubLanding(data: ClubData) {
           <div className="mt-7">
             <JoinBlock data={data} center showError={!isCallGuest} />
           </div>
-          {!isLoggedIn && (
-            <p className="mx-auto mt-4 max-w-[46ch] text-sm text-[#7C8A8E]">
-              ¿Ya eres estudiante de FixterGeek? Tienes 3 meses gratis.{" "}
-              <a href={`/login?next=/comunidad/${community.slug}`} className="font-semibold text-brand-500 underline underline-offset-2">
-                Inicia sesión
-              </a>{" "}
-              y se activan aquí.
-            </p>
-          )}
           {facts.length > 0 && (
             <ul className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-[#7C8A8E]">
               {facts.map((fact) => (
@@ -376,8 +368,7 @@ export function ClubLanding(data: ClubData) {
             <h2 className={h2}>Qué pasa cuando entras</h2>
             <ol className="mt-6 grid gap-5">
               <Step n={1} title="Inicias sesión con tu correo">
-                Eliges pago mensual o anual. Si ya compraste un curso o libro de FixterGeek, activas 3 meses gratis sin
-                tarjeta.
+                Eliges pago mensual o anual y pagas con tarjeta.
               </Step>
               <Step n={2} title="Se abre el club">
                 El Mundo, el muro, las grabaciones{courseCount > 0 ? ` y los ${courseCount} cursos` : ""} quedan
@@ -423,10 +414,6 @@ export function ClubLanding(data: ClubData) {
                 <li className="flex gap-2.5">
                   <CheckIcon />
                   <span>Cancelas cuando quieras y conservas el acceso hasta el fin del periodo pagado.</span>
-                </li>
-                <li className="flex gap-2.5">
-                  <CheckIcon />
-                  <span>3 meses gratis, sin tarjeta, si ya compraste un curso o libro de FixterGeek.</span>
                 </li>
               </ul>
             </div>

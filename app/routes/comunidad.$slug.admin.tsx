@@ -21,6 +21,9 @@ import { generateRecordingMoments, parseMoments } from "~/.server/club-moments";
 import { MomentsEditor } from "~/components/community/MomentsEditor";
 import { cdmxDay, parseEmails, upsertInvites } from "~/.server/services/club-invites.server";
 import { isMembershipActive } from "~/.server/services/membership.server";
+import { badgesForMembers } from "~/.server/services/badges.server";
+import { BadgeList } from "~/components/community/ClubWall";
+import { NO_ACTIVITY, QUIET_DAYS, activityByMember, isQuiet } from "~/.server/services/club-activity.server";
 import { listPastGames, listQuizzes, quizEnabled } from "~/.server/services/club-quiz.server";
 import { QuizAdmin } from "~/components/community/QuizAdmin";
 import { LiveAdmin } from "~/components/community/LiveAdmin";
@@ -53,7 +56,7 @@ async function guard(request: Request, slug: string) {
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { community, user } = await guard(request, params.slug as string);
   const now = new Date();
-  const [events, recordings, members, invites] = await Promise.all([
+  const [events, recordings, members, invites, activity] = await Promise.all([
     db.communityEvent.findMany({ where: { communityId: community.id }, orderBy: { startsAt: "desc" }, take: 100 }),
     listRecordings(community.id, true),
     db.membership.findMany({
@@ -62,12 +65,17 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       take: 500,
       select: {
         id: true, status: true, provider: true, grantSource: true, interval: true,
-        currentPeriodEnd: true, cancelAtPeriodEnd: true, createdAt: true,
+        currentPeriodEnd: true, cancelAtPeriodEnd: true, createdAt: true, userId: true,
         user: { select: { email: true, displayName: true, username: true } },
       },
     }),
     db.communityInvite.findMany({ where: { communityId: community.id }, orderBy: { createdAt: "desc" }, take: 500 }),
+    // Actividad por miembro (visitas, grabaciones, llamadas); si falla, el panel sale sin ella.
+    activityByMember(community.id),
   ]);
+
+  // Insignias (Fundador, Estudiante…) junto al nombre en la lista de miembros; sin ellas el panel sigue.
+  const memberBadges = await badgesForMembers(community, members.map((m) => m.userId)).catch(() => ({}) as Record<string, never>);
 
   const view = events.map((e) => {
     const next = occurrencesOf(e, now, 1)[0] ?? null;
@@ -147,7 +155,11 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       until: m.currentPeriodEnd?.toISOString() ?? null,
       cancels: m.cancelAtPeriodEnd,
       joined: m.createdAt.toISOString(),
+      badges: memberBadges[m.userId] ?? [],
+      activity: activity[m.userId] ?? NO_ACTIVITY,
+      quiet: isQuiet(activity[m.userId]?.lastActivity ?? null, now),
     })),
+    quietDays: QUIET_DAYS,
     invites: invites.map((i) => ({
       id: i.id,
       email: i.email,
@@ -726,9 +738,24 @@ function WorldPicker({ world }: Pick<Route.ComponentProps["loaderData"], "world"
   );
 }
 
-function Members({ members }: Pick<Route.ComponentProps["loaderData"], "members">) {
+type MemberSort = "joined" | "recent" | "quiet";
+const MEMBER_SORTS: [MemberSort, string][] = [
+  ["joined", "Alta más reciente"],
+  ["recent", "Última actividad"],
+  ["quiet", "Sin actividad primero"],
+];
+
+function Members({ members, quietDays }: Pick<Route.ComponentProps["loaderData"], "members" | "quietDays">) {
+  const [sort, setSort] = useState<MemberSort>("joined");
+  const [onlyQuiet, setOnlyQuiet] = useState(false);
   const active = members.filter((m) => m.active);
   const bySource = active.reduce<Record<string, number>>((acc, m) => ({ ...acc, [m.source]: (acc[m.source] ?? 0) + 1 }), {});
+  // «Sin actividad» se cuenta sobre los activos: son a quienes vale la pena escribirles.
+  const quietCount = active.filter((m) => m.quiet).length;
+  const last = (m: (typeof members)[number]) => m.activity.lastActivity ?? "";
+  const shown = (onlyQuiet ? members.filter((m) => m.active && m.quiet) : [...members]).sort((a, b) =>
+    sort === "recent" ? last(b).localeCompare(last(a)) : sort === "quiet" ? last(a).localeCompare(last(b)) : 0
+  );
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap gap-2 text-sm">
@@ -738,23 +765,79 @@ function Members({ members }: Pick<Route.ComponentProps["loaderData"], "members"
         ))}
         <span className="rounded-full border border-[#232D33] px-3 py-1 text-[#7C8A8E]">{members.length - active.length} inactivos</span>
       </div>
-      <ul className="divide-y divide-[#232D33] rounded-[10px] border border-[#232D33] bg-[#141B20]">
-        {members.map((m) => (
-          <li key={m.id} className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm ${m.active ? "" : "opacity-50"}`}>
-            <div className="min-w-0">
-              <p className="truncate font-semibold text-[#F2F5F4]">{m.name}</p>
-              <p className="truncate text-[#7C8A8E]">{m.email}</p>
-            </div>
-            <p className="text-right text-[#7C8A8E]" suppressHydrationWarning>
-              {m.source}
-              {m.interval ? ` · ${m.interval === "year" ? "anual" : "mensual"}` : ""}
-              {m.until ? ` · ${m.cancels ? "termina" : "hasta"} ${shortDate(m.until)}` : ""}
-              <br />
-              desde {shortDate(m.joined)}
-            </p>
-          </li>
-        ))}
-      </ul>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <button
+          type="button"
+          aria-pressed={onlyQuiet}
+          onClick={() => setOnlyQuiet((v) => !v)}
+          className={`rounded-full border px-3 py-1 transition ${onlyQuiet ? "border-brand-500/40 bg-brand-500/10 text-brand-500" : "border-[#232D33] text-[#D9E0DE] hover:border-[#3A474E]"}`}
+        >
+          Sin actividad en {quietDays} días ({quietCount})
+        </button>
+        <label className="ml-auto flex items-center gap-2 text-[#7C8A8E]">
+          Ordenar
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as MemberSort)}
+            className="rounded-[10px] border border-[#232D33] bg-[#141B20] px-3 py-1.5 text-sm text-[#F2F5F4] focus:border-brand-500 focus:ring-0"
+          >
+            {MEMBER_SORTS.map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {shown.length === 0 ? (
+        <p className="rounded-[10px] border border-[#232D33] bg-[#141B20] px-4 py-6 text-sm text-[#7C8A8E]">
+          {onlyQuiet ? "Todos los miembros activos tuvieron actividad en este plazo." : "Todavía no hay miembros."}
+        </p>
+      ) : (
+        <ul className="divide-y divide-[#232D33] rounded-[10px] border border-[#232D33] bg-[#141B20]">
+          {shown.map((m) => {
+            const a = m.activity;
+            return (
+              <li key={m.id} className={`grid gap-2 px-4 py-3 text-sm ${m.active ? "" : "opacity-50"}`}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-[#F2F5F4]">
+                      {m.name} <BadgeList badges={m.badges} />
+                    </p>
+                    <p className="truncate text-[#7C8A8E]">{m.email}</p>
+                  </div>
+                  <p className="text-right text-[#7C8A8E]" suppressHydrationWarning>
+                    {m.source}
+                    {m.interval ? ` · ${m.interval === "year" ? "anual" : "mensual"}` : ""}
+                    {m.until ? ` · ${m.cancels ? "termina" : "hasta"} ${shortDate(m.until)}` : ""}
+                    <br />
+                    desde {shortDate(m.joined)}
+                  </p>
+                </div>
+                {a.lastActivity ? (
+                  <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[#7C8A8E]" suppressHydrationWarning>
+                    <span>
+                      Última visita: <b className="font-medium text-[#D9E0DE]">{a.lastVisit ? shortDate(a.lastVisit) : "sin registro"}</b>
+                    </span>
+                    <span>
+                      Grabaciones: <b className="font-medium text-[#D9E0DE]">{a.recordings}</b>
+                      {a.recordings ? ` · ${a.recordingMinutes} min` : ""}
+                    </span>
+                    <span>
+                      Llamadas: <b className="font-medium text-[#D9E0DE]">{a.calls}</b>
+                      {a.calls ? ` · ${a.callMinutes} min${a.lastCall ? ` · última ${shortDate(a.lastCall)}` : ""}` : ""}
+                    </span>
+                    {m.quiet && <span className="text-[#F08A80]">sin actividad en {quietDays} días</span>}
+                  </p>
+                ) : (
+                  <p className="text-[13px] text-[#7C8A8E]">Sin actividad registrada</p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="text-[13px] text-[#7C8A8E]">
+        La actividad se registra desde el 4 de diciembre de 2026: visitas al club, grabaciones reproducidas y entradas a la llamada.
+      </p>
     </div>
   );
 }
@@ -763,7 +846,7 @@ const CLUB_TABS: Record<View, string> = { world: "", wall: "?tab=wall", events: 
 const TABS: Tab[] = ["transmision", "calendario", "grabaciones", "invitados", "miembros", "mundo", "quizzes"];
 
 export default function CommunityAdmin({ loaderData }: Route.ComponentProps) {
-  const { community, me, live, recordingCount, podcastHref, events, recordings, invites, callDays, members, quiz, world } = loaderData;
+  const { community, me, live, recordingCount, podcastHref, events, recordings, invites, callDays, members, quietDays, quiz, world } = loaderData;
   const result = useActionData<{ ok?: string; error?: string }>();
   // La pestaña vive en `?tab=`: se puede ligar directo («Editar» de la próxima llamada → calendario).
   const [params, setParams] = useSearchParams();
@@ -817,7 +900,7 @@ export default function CommunityAdmin({ loaderData }: Route.ComponentProps) {
         {tab === "grabaciones" && <Recordings recordings={recordings} slug={community.slug} />}
         {tab === "transmision" && <LiveAdmin slug={community.slug} live={live} result={params.get("live")} detail={params.get("detail")} />}
         {tab === "invitados" && <Invites invites={invites} callDays={callDays} />}
-        {tab === "miembros" && <Members members={members} />}
+        {tab === "miembros" && <Members members={members} quietDays={quietDays} />}
         {tab === "mundo" && (
           <div className="grid gap-4">
             <WorldPicker world={world} />

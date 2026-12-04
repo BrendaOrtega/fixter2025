@@ -46,6 +46,13 @@ const PATHS = {
       <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" />
     </>
   ),
+  // quiz en vivo: tarjeta con signo de pregunta
+  quiz: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.5v.1" />
+    </>
+  ),
   image: (
     <>
       <rect x="3" y="5" width="18" height="14" rx="2" />
