@@ -9,9 +9,9 @@ const DAY_MS = 24 * 60 * 60_000;
 
 /**
  * Invitaciones por correo del anfitrión: deprecadas el 4-dic-2026 (el acceso al club es sólo de
- * paga). Apagado, una invitación ya no regala membresía y el panel no crea nuevas. Los pases de
- * llamada (`callDays`) que escribe la compra de un taller siguen valiendo, y las membresías de
- * invitado ya dadas duran hasta su fecha.
+ * paga). Apagado, una invitación ya no regala membresía, el panel no crea nuevas y los pases de
+ * llamada por día (`callDays`) dejan de abrir la sala: a la llamada sólo entra quien tiene
+ * membresía vigente o es anfitrión. Las membresías de invitado ya dadas duran hasta su fecha.
  */
 export const CLUB_INVITES_OPEN: boolean = false;
 
@@ -32,6 +32,7 @@ export function giftUntil(current: Date | null | undefined, days: number, now = 
 }
 
 export function isCallGuestToday(invite: { callDays: string[] } | null | undefined, now = new Date()) {
+  if (!CLUB_INVITES_OPEN) return false;
   return !!invite?.callDays.includes(cdmxDay(now));
 }
 

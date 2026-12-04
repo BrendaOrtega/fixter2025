@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("~/.server/db", () => ({ db: {} }));
-import { cdmxDay, giftUntil, isCallGuestToday, parseEmails } from "../club-invites.server";
+import { CLUB_INVITES_OPEN, cdmxDay, giftUntil, isCallGuestToday, parseEmails } from "../club-invites.server";
 
 describe("invitados del club", () => {
   const now = new Date("2026-11-11T01:30:00Z"); // 10-nov 19:30 en CDMX
   it("el día va en hora de CDMX", () => {
     expect(cdmxDay(now)).toBe("20261110");
   });
-  it("pase a la llamada sólo el día invitado", () => {
-    expect(isCallGuestToday({ callDays: ["20261110"] }, now)).toBe(true);
+  it("pase a la llamada sólo el día invitado, y ninguno con las invitaciones apagadas", () => {
+    expect(isCallGuestToday({ callDays: ["20261110"] }, now)).toBe(CLUB_INVITES_OPEN);
     expect(isCallGuestToday({ callDays: ["20261117"] }, now)).toBe(false);
     expect(isCallGuestToday(null, now)).toBe(false);
   });
