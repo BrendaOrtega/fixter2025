@@ -7,6 +7,7 @@ import { db } from "~/.server/db";
 import { getUserOrNull } from "~/.server/dbGetters";
 import { facebookAuthorizeUrl, facebookConfigured, youtubeAuthorizeUrl, youtubeConfigured } from "~/.server/services/club-live.server";
 import { canModerate } from "~/.server/services/wall.server";
+import { resolveLang } from "~/.server/lang.server";
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const slug = params.slug as string;
@@ -18,7 +19,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const who = { communityId: community.id, slug: community.slug, email: user.email };
   if (new URL(request.url).searchParams.get("provider") === "facebook") {
     if (!facebookConfigured()) throw data("La transmisión a Facebook todavía no está configurada en el servidor.", { status: 503 });
-    return redirect(facebookAuthorizeUrl(who));
+    return redirect(facebookAuthorizeUrl(who, (await resolveLang(request)).lang));
   }
   if (!youtubeConfigured()) throw data("La transmisión a YouTube todavía no está configurada en el servidor.", { status: 503 });
   return redirect(youtubeAuthorizeUrl(who, new URL(request.url).searchParams.get("hl")));

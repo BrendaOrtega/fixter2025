@@ -3,6 +3,32 @@ import { Icon, type IconName } from "./icons";
 import { Avatar } from "./ui";
 import { BadgeList, type WallBadge } from "../ClubWall";
 import type { View } from "./types";
+import type { Lang } from "~/lib/lang";
+
+// Inglés del cascarón para el panel en `?lang=en` (App Review de Meta, 5-dic-2026).
+const EN: Record<string, string> = {
+  Mundo: "World",
+  Muro: "Wall",
+  Eventos: "Events",
+  "En vivo": "Live",
+  Grabaciones: "Recordings",
+  "Cursos incluidos": "Included courses",
+  Aprender: "Learn",
+  "Mi membresía": "My membership",
+  "Tu cuenta": "Your account",
+  Cursos: "Courses",
+  Yo: "Me",
+  Anfitrión: "Host",
+  "Administrar club": "Manage club",
+  "Lanzar quiz": "Launch quiz",
+  "La sala está abierta": "The room is open",
+  "Secciones del club": "Club sections",
+  "FixterGeek, ir al inicio del sitio": "FixterGeek, go to the home page",
+  Perfil: "Profile",
+  "Cerrar sesión": "Log out",
+  "Tu cuenta ({name})": "Your account ({name})",
+};
+const say = (lang: Lang, es: string) => (lang === "en" ? EN[es] ?? es : es);
 
 // Cascarón de la casa v2 del club: barra del club, barra lateral agrupada y menú inferior en
 // móvil. Lo comparten el club (`ClubV2`, que navega sin recargar) y el panel del anfitrión
@@ -41,6 +67,7 @@ const sideLink =
 type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { "aria-current"?: "page" };
 
 export function ClubShell({
+  lang = "es",
   community,
   me,
   canMod,
@@ -51,6 +78,7 @@ export function ClubShell({
   navProps,
   children,
 }: {
+  lang?: Lang;
   community: { slug: string; name: string };
   me: { id: string; name: string; photoURL: string | null; badges?: WallBadge[] } | null;
   canMod: boolean;
@@ -79,25 +107,25 @@ export function ClubShell({
 
       {/* ── Barra del club ── */}
       <header className="z-30 flex h-[52px] items-center gap-3 border-b border-[#232D33] bg-[#141B20] px-4 lg:sticky lg:top-0">
-        <a href="/" aria-label="FixterGeek, ir al inicio del sitio" className="shrink-0">
+        <a href="/" aria-label={say(lang, "FixterGeek, ir al inicio del sitio")} className="shrink-0">
           <img src="/logo.png" alt="FixterGeek" className="h-6" />
         </a>
         <span aria-hidden className="h-5 w-px shrink-0 bg-[#232D33]" />
         <a {...navProps("world")} aria-current={undefined} className="min-w-0 truncate text-[15px] font-semibold text-[#F2F5F4]">
           {community.name}
         </a>
-        <nav aria-label="Secciones del club" className="mx-auto hidden gap-0.5 lg:flex">
+        <nav aria-label={say(lang, "Secciones del club")} className="mx-auto hidden gap-0.5 lg:flex">
           {TOP_NAV.map((item) => (
             <a
               key={item.view}
               {...navProps(item.view)}
               className="rounded-full px-3 py-1.5 text-[13px] font-medium text-[#7C8A8E] hover:text-[#F2F5F4] aria-[current=page]:bg-[#1C252B] aria-[current=page]:text-[#F2F5F4]"
             >
-              {item.label}
+              {say(lang, item.label)}
             </a>
           ))}
         </nav>
-        {me && <AccountMenu me={me} membershipProps={{ ...navProps("me"), "aria-current": undefined }} />}
+        {me && <AccountMenu lang={lang} me={me} membershipProps={{ ...navProps("me"), "aria-current": undefined }} />}
       </header>
 
       <div className="flex">
@@ -106,13 +134,13 @@ export function ClubShell({
           <nav aria-label="Club">
             {SIDE_NAV.map((item) => (
               <div key={item.view}>
-                {item.group && <p className="mx-2.5 mb-1.5 mt-[18px] text-[13px] font-semibold text-[#F2F5F4]">{item.group}</p>}
+                {item.group && <p className="mx-2.5 mb-1.5 mt-[18px] text-[13px] font-semibold text-[#F2F5F4]">{say(lang, item.group)}</p>}
                 <a {...navProps(item.view)} className={sideLink}>
                   <Icon name={item.icon} />
-                  {item.label}
+                  {say(lang, item.label)}
                   {item.view === "events" && eventOpen && (
                     <span className="ml-auto h-[7px] w-[7px] rounded-full bg-brand-500 ring-[3px] ring-[#17302C]">
-                      <span className="sr-only">La sala está abierta</span>
+                      <span className="sr-only">{say(lang, "La sala está abierta")}</span>
                     </span>
                   )}
                   {item.view === "recs" && recordingCount > 0 && <span className="ml-auto text-xs">{recordingCount}</span>}
@@ -128,14 +156,14 @@ export function ClubShell({
             ))}
             {canMod && (
               <>
-                <p className="mx-2.5 mb-1.5 mt-[18px] text-[13px] font-semibold text-[#F2F5F4]">Anfitrión</p>
+                <p className="mx-2.5 mb-1.5 mt-[18px] text-[13px] font-semibold text-[#F2F5F4]">{say(lang, "Anfitrión")}</p>
                 <a href={adminHref} aria-current={current === "admin" ? "page" : undefined} className={sideLink}>
                   <Icon name="settings" />
-                  Administrar club
+                  {say(lang, "Administrar club")}
                 </a>
                 <a href={quizHref} className={sideLink}>
                   <Icon name="quiz" />
-                  Lanzar quiz
+                  {say(lang, "Lanzar quiz")}
                 </a>
               </>
             )}
@@ -147,7 +175,7 @@ export function ClubShell({
 
       {/* ── Menú inferior (móvil) ── */}
       <nav
-        aria-label="Secciones del club"
+        aria-label={say(lang, "Secciones del club")}
         className="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t border-[#232D33] bg-[#141B20] pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
       >
         {/* Con «Mundo» el anfitrión tendría siete pestañas y a 375 px se enciman: «Yo» se le quita
@@ -159,7 +187,7 @@ export function ClubShell({
             className="grid justify-items-center gap-0.5 py-1 text-[10px] text-[#7C8A8E] aria-[current=page]:font-semibold aria-[current=page]:text-[#F2F5F4]"
           >
             <Icon name={item.icon} />
-            {item.label}
+            {say(lang, item.label)}
           </a>
         ))}
         {canMod && (
@@ -185,9 +213,11 @@ export function ClubShell({
 
 /** Avatar de la barra del club: abre el menú de la cuenta (membresía, perfil y cerrar sesión). */
 function AccountMenu({
+  lang,
   me,
   membershipProps,
 }: {
+  lang: Lang;
   me: { id: string; name: string; photoURL: string | null; badges?: WallBadge[] };
   membershipProps: LinkProps;
 }) {
@@ -217,7 +247,7 @@ function AccountMenu({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Tu cuenta (${me.name})`}
+        aria-label={say(lang, "Tu cuenta ({name})").replace("{name}", me.name)}
         onClick={() => setOpen((v) => !v)}
         className="block rounded-full"
       >
@@ -241,13 +271,13 @@ function AccountMenu({
               setOpen(false);
             }}
           >
-            Mi membresía
+            {say(lang, "Mi membresía")}
           </a>
           <a href="/perfil" role="menuitem" className={item}>
-            Perfil
+            {say(lang, "Perfil")}
           </a>
           <a href="/logout" role="menuitem" className={`${item} text-[#F08A80]`}>
-            Cerrar sesión
+            {say(lang, "Cerrar sesión")}
           </a>
         </div>
       )}

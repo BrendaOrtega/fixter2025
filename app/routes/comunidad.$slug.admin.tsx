@@ -27,6 +27,8 @@ import { NO_ACTIVITY, QUIET_DAYS, activityByMember, isQuiet } from "~/.server/se
 import { listPastGames, listQuizzes, quizEnabled } from "~/.server/services/club-quiz.server";
 import { QuizAdmin } from "~/components/community/QuizAdmin";
 import { LiveAdmin } from "~/components/community/LiveAdmin";
+import { resolveLang } from "~/.server/lang.server";
+import { tr } from "~/lib/lang";
 import { disconnectDestination, liveStatus, setYouTubePrivacy } from "~/.server/services/club-live.server";
 import { activeCartridge, changeCartridge, hydrateCartridge } from "~/.server/services/club-world.server";
 import { CARTRIDGES } from "~/components/community/v2/world/cartridges";
@@ -55,6 +57,8 @@ async function guard(request: Request, slug: string) {
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { community, user } = await guard(request, params.slug as string);
+  // `?lang=en`: el panel en inglés (App Review de Meta); la cookie lo recuerda.
+  const { lang, headers: langHeaders } = await resolveLang(request);
   const now = new Date();
   const [events, recordings, members, invites, activity] = await Promise.all([
     db.communityEvent.findMany({ where: { communityId: community.id }, orderBy: { startsAt: "desc" }, take: 100 }),
@@ -105,7 +109,9 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     ? await Promise.all([listPastGames(community.id).catch(() => []), listQuizzes(community.id).catch(() => [])])
     : [[], []];
 
-  return {
+  return data(
+    {
+    lang,
     community: { slug: community.slug, name: community.name },
     // Lo que pide el cascarón del club (avatar y contador de grabaciones visibles).
     me: {
@@ -168,7 +174,9 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       used: !!i.giftAt,
       callDays: i.callDays,
     })),
-  };
+  },
+    { headers: langHeaders }
+  );
 };
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
@@ -849,22 +857,23 @@ const CLUB_TABS: Record<View, string> = { world: "", wall: "?tab=wall", events: 
 const TABS: Tab[] = ["transmision", "calendario", "grabaciones", "miembros", "mundo", "quizzes"];
 
 export default function CommunityAdmin({ loaderData }: Route.ComponentProps) {
-  const { community, me, live, recordingCount, podcastHref, events, recordings, invites, callDays, members, quietDays, quiz, world } = loaderData;
+  const { lang, community, me, live, recordingCount, podcastHref, events, recordings, invites, callDays, members, quietDays, quiz, world } = loaderData;
   const result = useActionData<{ ok?: string; error?: string }>();
   // La pestaña vive en `?tab=`: se puede ligar directo («Editar» de la próxima llamada → calendario).
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab") as Tab;
   const tab: Tab = TABS.includes(asked) && (asked !== "quizzes" || quiz.enabled) ? asked : "calendario";
   const tabs: Array<[Tab, string]> = [
-    ["calendario", "Calendario"],
-    ["grabaciones", `Grabaciones (${recordings.length})`],
-    ["transmision", "Transmisión"],
-    ["miembros", `Miembros (${members.filter((m) => m.active).length})`],
-    ["mundo", "Mundo"],
+    ["calendario", tr(lang, "Calendario", "Calendar")],
+    ["grabaciones", `${tr(lang, "Grabaciones", "Recordings")} (${recordings.length})`],
+    ["transmision", tr(lang, "Transmisión", "Live streaming")],
+    ["miembros", `${tr(lang, "Miembros", "Members")} (${members.filter((m) => m.active).length})`],
+    ["mundo", tr(lang, "Mundo", "World")],
     ...(quiz.enabled ? ([["quizzes", "Quizzes"]] as Array<[Tab, string]>) : []),
   ];
   return (
     <ClubShell
+      lang={lang}
       community={community}
       me={me}
       canMod
@@ -874,15 +883,15 @@ export default function CommunityAdmin({ loaderData }: Route.ComponentProps) {
       navProps={(view) => ({ href: `/comunidad/${community.slug}${CLUB_TABS[view]}` })}
     >
       <SectionHead
-        title="Administrar club"
+        title={tr(lang, "Administrar club", "Manage club")}
         action={
           // Videopodcasts del club (2-dic-2026): se crean y administran en /comunidad/:slug/podcast/…
           <a href={`/comunidad/${community.slug}/podcast/nuevo`} className={btnGhost}>
-            Crea el podcast del club
+            {tr(lang, "Crea el podcast del club", "Create the club podcast")}
           </a>
         }
       />
-      <nav aria-label="Secciones del panel" className="flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[#232D33] bg-[#141B20] px-3 lg:px-5">
+      <nav aria-label={tr(lang, "Secciones del panel", "Panel sections")} className="flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[#232D33] bg-[#141B20] px-3 lg:px-5">
         {tabs.map(([key, text]) => (
           <button
             key={key}
@@ -900,7 +909,7 @@ export default function CommunityAdmin({ loaderData }: Route.ComponentProps) {
         {result?.error && <p className="mb-4 rounded-lg border border-[#232D33] px-3.5 py-2 text-[13px] text-[#F08A80]">{result.error}</p>}
         {tab === "calendario" && <Calendar events={events} slug={community.slug} />}
         {tab === "grabaciones" && <Recordings recordings={recordings} slug={community.slug} />}
-        {tab === "transmision" && <LiveAdmin slug={community.slug} live={live} result={params.get("live")} detail={params.get("detail")} />}
+        {tab === "transmision" && <LiveAdmin lang={lang} slug={community.slug} live={live} result={params.get("live")} detail={params.get("detail")} />}
         {tab === "invitados" && <Invites invites={invites} callDays={callDays} />}
         {tab === "miembros" && <Members members={members} quietDays={quietDays} />}
         {tab === "mundo" && (

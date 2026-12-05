@@ -18,7 +18,8 @@ import crypto from "node:crypto";
 import { db } from "~/.server/db";
 import { decryptSecret, encryptSecret, signingKey, vaultIsConfigured } from "~/.server/live/secret-vault.server";
 import { YouTubeLiveError, createBroadcast, ensureStream, liveEnabled, myChannel, type Privacy } from "~/.server/live/youtube-live";
-import { createLiveVideo, listPages } from "~/.server/live/facebook-live";
+import { createLiveVideo, endLiveVideo, listPages } from "~/.server/live/facebook-live";
+import type { Lang } from "~/lib/lang";
 import { boxGet } from "~/.server/services/club-call-box.server";
 
 export const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube";
@@ -42,7 +43,7 @@ export const youtubeConfigured = () => !!process.env.GOOGLE_CLIENT_ID && !!proce
 export const facebookConfigured = () => !!process.env.FB_LIVE_APP_ID && !!process.env.FB_LIVE_APP_SECRET && vaultIsConfigured();
 
 // ── `state` firmado ───────────────────────────────────────────────────────────
-export type ConnectState = { communityId: string; slug: string; email: string; exp: number; provider?: LiveProvider };
+export type ConnectState = { communityId: string; slug: string; email: string; exp: number; provider?: LiveProvider; lang?: Lang };
 
 export function signConnectState(st: ConnectState, key = signingKey("live-state")): string {
   const body = b64url(JSON.stringify(st));
@@ -84,9 +85,11 @@ export function youtubeAuthorizeUrl(c: { communityId: string; slug: string; emai
   return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
 }
 
-const backTo = (slug: string, result: "ok" | "cancelled" | "error", detail?: string) => {
+const backTo = (slug: string, result: "ok" | "cancelled" | "error", detail?: string, lang?: Lang) => {
   const q = new URLSearchParams({ tab: "transmision", live: result });
   if (detail) q.set("detail", detail.slice(0, 160));
+  // El panel en inglés se queda en inglés al volver (lo recuerda la cookie, pero el parámetro manda).
+  if (lang === "en") q.set("lang", "en");
   return `/comunidad/${slug}/admin?${q}`;
 };
 
@@ -143,16 +146,17 @@ export async function finishYouTube(o: { code: string | null; state: string | nu
 
 // ── Facebook: OAuth de la app «Ghosty Live» → token de página ─────────────────
 /** A dónde mandar al dueño para que dé permiso a su página (Login para empresas si hay `config_id`). */
-export function facebookAuthorizeUrl(c: { communityId: string; slug: string; email: string }): string {
+export function facebookAuthorizeUrl(c: { communityId: string; slug: string; email: string }, lang: Lang = "es"): string {
   const u = new URL("https://www.facebook.com/v23.0/dialog/oauth");
   u.searchParams.set("client_id", process.env.FB_LIVE_APP_ID as string);
   u.searchParams.set("redirect_uri", fbRedirectUri());
-  u.searchParams.set("state", signConnectState({ ...c, provider: "facebook", exp: Date.now() + CONNECT_TTL_MS }));
+  u.searchParams.set("state", signConnectState({ ...c, provider: "facebook", exp: Date.now() + CONNECT_TTL_MS, ...(lang === "en" ? { lang } : {}) }));
   u.searchParams.set("response_type", "code");
   if (process.env.FB_LIVE_CONFIG_ID) u.searchParams.set("config_id", process.env.FB_LIVE_CONFIG_ID);
   else u.searchParams.set("scope", FB_SCOPES);
   u.searchParams.set("auth_type", "rerequest");
-  u.searchParams.set("locale", "es_LA");
+  // El diálogo de Meta sale en el idioma del panel (`?lang=en`: revisión de Meta, la piden en inglés).
+  u.searchParams.set("locale", lang === "en" ? "en_US" : "es_LA");
   return u.toString();
 }
 
@@ -202,7 +206,7 @@ export async function saveFacebookPage(st: ConnectState, page: { id: string; nam
   const existing = await db.streamDestination.findFirst({ where: { communityId: st.communityId, provider: "facebook" } });
   if (existing) await db.streamDestination.update({ where: { id: existing.id }, data: fields });
   else await db.streamDestination.create({ data: { communityId: st.communityId, provider: "facebook", ...fields } });
-  return backTo(st.slug, "ok", "Página de Facebook conectada.");
+  return backTo(st.slug, "ok", st.lang === "en" ? "Facebook Page connected." : "Página de Facebook conectada.", st.lang);
 }
 
 /** Regreso al panel cuando el flujo de Facebook termina sin guardar. */
@@ -347,7 +351,11 @@ export async function disconnectDestination(communityId: string, provider: unkno
 export type Prepared = { targets: { name: string; url: string }[]; watchUrls: string[]; errors: string[] };
 
 /** Crea el evento en cada destino conectado. Sin destinos conectados devuelve todo vacío. */
-export async function prepareBroadcasts(communityId: string, title: string): Promise<Prepared> {
+/** Lo que el anfitrión escribe en la sala antes de salir al aire: título y descripción del post en vivo. */
+export type LivePost = { title: string; description?: string };
+
+export async function prepareBroadcasts(communityId: string, post: LivePost | string): Promise<Prepared> {
+  const { title, description = "" } = typeof post === "string" ? { title: post } : post;
   const out: Prepared = { targets: [], watchUrls: [], errors: [] };
   const [rows, community] = await Promise.all([
     db.streamDestination.findMany({ where: { communityId, provider: { in: ["youtube", "facebook"] } } }),
@@ -364,7 +372,7 @@ export async function prepareBroadcasts(communityId: string, title: string): Pro
           // Siempre pública (bliss, 18-nov): el webinar salió «no listado» y la audiencia no lo encontró.
           // Excepción: una comunidad fuera del directorio (de prueba o privada) transmite como oculta.
           const privacy: Privacy = community?.unlisted ? "unlisted" : "public";
-          const b = await createBroadcast(fetch, access, { title, privacy, streamId: s.streamId });
+          const b = await createBroadcast(fetch, access, { title, description, privacy, streamId: s.streamId });
           out.targets.push({ name: "YouTube", url: s.rtmpUrl });
           out.watchUrls.push(b.watchUrl);
           await db.streamDestination.update({ where: { id: row.id }, data: { streamId: s.streamId, lastWatchUrl: b.watchUrl, lastPreparedAt: new Date(), liveReady: true } });
@@ -379,10 +387,11 @@ export async function prepareBroadcasts(communityId: string, title: string): Pro
         if (!facebookConfigured()) return;
         try {
           // Facebook no reutiliza la llave: cada transmisión es un `live_video` nuevo en la página.
-          const v = await createLiveVideo(fetch, decryptSecret(row.tokenEnc), { pageId: row.accountId, title });
+          const v = await createLiveVideo(fetch, decryptSecret(row.tokenEnc), { pageId: row.accountId, title, description });
           out.targets.push({ name: "Facebook", url: v.rtmpUrl });
           out.watchUrls.push(v.watchUrl);
-          await db.streamDestination.update({ where: { id: row.id }, data: { lastWatchUrl: v.watchUrl, lastPreparedAt: new Date() } });
+          // `streamId` en Facebook = el `live_video` en curso, para terminarlo al «Detener».
+          await db.streamDestination.update({ where: { id: row.id }, data: { streamId: v.liveVideoId, lastWatchUrl: v.watchUrl, lastPreparedAt: new Date() } });
         } catch (e) {
           console.error("[club-live] no se pudo preparar Facebook", communityId, e instanceof Error ? e.message : e);
           out.errors.push(`Facebook: ${e instanceof Error ? e.message : "falló"}`);
@@ -391,6 +400,23 @@ export async function prepareBroadcasts(communityId: string, title: string): Pro
     }),
   );
   return out;
+}
+
+/**
+ * Termina en Facebook el en vivo que se creó al «Grabar» (si hay uno). Nunca lanza: cortar el RTMP
+ * también lo termina, esto sólo lo cierra al instante. Devuelve si Meta confirmó.
+ */
+export async function endFacebookLive(communityId: string): Promise<boolean> {
+  if (!facebookConfigured()) return false;
+  const row = await db.streamDestination.findFirst({ where: { communityId, provider: "facebook", streamId: { not: null } } }).catch(() => null);
+  if (!row?.streamId) return false;
+  let ok = false;
+  try {
+    ok = await endLiveVideo(fetch, decryptSecret(row.tokenEnc), row.streamId);
+  } catch {}
+  if (!ok) console.error("[club-live] Facebook no confirmó el fin del en vivo", communityId, row.streamId);
+  await db.streamDestination.update({ where: { id: row.id }, data: { streamId: null } }).catch(() => {});
+  return ok;
 }
 
 /**

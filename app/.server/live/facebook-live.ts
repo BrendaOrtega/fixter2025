@@ -40,6 +40,22 @@ export async function createLiveVideo(
 }
 
 /**
+ * Termina en la página el `live_video` que creó `createLiveVideo` (5-dic-2026, App Review). Con
+ * `LIVE_NOW` el video también termina solo al cortarse el RTMP, pero así queda cerrado en el acto y
+ * publicado como video pasado de la página. Si ya había terminado, Meta contesta error y se ignora.
+ */
+export async function endLiveVideo(f: Fetch, pageToken: string, liveVideoId: string): Promise<boolean> {
+  try {
+    const q = new URLSearchParams({ end_live_video: "true", access_token: pageToken });
+    const r = await f(`${GRAPH}/${encodeURIComponent(liveVideoId)}`, { method: "POST", body: q, signal: AbortSignal.timeout(15_000) });
+    const j = (await r.json().catch(() => ({}))) as { id?: string; success?: boolean; error?: unknown };
+    return r.ok && !j.error;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Las páginas a las que el usuario dio acceso, con su token de página. `/me/accounts` sólo trae
  * las de rol directo; las que se conceden por un portafolio de negocio (Login para empresas) no
  * salen ahí, así que también se piden una por una las de `granted` (ids de `debug_token`).

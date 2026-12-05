@@ -14,6 +14,7 @@ import { getNextEvent } from "~/.server/services/wall.server";
 import { clubCallRoom, isCallHost } from "~/.server/services/club-call.server";
 import { recordingState, startRecording, stopRecording } from "~/.server/services/club-recording.server";
 import { liveTargetNames } from "~/.server/services/club-live.server";
+import { resolveLang } from "~/.server/lang.server";
 
 async function load(request: Request, slug: string) {
   const user = await getUserOrNull(request);
@@ -36,7 +37,14 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     if (parsed.protocol === "https:") src = parsed.toString();
   } catch {}
   if (!src) throw redirect(`/comunidad/${slug}`);
-  return { slug, src };
+  // La sala (room.html de la caja) en el idioma del panel: `?lang=en` o la cookie de la última vez.
+  const { lang, headers } = await resolveLang(request);
+  if (lang === "en") {
+    const withLang = new URL(src);
+    withLang.searchParams.set("lang", "en");
+    src = withLang.toString();
+  }
+  return data({ slug, src }, { headers });
 };
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
@@ -47,13 +55,20 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   if (intent === "rec-state") {
     const s = await recordingState(room);
     // Al anfitrión se le dice a dónde puede transmitir (sólo nombres) para que la sala encienda «En vivo».
-    return { intent, recording: !!s?.recording, ...(canMod ? { liveTargets: await liveTargetNames(community.id) } : {}) };
+    // y el título del evento, con el que la sala prellena el post en vivo que el anfitrión puede editar.
+    const liveTitle = canMod ? (await getNextEvent(community.id))?.title ?? null : null;
+    return { intent, recording: !!s?.recording, ...(canMod ? { liveTargets: await liveTargetNames(community.id), liveTitle } : {}) };
   }
   if (!canMod) return data({ intent, error: "Sólo el anfitrión graba." }, { status: 403 });
   const event = await getNextEvent(community.id);
-  const title = event?.title ?? "Llamada del club";
+  let title = event?.title ?? "Llamada del club";
   if (intent === "rec-start") {
-    const r = await startRecording(community, title, room, { live: form.get("live") === "1", event });
+    const live = form.get("live") === "1";
+    // Título y descripción del post en vivo: los escribe el anfitrión en la sala antes de «Grabar».
+    const postTitle = String(form.get("title") ?? "").trim().slice(0, 250);
+    const description = String(form.get("description") ?? "").trim().slice(0, 5000);
+    if (live && postTitle) title = postTitle;
+    const r = await startRecording(community, title, room, { live, event, description, lang: (await resolveLang(request)).lang });
     return r.ok ? { intent, recording: true, watchUrls: r.watchUrls, liveErrors: r.liveErrors } : data({ intent, error: r.error }, { status: 502 });
   }
   if (intent === "rec-stop") {

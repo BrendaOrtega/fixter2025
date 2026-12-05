@@ -31,7 +31,7 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 
 export type RecordingPayload =
   | { action: "state"; room: string }
-  | { action: "start"; room: string; title?: string; live?: boolean; liveEnvelope?: string }
+  | { action: "start"; room: string; title?: string; live?: boolean; liveEnvelope?: string; lang?: "en" }
   | { action: "stop"; room: string; hlsPrefix?: string; file?: string };
 
 type Result<T> = { ok: boolean; status: number; data: (T & { error?: string }) | null };
@@ -152,7 +152,7 @@ export async function boxRecording<T = Record<string, unknown>>(
       cfg,
       "/admin/recording/start",
       // `liveEnvelope`: destinos de la comunidad (YouTube por OAuth) en un sobre firmado de un solo uso.
-      { room: req.room, live: !!req.live, ...(req.liveEnvelope ? { liveEnvelope: req.liveEnvelope } : {}), ...(req.title ? { title: req.title.trim().slice(0, 120) } : {}) },
+      { room: req.room, live: !!req.live, ...(req.liveEnvelope ? { liveEnvelope: req.liveEnvelope } : {}), ...(req.title ? { title: req.title.trim().slice(0, 120) } : {}), ...(req.lang === "en" ? { lang: "en" } : {}) },
       timeoutMs
     );
     if (!r.json) return { ok: false, status: 502, data: null };

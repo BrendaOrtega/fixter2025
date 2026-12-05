@@ -9,7 +9,7 @@ import { useFetcher } from "react-router";
 import { QuizPanel } from "~/components/community/QuizPanel";
 import { useCallActivity } from "~/hooks/useClubActivity";
 
-type RecReply = { intent: string; recording?: boolean; error?: string; liveTargets?: string[]; watchUrls?: string[]; liveErrors?: string[] };
+type RecReply = { intent: string; recording?: boolean; error?: string; liveTargets?: string[]; liveTitle?: string | null; watchUrls?: string[]; liveErrors?: string[] };
 
 /**
  * `src` trae un ticket de un solo uso: el iframe NUNCA se remonta ni cambia de `src` (quien lo
@@ -41,9 +41,12 @@ export function CallRoom({ slug, src, onLeave, compact = false }: { slug: string
       recording: recording.current,
       ...(stopped ? { url: `${window.location.origin}/comunidad/${slug}` } : {}),
       ...(d.liveTargets ? { liveTargets: d.liveTargets } : {}),
+      // Con qué título prellenar el post en vivo (el del evento); el anfitrión lo puede cambiar.
+      ...(d.liveTitle ? { liveTitle: d.liveTitle } : {}),
       // Al arrancar al aire: la liga pública para compartir; si un destino falló, se dice.
       ...(d.watchUrls?.length ? { watchUrl: d.watchUrls[0] } : {}),
-      ...(d.liveErrors?.length ? { notice: `Se está grabando, pero no salió a: ${d.liveErrors.join("; ")}` } : {}),
+      // La sala traduce el aviso: sólo le llegan los destinos que fallaron.
+      ...(d.liveErrors?.length ? { liveErrors: d.liveErrors, notice: `Se está grabando, pero no salió a: ${d.liveErrors.join("; ")}` } : {}),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetcher.data, fetcher.state]);
@@ -52,13 +55,21 @@ export function CallRoom({ slug, src, onLeave, compact = false }: { slug: string
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow) return;
-      const d = e.data as { t?: string; action?: string; live?: boolean };
+      const d = e.data as { t?: string; action?: string; live?: boolean; title?: string; description?: string };
       if (d?.t === "gs:leave") return leaveRef.current();
       if (d?.t === "gs:rec:ask") return fetcher.submit({ intent: "rec-state" }, { method: "post", action });
       if (d?.t === "gs:rec" && (d.action === "start" || d.action === "stop")) {
         // Detener cierra el MP4 y lo manda a convertir (hasta ~2 min): el botón lo dice ya.
         if (d.action === "stop") tell({ recording: false, uploading: true });
-        fetcher.submit({ intent: d.action === "start" ? "rec-start" : "rec-stop", live: d.live ? "1" : "" }, { method: "post", action });
+        fetcher.submit(
+          {
+            intent: d.action === "start" ? "rec-start" : "rec-stop",
+            live: d.live ? "1" : "",
+            // El post en vivo que el anfitrión escribió en la sala (sólo al arrancar con «En vivo»).
+            ...(d.action === "start" && d.live ? { title: String(d.title ?? "").slice(0, 250), description: String(d.description ?? "").slice(0, 5000) } : {}),
+          },
+          { method: "post", action }
+        );
       }
     };
     window.addEventListener("message", onMsg);

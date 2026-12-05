@@ -29,7 +29,7 @@ import { fileExist, removeClubRecordingFiles } from "~/.server/tigrs";
 import { buildHlsProxyUrl } from "~/.server/hls";
 import { clubCallRoom } from "~/.server/services/club-call.server";
 import { boxDeleteRecording, recordingCall } from "~/.server/services/club-call-box.server";
-import { prepareBroadcasts, signLiveEnvelope } from "~/.server/services/club-live.server";
+import { endFacebookLive, prepareBroadcasts, signLiveEnvelope } from "~/.server/services/club-live.server";
 
 /** Si en 12 h no apareció el HLS, la conversión falló (4 h de llamada tardan en transcodificar). */
 export const UPLOAD_GIVE_UP_MS = 12 * 60 * 60_000;
@@ -68,7 +68,7 @@ export async function startRecording(
   community: { id: string },
   title: string,
   room = clubCallRoom(),
-  opts: { live?: boolean; event?: { id: string; startsAt: Date } | null } = {}
+  opts: { live?: boolean; event?: { id: string; startsAt: Date } | null; description?: string; lang?: "es" | "en" } = {}
 ) {
   // `live`: además de grabar, sale a los destinos de la comunidad. Aquí se crea el evento en
   // YouTube y su URL de ingesta viaja a la caja en un sobre firmado; la caja le suma los destinos
@@ -79,12 +79,13 @@ export async function startRecording(
   let liveErrors: string[] = [];
   const secret = process.env.CLUB_CALL_TICKET_SECRET;
   if (opts.live && secret && !(await recordingState(room))?.recording) {
-    const p = await prepareBroadcasts(community.id, title);
+    const p = await prepareBroadcasts(community.id, { title, description: opts.description });
     if (p.targets.length) liveEnvelope = signLiveEnvelope({ room, urls: p.targets.map((t) => t.url) }, secret);
     watchUrls = p.watchUrls;
     liveErrors = p.errors;
   }
-  const r = await recordingCall<RecState>({ action: "start", room, title, live: !!opts.live, ...(liveEnvelope ? { liveEnvelope } : {}) });
+  // `lang: "en"`: el grabador pinta la sala en inglés (lo que ve quien mira el en vivo).
+  const r = await recordingCall<RecState>({ action: "start", room, title, live: !!opts.live, ...(liveEnvelope ? { liveEnvelope } : {}), ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
   if (!r.ok || !r.data) {
     const why = r.data?.error ?? "No se pudo grabar";
     return { ok: false as const, error: opts.live ? [`No se pudo transmitir (${why})`, ...liveErrors, "Para sólo grabar, apaga «En vivo»."].join(". ") : why };
@@ -164,7 +165,10 @@ export async function stopRecording(
     });
     if (!row) return { ok: false as const, error: "No se está grabando" };
   }
-  return finish(row);
+  const done = await finish(row);
+  // Además de cortar el RTMP, se termina en Facebook el en vivo de este «Grabar» (si hubo).
+  await endFacebookLive(community.id).catch(() => false);
+  return done;
 }
 
 /** «Reintentar» del anfitrión: vuelve a pedir el HLS del archivo de la caja. */
