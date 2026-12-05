@@ -113,6 +113,8 @@ export function CallDock({ slug, children }: { slug: string; children: ReactNode
     if (window.history.state?.callDock) window.history.back();
   };
   const inCall = !!src;
+  // La sala llega con `lang=en` cuando el panel está en inglés: la barra de la ventana la sigue.
+  const en = !!src && /[?&]lang=en(&|$)/.test(src);
   const api: CallDockApi = {
     enter: () => { if (inCall) setSmall(false); else fetcher.submit({ intent: "call", embed: "1" }, { method: "post" }); },
     entering: fetcher.state !== "idle",
@@ -134,9 +136,9 @@ export function CallDock({ slug, children }: { slug: string; children: ReactNode
         >
           <div className="flex shrink-0 items-center gap-2 border-b border-[#232D33] bg-[#141B20] px-3 py-1.5">
             <span aria-hidden className="h-[7px] w-[7px] rounded-full bg-[#F08A80]" />
-            <b className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[#F2F5F4]">Llamada del club</b>
+            <b className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[#F2F5F4]">{en ? "Club call" : "Llamada del club"}</b>
             <button type="button" className={btnGhost} onClick={() => setSmall((v) => !v)}>
-              {small ? "Ampliar" : "Minimizar y seguir en el club"}
+              {en ? (small ? "Expand" : "Minimize and stay in the club") : small ? "Ampliar" : "Minimizar y seguir en el club"}
             </button>
           </div>
           <CallRoom slug={slug} src={src} onLeave={leave} compact={small} />

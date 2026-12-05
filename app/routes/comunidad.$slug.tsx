@@ -1,3 +1,4 @@
+import { resolveLang } from "~/.server/lang.server";
 import { Suspense, useEffect, useState } from "react";
 import { recordPageVisit } from "~/.server/page-visit.server";
 import {
@@ -393,7 +394,14 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     // La sala va dentro de fixtergeek (iframe), como en Teams: así su botón Grabar/Detener
     // funciona. La grabación ya no arranca sola; la inicia el anfitrión desde la sala.
     // Casa v2: la sala se abre en la ventana de llamada del club (sin salir de la página); recibe la liga.
-    if (link && form.get("embed") === "1") return { callLink: link };
+    if (link && form.get("embed") === "1") {
+      // La sala en el idioma del panel (`?lang=en` o la cookie fx_lang), igual que /llamada.
+      const { lang } = await resolveLang(request);
+      if (lang !== "en") return { callLink: link };
+      const withLang = new URL(link);
+      withLang.searchParams.set("lang", "en");
+      return { callLink: withLang.toString() };
+    }
     if (link) throw redirect(`/comunidad/${slug}/llamada?u=${encodeURIComponent(link)}`);
     return data({ error: "No pudimos abrir la sala. Intenta de nuevo en un momento." }, { status: 502 });
   }
