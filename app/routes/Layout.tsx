@@ -2,7 +2,6 @@ import { NavBar } from "../components/common/NavBar";
 import { useEffect, type ReactNode } from "react";
 import { GlobalBanner } from "~/components/common/GlobalBanner";
 import { WebinarBanner } from "~/components/common/WebinarBanner";
-import { FloatingPromo } from "~/components/common/FloatingPromo";
 import { useFetcher, useLocation } from "react-router";
 
 export const MainLayout = ({ children }: { children: ReactNode }) => {
@@ -40,7 +39,7 @@ export const MainLayout = ({ children }: { children: ReactNode }) => {
     <>
       {!isBookRoute && !isAdminRoute && !isExcalidrawDemo && <NavBar user={user} />}
       {children}
-      {!isBookRoute && !isAdminRoute && !isViewerRoute && !isCoachRoute && !isExcalidrawDemo && !isSecuenciasRoute && !isSistemasRoute && !isFactoryRoute && <FloatingPromo />}
+      {/* FloatingPromo (Software Factory, «Próximamente») apagado el 7-dic-2026: la promo caducó. */}
       {/* <WebinarBanner /> */}
       {/* <GlobalBanner /> */}
     </>
