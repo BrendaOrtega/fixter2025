@@ -5,7 +5,7 @@
 .github
 .claude
 node_modules
-build
+# `build` SÍ entra: el deploy compila fuera de Docker y la etapa `prebuilt` lo copia.
 .react-router
 
 # Salidas y trabajo local

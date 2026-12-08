@@ -1,5 +1,9 @@
-# Imagen para sandbox-host (caja app-host): la caja jala ghcr.io/brendaortega/fixter2025:main cada 60 s.
+# Imagen para sandbox-host (caja app-host): la caja jala ghcr.io/brendaortega/fixter2025:main cada 10 s.
 # Es el único deploy: Fly ya se apagó; publicar = git push a main.
+#
+# La app se compila AQUÍ, en el runner, y Docker sólo empaqueta `build/` (etapa `prebuilt` del
+# Dockerfile). Compilar dentro de Docker obligaba a restaurar del caché de capas el árbol completo
+# de dependencias en cada commit; aquí `node_modules` se restaura con `actions/cache`.
 name: GHCR Image
 on:
   push:
@@ -24,6 +28,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # La misma versión de Node que la imagen (`node:20.11.1-alpine`).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.11.1
+      # `node_modules` completo, con el cliente de Prisma ya generado. Cambia sólo con el lockfile
+      # o el esquema; en un commit normal se restaura y no se instala nada.
+      - id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node20.11.1-${{ hashFiles('package-lock.json', 'prisma/schema.prisma') }}
+      - name: Instalar dependencias
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci && npx prisma generate
+      - name: Compilar
+        run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -36,6 +58,8 @@ jobs:
         with:
           context: .
           push: true
+          # `build/` ya está compilado: Docker no compila ni necesita el árbol completo de dependencias.
+          build-args: BUILD_FROM=prebuilt
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:main
