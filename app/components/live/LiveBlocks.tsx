@@ -20,13 +20,15 @@ export function YouTubeLockup({ className = "" }: { className?: string }) {
   );
 }
 
-/** La sala al aire, armada con las mismas piezas de la sala real: barra, mosaicos e indicador. */
+/** La sala al aire, con las piezas de la sala real: barra, mosaicos e indicador. Las personas son fotos
+ *  generadas (MAI Image Flash, 8-dic-2026), no clientes reales. */
 export function RoomPreview() {
-  const tiles = [
-    { name: "Mariana · anfitriona", tone: "bg-[#17302C] text-brand-500", big: true },
-    { name: "Diego", tone: "bg-[#1C252B] text-[#D9E0DE]" },
-    { name: "Sofía", tone: "bg-[#1C252B] text-[#D9E0DE]" },
+  const guests = [
+    { name: "Diego", src: "/live-guest1.webp" },
+    { name: "Sofía", src: "/live-guest2.webp" },
+    { name: "Raúl", src: "/live-guest3.webp" },
   ];
+  const tag = "absolute bottom-2 left-2 rounded-md bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white";
   return (
     <div className="overflow-hidden rounded-2xl border border-[#232D33] bg-[#141B20] shadow-[0_18px_50px_rgba(0,0,0,0.35)]">
       <div className="flex items-center gap-2 border-b border-[#232D33] px-4 py-3">
@@ -38,18 +40,16 @@ export function RoomPreview() {
         </span>
       </div>
       <div className="grid grid-cols-3 gap-2 p-3">
-        {tiles.map((t) => (
-          <div
-            key={t.name}
-            className={`relative flex items-center justify-center rounded-xl ${t.tone} ${t.big ? "col-span-3 aspect-[16/8]" : "col-span-1 aspect-video"}`}
-          >
-            <span className={`${t.big ? "text-4xl" : "text-lg"} font-bold`}>{t.name[0]}</span>
-            <span className={`absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-0.5 text-[11px] font-medium text-white ${t.big ? "" : "hidden sm:block"}`}>{t.name}</span>
+        <div className="relative col-span-3 overflow-hidden rounded-xl">
+          <img src="/live-host.webp" alt="Anfitriona presentando su evento en la sala" width={1200} height={678} className="aspect-video w-full object-cover" />
+          <span className={tag}>Mariana · anfitriona</span>
+        </div>
+        {guests.map((g) => (
+          <div key={g.name} className="relative overflow-hidden rounded-xl">
+            <img src={g.src} alt={`${g.name}, participante en la sala`} width={480} height={271} loading="lazy" className="aspect-video w-full object-cover" />
+            <span className={`${tag} hidden sm:block`}>{g.name}</span>
           </div>
         ))}
-        <div className="col-span-1 flex aspect-video items-center justify-center rounded-xl border border-dashed border-[#232D33] text-center text-[11px] text-[#7C8A8E]">
-          +7 más
-        </div>
       </div>
       <div className="flex items-center gap-2 border-t border-[#232D33] px-4 py-3 text-[12px] text-[#7C8A8E]">
         <span className="h-2 w-2 rounded-full bg-[#C4544E]" aria-hidden />
