@@ -10,7 +10,7 @@ import { db } from "~/.server/db";
 import { signingKey } from "~/.server/live/secret-vault.server";
 import { toMembershipStatus } from "~/.server/services/membership.server";
 import { boxGet } from "~/.server/services/club-call-box.server";
-import { isLivePlanId, livePlanById, type LivePlanId } from "~/lib/live-plans";
+import { PASS_AFTER_MIN, PASS_LEAD_MIN, isKnownLivePlanId, livePlanById, livePlanOf, seatsOf, type LivePlanId } from "~/lib/live-plans";
 import { LIVE_SLUG_PREFIX } from "~/lib/live-slug";
 
 export const LIVE_PLAN_TYPE = "live-plan";
@@ -21,13 +21,58 @@ const baseUrl = () =>
   process.env.BASE_URL ||
   (process.env.NODE_ENV === "development" ? `http://localhost:${process.env.PORT || 3000}` : "https://www.fixtergeek.com");
 
-type LiveState = { livePlan: string | null; liveStatus: string | null; livePeriodEnd: Date | null };
+type LiveState = { livePlan: string | null; liveStatus: string | null; livePeriodEnd: Date | null; liveStartsAt?: Date | null };
 
-/** Plan vigente: pagado (o con cobro en reintento) y sin fecha vencida. */
+const MIN = 60_000;
+
+/**
+ * Pase por llamada: `unscheduled` (pagado, sin hora), `scheduled` (con hora, la sala aún no abre),
+ * `open` (la sala abre) o `used` (ya pasó). `null` si el espacio no es un pase pagado.
+ */
+export type PassState = "unscheduled" | "scheduled" | "open" | "used";
+export function passState(c: LiveState | null, now = new Date()): PassState | null {
+  if (!c?.livePlan || livePlanOf(c.livePlan).billing !== "once" || c.liveStatus !== "active") return null;
+  if (!c.liveStartsAt || !c.livePeriodEnd) return "unscheduled";
+  if (now >= c.livePeriodEnd) return "used";
+  return now.getTime() >= c.liveStartsAt.getTime() - PASS_LEAD_MIN * MIN ? "open" : "scheduled";
+}
+
+/** La sala abre: suscripción pagada (o con cobro en reintento) y sin vencer, o pase dentro de su horario. */
 export function isLiveActive(c: LiveState | null, now = new Date()): boolean {
   if (!c?.livePlan) return false;
+  const pass = passState(c, now);
+  if (pass) return pass === "open";
+  if (livePlanOf(c.livePlan).billing === "once") return false;
   if (c.liveStatus !== "active" && c.liveStatus !== "past_due") return false;
   return !c.livePeriodEnd || c.livePeriodEnd > now;
+}
+
+/** Ya pagó algo que sigue sirviendo (suscripción vigente o pase sin gastar): no se le cobra otra vez. */
+export function hasLivePlan(c: LiveState | null, now = new Date()): boolean {
+  const pass = passState(c, now);
+  return pass ? pass !== "used" : isLiveActive(c, now);
+}
+
+/** Desde y hasta cuándo abre la sala de un pase programado para `startsAt`. */
+export const passWindow = (startsAt: Date) => ({
+  opensAt: new Date(startsAt.getTime() - PASS_LEAD_MIN * MIN),
+  closesAt: new Date(startsAt.getTime() + PASS_AFTER_MIN * MIN),
+});
+
+/**
+ * Programa (o mueve) la hora de un pase. Se puede mover mientras la sala no haya abierto.
+ * Devuelve el motivo si no se puede.
+ */
+export async function schedulePass(space: LiveState & { id: string }, startsAt: Date, now = new Date()): Promise<string | null> {
+  const state = passState(space, now);
+  if (!state) return "Tu plan no es un pase por llamada.";
+  if (state === "used") return "Este pase ya se usó.";
+  if (state === "open") return "Tu sala ya abrió: la hora ya no se puede mover.";
+  if (Number.isNaN(startsAt.getTime())) return "Elige una fecha y una hora.";
+  if (startsAt.getTime() < now.getTime() - 5 * MIN) return "Elige una hora que todavía no haya pasado.";
+  if (startsAt.getTime() > now.getTime() + 90 * 24 * 60 * MIN) return "Elige una fecha dentro de los próximos 90 días.";
+  await db.community.update({ where: { id: space.id }, data: { liveStartsAt: startsAt, livePeriodEnd: passWindow(startsAt).closesAt } });
+  return null;
 }
 
 /** El espacio de transmisión de una persona (uno por cuenta), vigente o no. */
@@ -38,26 +83,31 @@ export function liveSpaceOf(userId: string) {
 /** Sesión de Checkout del plan. Quien ya tiene uno vigente regresa a su panel sin cobrar dos veces. */
 export async function createLivePlanCheckout({ user, plan }: { user: { id: string; email: string }; plan: LivePlanId }) {
   const current = await liveSpaceOf(user.id);
-  if (isLiveActive(current)) return `${baseUrl()}/en-vivo/empezar`;
+  if (hasLivePlan(current)) return `${baseUrl()}/en-vivo/empezar`;
   const p = livePlanById(plan);
+  const once = p.billing === "once";
   const metadata = { type: LIVE_PLAN_TYPE, plan, userId: user.id };
   const session = await getStripe().checkout.sessions.create({
-    mode: "subscription",
+    mode: once ? "payment" : "subscription",
     customer_email: user.email,
     line_items: [
       {
         price_data: {
           currency: "mxn",
-          product_data: { name: `FixterGeek En vivo · plan ${p.name} (mensual)` },
+          product_data: {
+            name: once
+              ? `FixterGeek En vivo · una transmisión a YouTube en ${p.height}p, ${p.speakers} participantes`
+              : `FixterGeek En vivo · plan ${p.name}: ${p.height}p, ${p.speakers} participantes y ${p.viewers} espectadores (mensual)`,
+          },
           unit_amount: p.priceMxn * 100,
-          recurring: { interval: "month" },
+          ...(once ? {} : { recurring: { interval: "month" as const } }),
         },
         quantity: 1,
       },
     ],
     metadata,
     // La suscripción carga los mismos datos: sus eventos llegan sin la sesión.
-    subscription_data: { metadata },
+    ...(once ? {} : { subscription_data: { metadata } }),
     success_url: `${baseUrl()}/en-vivo/empezar?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${baseUrl()}/en-vivo#precios`,
   });
@@ -87,7 +137,7 @@ export async function freeLiveSlug(seed: string): Promise<string> {
  */
 export async function syncLiveSubscription(sub: Stripe.Subscription): Promise<boolean> {
   const { type, plan, userId } = sub.metadata ?? {};
-  if (type !== LIVE_PLAN_TYPE || !userId || !isLivePlanId(plan)) return false;
+  if (type !== LIVE_PLAN_TYPE || !userId || !isKnownLivePlanId(plan)) return false;
 
   // Con API ≥ 2025-03 el periodo vive en cada item y no en la raíz.
   const periodEnd = (sub as any).current_period_end ?? (sub.items?.data?.[0] as any)?.current_period_end;
@@ -103,10 +153,16 @@ export async function syncLiveSubscription(sub: Stripe.Subscription): Promise<bo
   if (existing) {
     // Una suscripción vieja cancelada no apaga el espacio que ya se volvió a pagar con otra.
     if (existing.liveSubscriptionId && existing.liveSubscriptionId !== sub.id && data.liveStatus === "canceled") return true;
-    await db.community.update({ where: { id: existing.id }, data });
+    // Viene de un pase: la hora programada ya no aplica.
+    await db.community.update({ where: { id: existing.id }, data: { ...data, liveStartsAt: null } });
     return true;
   }
   if (data.liveStatus === "canceled") return true;
+  return createLiveSpace(userId, data);
+}
+
+/** Crea la `Community` chica de quien acaba de pagar. `false` si la persona no existe. */
+async function createLiveSpace(userId: string, data: Record<string, unknown>): Promise<boolean> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { username: true, displayName: true, email: true } });
   if (!user) return false;
   const slug = await freeLiveSlug(user.username || user.email.split("@")[0]);
@@ -124,9 +180,39 @@ export async function syncLiveSubscription(sub: Stripe.Subscription): Promise<bo
   return true;
 }
 
-/** Tras el Checkout (webhook o regreso a `/en-vivo/empezar`): trae la suscripción y la copia. */
+/**
+ * Pase por llamada ya pagado: deja el espacio con el pase sin programar. La sesión de Checkout se
+ * guarda en `liveSubscriptionId` para que el webhook y el regreso a `/en-vivo/empezar` (llegan los
+ * dos) no borren la hora que la persona ya eligió.
+ */
+export async function syncLivePass(session: Stripe.Checkout.Session): Promise<boolean> {
+  const { plan, userId } = session.metadata ?? {};
+  if (!userId || !isKnownLivePlanId(plan) || livePlanById(plan).billing !== "once") return false;
+  if (session.payment_status !== "paid") return false;
+  const existing = await liveSpaceOf(userId);
+  if (existing?.liveSubscriptionId === session.id) return true;
+  // Un pago que llega tarde no le quita la sala a quien ya tiene una suscripción vigente.
+  if (existing && passState(existing) === null && isLiveActive(existing)) return true;
+  const data = {
+    livePlan: plan,
+    liveStatus: "active",
+    liveSubscriptionId: session.id,
+    liveCustomerId: typeof session.customer === "string" ? session.customer : (session.customer?.id ?? null),
+    liveStartsAt: null,
+    livePeriodEnd: null,
+  };
+  if (existing) {
+    await db.community.update({ where: { id: existing.id }, data });
+    return true;
+  }
+  return createLiveSpace(userId, data);
+}
+
+/** Tras el Checkout (webhook o regreso a `/en-vivo/empezar`): copia el pase o la suscripción. */
 export async function syncLiveFromCheckout(session: Stripe.Checkout.Session): Promise<boolean> {
-  if (session.metadata?.type !== LIVE_PLAN_TYPE || !session.subscription) return false;
+  if (session.metadata?.type !== LIVE_PLAN_TYPE) return false;
+  if (session.mode === "payment") return syncLivePass(session);
+  if (!session.subscription) return false;
   const subId = typeof session.subscription === "string" ? session.subscription : session.subscription.id;
   return syncLiveSubscription(await getStripe().subscriptions.retrieve(subId));
 }
@@ -193,17 +279,35 @@ export function logoProblem(size: { width: number; height: number } | null, byte
 }
 
 // ── Cupo de la sala por plan ──────────────────────────────────────────────────
-// La caja compartida sólo conoce su cupo total, así que el del plan se cuida en la puerta: antes de
-// firmar el ticket se cuenta quién está en la sala. El anfitrión entra siempre.
-export const seatsOf = (plan: string | null): number => (plan === "evento" ? 100 : 30);
+// La caja compartida sólo conoce su cupo total, así que los del plan se cuidan en la puerta: antes de
+// firmar el ticket se cuenta quién está en la sala. Van separados: participantes (pueden hablar y
+// compartir pantalla; el anfitrión cuenta aquí) y espectadores (ven y escriben en el chat).
+export { seatsOf };
 
-export const isRoomFull = (headcount: number | null, plan: string | null) => headcount !== null && headcount >= seatsOf(plan);
+export type RoomCount = { speakers: number; viewers: number };
+export type DoorRole = "speaker" | "viewer";
 
-/** Personas en la sala según la caja; `null` si no contestó (no se le cierra la puerta a nadie por eso). */
-export async function roomHeadcount(room: string): Promise<number | null> {
+/**
+ * Con qué papel entra quien llega, o `null` si ya no cabe. Un ponente sin lugar entre los participantes
+ * pasa como espectador (si el plan tiene). Sin conteo (la caja no contestó) no se le cierra la puerta a nadie.
+ */
+export function doorRole(count: RoomCount | null, plan: string | null, wantsSpeaker: boolean): DoorRole | null {
+  const seats = seatsOf(plan);
+  // Plan sin espectadores: sin liga de participante no se entra, conteste o no la caja.
+  if (!wantsSpeaker && seats.viewers === 0) return null;
+  if (!count) return wantsSpeaker ? "speaker" : "viewer";
+  if (wantsSpeaker && count.speakers < seats.speakers) return "speaker";
+  return count.viewers < seats.viewers ? "viewer" : null;
+}
+
+/** Quién está en la sala según la caja, por papel; `null` si no contestó. */
+export async function roomCount(room: string): Promise<RoomCount | null> {
   const r = await boxGet(`/admin/room/roster?room=${encodeURIComponent(room)}`, 4_000).catch(() => null);
   const list = r?.ok ? (r.json as { participants?: unknown } | null)?.participants : null;
-  return Array.isArray(list) ? list.length : null;
+  if (!Array.isArray(list)) return null;
+  // `canPublish` es el permiso real en la sala: lo tienen anfitrión y ponentes, y a quien el anfitrión le dio la palabra.
+  const speakers = list.filter((p) => (p as { canPublish?: unknown } | null)?.canPublish === true).length;
+  return { speakers, viewers: list.length - speakers };
 }
 
 // ── Liga de ponente ───────────────────────────────────────────────────────────

@@ -2,11 +2,13 @@
 // anfitrión; quien llega con la liga de ponente (`?k=`) habla y comparte pantalla; los demás ven y
 // escriben en el chat. Pide sesión: el nombre de la sala sale de la cuenta y el cupo no se llena de bots.
 // La sala misma es la de siempre (`/comunidad/:slug/llamada`), con su ticket de un solo uso.
+import { useEffect, useState } from "react";
 import { Form, data, redirect, useActionData, useLoaderData, useNavigation, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { db } from "~/.server/db";
 import { getUserOrNull } from "~/.server/dbGetters";
 import { clubCallRoom, getCallLink, isCallHost, type CallSkin } from "~/.server/services/club-call.server";
-import { isLiveActive, isRoomFull, isSpeakerKey, roomHeadcount } from "~/.server/services/live-plan.server";
+import { doorRole, isLiveActive, isSpeakerKey, passState, passWindow, roomCount, seatsOf } from "~/.server/services/live-plan.server";
+import { livePlanOf } from "~/lib/live-plans";
 import { isLiveSlug } from "~/lib/live-slug";
 
 export const meta = () => [{ title: "Sala en vivo | FixterGeek" }, { name: "robots", content: "noindex" }];
@@ -25,29 +27,51 @@ async function load(request: Request, slug: string) {
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { space, host, speaker } = await load(request, params.slug as string);
   const skin = space.callSkin as { colors?: { accent?: string } } | null;
-  return data({ name: space.name, accent: skin?.colors?.accent ?? "#85DDCB", open: isLiveActive(space), host, speaker });
+  const plan = livePlanOf(space.livePlan);
+  const pass = passState(space);
+  return data({
+    name: space.name,
+    accent: (plan.brand && skin?.colors?.accent) || "#85DDCB",
+    open: isLiveActive(space),
+    host,
+    speaker,
+    // Pase con hora: se dice cuándo abre en vez de «no está activa».
+    opensAt: pass === "scheduled" && space.liveStartsAt ? passWindow(space.liveStartsAt).opensAt.toISOString() : null,
+    // Plan sin espectadores: quien llega sin liga de participante no entra a la sala.
+    viewerSeats: plan.viewers,
+  });
 };
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
   const { user, space, host, speaker } = await load(request, params.slug as string);
   if (!isLiveActive(space)) return data({ error: "Esta sala no está activa." }, { status: 403 });
-  // Cupo del plan: el anfitrión entra siempre; los demás, mientras haya lugar.
-  if (!host && isRoomFull(await roomHeadcount(clubCallRoom(new Date(), space.slug)), space.livePlan)) {
-    return data({ error: "La sala está llena. Puedes ver el evento en YouTube." }, { status: 409 });
+  // Cupo del plan: el anfitrión entra siempre; los demás, mientras haya lugar para su papel.
+  const role = host ? "speaker" : doorRole(await roomCount(clubCallRoom(new Date(), space.slug)), space.livePlan, speaker);
+  if (!role) {
+    const noViewers = !speaker && seatsOf(space.livePlan).viewers === 0;
+    return data({ error: noViewers ? "A esta sala se entra con invitación. El evento se ve en YouTube." : "La sala está llena. Puedes ver el evento en YouTube." }, { status: 409 });
   }
   const link = await getCallLink(user, {
     host,
-    speaker,
+    speaker: role === "speaker",
     slug: space.slug,
     title: `${space.name} · En vivo`,
-    skin: (space.callSkin as CallSkin | null) ?? null,
+    // Sin marca propia en el plan, la sala sale con la de FixterGeek aunque haya un skin guardado.
+    skin: livePlanOf(space.livePlan).brand ? ((space.callSkin as CallSkin | null) ?? null) : null,
   });
   if (!link) return data({ error: "No pude abrir la sala. Intenta de nuevo en un momento." }, { status: 502 });
   throw redirect(`/comunidad/${space.slug}/llamada?u=${encodeURIComponent(link)}`);
 };
 
+/** Fecha y hora en el huso de quien mira. En el servidor sale en hora del centro de México. */
+function LocalDate({ iso }: { iso: string }) {
+  const [text, setText] = useState(() => new Date(iso).toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short", timeZone: "America/Mexico_City" }));
+  useEffect(() => setText(new Date(iso).toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short" })), [iso]);
+  return <>{text}</>;
+}
+
 export default function LiveDoor() {
-  const { name, accent, open, host, speaker } = useLoaderData<typeof loader>();
+  const { name, accent, open, host, speaker, opensAt, viewerSeats } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>() as { error?: string } | undefined;
   const busy = useNavigation().state !== "idle";
   return (
@@ -60,7 +84,9 @@ export default function LiveDoor() {
             ? "Entras como anfitrión: moderas, grabas y transmites."
             : speaker
               ? "Entras como ponente: puedes hablar y compartir tu pantalla."
-              : "Entras como público: ves el evento y escribes en el chat."}
+              : viewerSeats > 0
+                ? "Entras como público: ves el evento y escribes en el chat."
+                : "A esta sala se entra con invitación. El evento se ve en YouTube."}
         </p>
         {open ? (
           <Form method="post" className="mt-6">
@@ -69,7 +95,9 @@ export default function LiveDoor() {
             </button>
           </Form>
         ) : (
-          <p className="mt-6 rounded-xl border border-[#232D33] px-4 py-3 text-sm text-[#7C8A8E]">Esta sala no está activa por ahora.</p>
+          <p className="mt-6 rounded-xl border border-[#232D33] px-4 py-3 text-sm text-[#7C8A8E]">
+            {opensAt ? <>Esta sala abre el <LocalDate iso={opensAt} />.</> : "Esta sala no está activa por ahora."}
+          </p>
         )}
         {result?.error && <p className="mt-4 text-sm text-[#F08A80]">{result.error}</p>}
         {host && (

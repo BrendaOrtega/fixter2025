@@ -430,7 +430,8 @@ export async function endFacebookLive(communityId: string): Promise<boolean> {
  * el ticket de entrada, pero la firma cubre `"live:" + cuerpo` para que uno no sirva de otro:
  * base64url(json) "." base64url(HMAC-SHA256(secreto, "live:" + base64url(json))).
  */
-export function signLiveEnvelope(c: { room: string; urls: string[] }, secret: string, nowMs = Date.now()): string {
-  const body = b64url(JSON.stringify({ room: c.room, urls: c.urls, exp: Math.floor(nowMs / 1000) + ENVELOPE_TTL_S, jti: crypto.randomUUID() }));
+export function signLiveEnvelope(c: { room: string; urls: string[]; height?: 720 | 1080 }, secret: string, nowMs = Date.now()): string {
+  // `height`: alto máximo del video que sale (plan de 720p). Va dentro de la firma para que nadie lo suba desde el navegador.
+  const body = b64url(JSON.stringify({ room: c.room, urls: c.urls, ...(c.height ? { height: c.height } : {}), exp: Math.floor(nowMs / 1000) + ENVELOPE_TTL_S, jti: crypto.randomUUID() }));
   return `${body}.${b64url(crypto.createHmac("sha256", secret).update(`live:${body}`).digest())}`;
 }

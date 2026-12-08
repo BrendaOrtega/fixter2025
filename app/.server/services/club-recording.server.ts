@@ -30,6 +30,7 @@ import { buildHlsProxyUrl } from "~/.server/hls";
 import { clubCallRoom } from "~/.server/services/club-call.server";
 import { boxDeleteRecording, recordingCall } from "~/.server/services/club-call-box.server";
 import { endFacebookLive, prepareBroadcasts, signLiveEnvelope } from "~/.server/services/club-live.server";
+import { livePlanOf } from "~/lib/live-plans";
 
 /** Si en 12 h no apareció el HLS, la conversión falló (4 h de llamada tardan en transcodificar). */
 export const UPLOAD_GIVE_UP_MS = 12 * 60 * 60_000;
@@ -80,7 +81,10 @@ export async function startRecording(
   const secret = process.env.CLUB_CALL_TICKET_SECRET;
   if (opts.live && secret && !(await recordingState(room))?.recording) {
     const p = await prepareBroadcasts(community.id, { title, description: opts.description });
-    if (p.targets.length) liveEnvelope = signLiveEnvelope({ room, urls: p.targets.map((t) => t.url) }, secret);
+    // Un espacio de `/en-vivo` transmite a la calidad de su plan; una comunidad normal, a 1080p.
+    const space = await db.community.findUnique({ where: { id: community.id }, select: { livePlan: true } });
+    const height = space?.livePlan ? livePlanOf(space.livePlan).height : undefined;
+    if (p.targets.length) liveEnvelope = signLiveEnvelope({ room, urls: p.targets.map((t) => t.url), ...(height ? { height } : {}) }, secret);
     watchUrls = p.watchUrls;
     liveErrors = p.errors;
   }

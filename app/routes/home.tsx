@@ -274,14 +274,14 @@ export default function Page({ loaderData }: Route.ComponentProps) {
       {/* Arriba de todo: es el CTA al que apuntan los shorts, que solo dicen
           "regístrate en fixtergeek.com". Se quita sola cuando ya no hay webinar. */}
       <WebinarBar />
-      {/* Pivote (10-nov-2026): arriba el buscador de comunidades (como Skool) y luego la venta de la
+      {/* Transmisión a YouTube vendida sola (8-dic-2026): es lo que más se vende ahora, así que abre el
+          home, con cobro directo. No depende del club; el detalle largo vive en `/en-vivo`. */}
+      <LiveHomeSection lead />
+      {/* Pivote (10-nov-2026): el buscador de comunidades (como Skool) y luego la venta de la
           plataforma a creadores; el Club de Agentes es la comunidad piloto. Lo de antes, debajo. */}
       {club && (
         <>
-          <CommunityDirectory club={club} />
-          {/* Transmisión a YouTube vendida sola (8-dic-2026): segunda sección del home, con cobro directo.
-              Reemplaza a la sección de cajas; el detalle largo vive en `/en-vivo`. */}
-          <LiveHomeSection />
+          <CommunityDirectory club={club} lead={false} />
           <ClubHomeHero club={club} />
           <ClubIncludedSection />
           <CommunityModelSection />

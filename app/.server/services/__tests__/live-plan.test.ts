@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("~/.server/db", () => ({ db: {} }));
 
-import { inkOn, isLiveActive, isRoomFull, isSpeakerKey, logoProblem, seatsOf, skinFromAccent, speakerKey } from "~/.server/services/live-plan.server";
-import { isLivePlanId, livePlans } from "~/lib/live-plans";
+import { hasLivePlan, inkOn, isLiveActive, passState, passWindow, doorRole, isSpeakerKey, logoProblem, seatsOf, skinFromAccent, speakerKey } from "~/.server/services/live-plan.server";
+import { isKnownLivePlanId, isLivePlanId, livePlans } from "~/lib/live-plans";
 import { isLiveSlug } from "~/lib/live-slug";
 
 const day = 24 * 60 * 60 * 1000;
@@ -49,11 +49,24 @@ describe("logo y cupo", () => {
     expect(logoProblem({ width: 400, height: 200 }, 10_000)).toBeNull();
   });
   it("llena la sala al llegar al cupo del plan y deja pasar si la caja no contestó", () => {
-    expect([seatsOf("taller"), seatsOf("evento")]).toEqual([30, 100]);
-    expect(isRoomFull(29, "taller")).toBe(false);
-    expect(isRoomFull(30, "taller")).toBe(true);
-    expect(isRoomFull(30, "evento")).toBe(false);
-    expect(isRoomFull(null, "taller")).toBe(false);
+    expect(seatsOf("basico")).toEqual({ speakers: 10, viewers: 30 });
+    expect(seatsOf("pase")).toEqual({ speakers: 4, viewers: 0 });
+    expect(seatsOf("solo")).toEqual({ speakers: 6, viewers: 0 });
+    // Un plan desconocido recibe los cupos más chicos.
+    expect(seatsOf("otro")).toEqual(seatsOf("pase"));
+    // Plan sin espectadores: sin invitación no se entra, conteste o no la caja.
+    expect(doorRole({ speakers: 1, viewers: 0 }, "solo", false)).toBeNull();
+    expect(doorRole(null, "solo", false)).toBeNull();
+    expect(doorRole({ speakers: 5, viewers: 0 }, "solo", true)).toBe("speaker");
+    expect(doorRole({ speakers: 6, viewers: 0 }, "solo", true)).toBeNull();
+    // Participantes y espectadores se cuentan aparte.
+    expect(doorRole({ speakers: 9, viewers: 30 }, "basico", true)).toBe("speaker");
+    expect(doorRole({ speakers: 10, viewers: 0 }, "basico", false)).toBe("viewer");
+    expect(doorRole({ speakers: 0, viewers: 30 }, "basico", false)).toBeNull();
+    // Ponente sin lugar entre los participantes: pasa como espectador mientras quepa.
+    expect(doorRole({ speakers: 10, viewers: 29 }, "basico", true)).toBe("viewer");
+    expect(doorRole({ speakers: 10, viewers: 30 }, "basico", true)).toBeNull();
+    expect(doorRole(null, "basico", false)).toBe("viewer");
   });
 });
 
@@ -69,9 +82,42 @@ describe("liga de ponente", () => {
 });
 
 describe("planes", () => {
-  it("son los dos que transmiten a YouTube, con el precio de las cajas", () => {
-    expect(livePlans.map((p) => [p.id, p.priceMxn])).toEqual([["taller", 449], ["evento", 990]]);
+  it("se venden cuatro: una transmisión suelta y tres mensuales", () => {
+    expect(livePlans.map((p) => [p.id, p.priceMxn, p.billing, p.height, p.speakers, p.viewers])).toEqual([
+      ["pase", 49, "once", 1080, 4, 0],
+      ["solo", 99, "month", 720, 6, 0],
+      ["basico", 199, "month", 1080, 10, 30],
+      ["taller", 449, "month", 1080, 30, 70],
+    ]);
+    // Marca propia y grabación en el panel llegan desde Básico.
+    expect(livePlans.map((p) => [p.brand, p.keepsRecording])).toEqual([[false, false], [false, false], [true, true], [true, true]]);
     expect(isLivePlanId("asesoria")).toBe(false);
+    // Evento no se vende, pero una suscripción que ya lo tenga se sigue reconociendo.
+    expect(isLivePlanId("evento")).toBe(false);
+    expect(isKnownLivePlanId("evento")).toBe(true);
+  });
+  it("el pase abre sólo alrededor de la hora que eligió quien lo compró", () => {
+    const now = new Date("2026-12-10T18:00:00Z");
+    const at = (min: number) => new Date(now.getTime() + min * 60_000);
+    const pass = (startsAt: Date | null) => ({
+      livePlan: "pase", liveStatus: "active", liveStartsAt: startsAt, livePeriodEnd: startsAt ? passWindow(startsAt).closesAt : null,
+    });
+    // Pagado y sin hora: no abre, pero tampoco se le cobra otro.
+    expect(passState(pass(null), now)).toBe("unscheduled");
+    expect(isLiveActive(pass(null), now)).toBe(false);
+    expect(hasLivePlan(pass(null), now)).toBe(true);
+    // Mañana: programado, cerrado.
+    expect(passState(pass(at(24 * 60)), now)).toBe("scheduled");
+    expect(isLiveActive(pass(at(24 * 60)), now)).toBe(false);
+    // Empieza en 30 min: ya abrió para probar.
+    expect(passState(pass(at(30)), now)).toBe("open");
+    expect(isLiveActive(pass(at(30)), now)).toBe(true);
+    // Empezó hace 2 h: sigue abierta. Hace 4 h: ya se usó y puede comprar otro.
+    expect(isLiveActive(pass(at(-120)), now)).toBe(true);
+    expect(passState(pass(at(-240)), now)).toBe("used");
+    expect(hasLivePlan(pass(at(-240)), now)).toBe(false);
+    // Una suscripción no es un pase.
+    expect(passState({ livePlan: "solo", liveStatus: "active", livePeriodEnd: null }, now)).toBeNull();
   });
   it("los espacios se reconocen por el prefijo del slug", () => {
     expect(isLiveSlug("vivo-ana")).toBe(true);

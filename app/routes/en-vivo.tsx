@@ -1,5 +1,5 @@
 // `/en-vivo` (8-dic-2026): la transmisión a YouTube vendida sola, sin toda la comunidad.
-// Una promesa, tres pasos, dos planes. El botón de un plan pide sesión y abre el Checkout de Stripe;
+// Una promesa, tres pasos y los planes. El botón de un plan pide sesión y abre el Checkout de Stripe;
 // al pagar, el webhook crea el espacio y `/en-vivo/empezar` lo deja listo en tres pasos.
 //
 // ⚠️ Nada con `opacity: 0` inicial: el primer cuadro ya trae todo (misma regla que el home del club).
@@ -7,14 +7,14 @@ import { data, redirect, useLoaderData, type LoaderFunctionArgs } from "react-ro
 import { LivePlanCards, RoomPreview, YouTubeLockup, liveCta as cta } from "~/components/live/LiveBlocks";
 import { Footer } from "~/components/Footer";
 import { getUserOrNull } from "~/.server/dbGetters";
-import { createLivePlanCheckout, isLiveActive, liveSpaceOf } from "~/.server/services/live-plan.server";
+import { createLivePlanCheckout, hasLivePlan, liveSpaceOf } from "~/.server/services/live-plan.server";
 import { isLivePlanId, livePlans } from "~/lib/live-plans";
 import getMetaTags from "~/utils/getMetaTags";
 
 const PAGE_URL = "https://www.fixtergeek.com/en-vivo";
 const TITLE = "Transmite tu evento en vivo a YouTube, con tu marca | FixterGeek";
 const DESCRIPTION =
-  "Una sala en tu navegador para transmitir tu webinar, taller o lanzamiento a tu canal de YouTube en 1080p, con tu marca y con grabación. Desde $449 MXN al mes.";
+  "Una sala en tu navegador para transmitir tu webinar, taller o lanzamiento a tu canal de YouTube. Desde $49 MXN por transmisión o $99 MXN al mes.";
 
 export const meta = () => [
   ...getMetaTags({
@@ -33,7 +33,7 @@ export const meta = () => [
       brand: { "@type": "Organization", name: "FixterGeek", url: "https://www.fixtergeek.com" },
       offers: livePlans.map((p) => ({
         "@type": "Offer",
-        name: `Plan ${p.name}`,
+        name: p.billing === "once" ? "Una transmisión" : `Plan ${p.name} (mensual)`,
         price: p.priceMxn,
         priceCurrency: "MXN",
         url: `${PAGE_URL}#precios`,
@@ -51,7 +51,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     if (url) throw redirect(url);
   }
   const space = user ? await liveSpaceOf(user.id) : null;
-  return data({ hasSpace: isLiveActive(space) });
+  return data({ hasSpace: hasLivePlan(space) });
 };
 
 export const action = async ({ request }: LoaderFunctionArgs) => {
@@ -73,7 +73,7 @@ const soon = ["Facebook", "Ventas en vivo"];
 const steps = [
   { n: "1", title: "Conecta tu canal", body: "Das permiso con tu cuenta de Google y tu canal de YouTube queda ligado a tu sala." },
   { n: "2", title: "Pon tu marca", body: "Eliges el nombre de tu sala y tu color. Tus invitados entran con una liga, sin instalar nada." },
-  { n: "3", title: "Sal al aire", body: "Escribes el título, das clic en «En vivo» y la sala sale en tu canal. Al terminar, la grabación queda guardada." },
+  { n: "3", title: "Sal al aire", body: "Escribes el título, das clic en «En vivo» y la sala sale en tu canal. Al terminar, el video queda en tu canal de YouTube." },
 ];
 
 const faqs = [
@@ -87,7 +87,7 @@ const faqs = [
   },
   {
     q: "¿Quién ve el evento?",
-    a: "Tus invitados entran a la sala con una liga y participan por chat; a quien tú le des la liga de ponente puede hablar y compartir pantalla. El público abierto lo ve en YouTube.",
+    a: "El público abierto lo ve en tu canal de YouTube, sin tope. A quien le das la invitación de participante entra a la sala, habla y comparte pantalla. Desde el plan Básico tienes además una liga para espectadores, que ven desde la sala y escriben en el chat.",
   },
   {
     q: "¿Qué necesita mi canal de YouTube?",
@@ -95,7 +95,7 @@ const faqs = [
   },
   {
     q: "¿Puedo cancelar?",
-    a: "Sí, desde tu panel, en cualquier momento. El plan sigue activo hasta el fin del mes que ya pagaste.",
+    a: "Los planes mensuales se cancelan desde tu panel, en cualquier momento, y siguen activos hasta el fin del mes que ya pagaste. La transmisión suelta es un pago único: no hay nada que cancelar.",
   },
 ];
 
@@ -112,13 +112,13 @@ export default function LiveLanding() {
               La forma más fácil de transmitir tu evento a YouTube
             </h1>
             <p className="mt-5 max-w-[46ch] text-lg text-[#B7B9BA]">
-              Una sala en tu navegador, con tu marca. Invitas a tu público, das clic en «En vivo» y sale en tu canal.
+              Una sala en tu navegador. Invitas a tus participantes, das clic en «En vivo» y sale en tu canal.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-4">
               <a href={hasSpace ? "/en-vivo/empezar" : "#precios"} className={cta}>
                 {hasSpace ? "Ir a mi sala" : "Empieza hoy"}
               </a>
-              <span className="text-sm text-[#7C8A8E]">Desde ${livePlans[0].priceMxn} MXN al mes · cancela cuando quieras</span>
+              <span className="text-sm text-[#7C8A8E]">Desde ${livePlans[0].priceMxn} MXN por transmisión</span>
             </div>
           </div>
           <RoomPreview />
@@ -159,13 +159,13 @@ export default function LiveLanding() {
       {/* ── Precios ── */}
       <section id="precios" className="scroll-mt-20 border-t border-[#232D33] py-16">
         <div className={wrap}>
-          <h2 className={h2}>Dos planes, precio en pesos</h2>
+          <h2 className={h2}>Paga por transmisión o por mes, en pesos</h2>
           <p className="mt-3 max-w-[60ch] text-[#B7B9BA]">
-            Los dos transmiten a tu canal en 1080p, con tu marca, con grabación y sin marca de agua de FixterGeek.
+            Todos transmiten a tu canal de YouTube. Eliges por calidad, por cuántos participan en la llamada y por cuántos la ven con tu liga.
           </p>
           <LivePlanCards hasSpace={hasSpace} />
           <p className="mt-5 text-sm text-[#7C8A8E]">
-            Pago mensual con tarjeta. Cancelas desde tu panel cuando quieras.
+            Pago con tarjeta. Los planes mensuales se cancelan desde tu panel cuando quieras.
           </p>
         </div>
       </section>

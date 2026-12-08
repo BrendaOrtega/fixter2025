@@ -119,7 +119,9 @@ function WaitlistForm({ center = false }: { center?: boolean }) {
 const FILTERS = ["Todas", "De pago", "Gratis"] as const;
 
 /** 1 · Buscador de comunidades, como el de Skool: lo primero que se ve es lo que ya hay adentro. */
-export function CommunityDirectory({ club }: { club: HomeClub }) {
+export function CommunityDirectory({ club, lead = true }: { club: HomeClub; lead?: boolean }) {
+  // `lead`: primera sección de la página (h1 y hueco del menú fijo). En el home va después de la oferta en vivo.
+  const Title = lead ? "h1" : "h2";
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("Todas");
   const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -129,7 +131,9 @@ export function CommunityDirectory({ club }: { club: HomeClub }) {
       norm(`${c.name} ${c.tagline} ${c.category}`).includes(norm(q.trim()))
   );
   return (
-    <section className="relative w-full overflow-hidden bg-background px-4 pb-16 pt-32 md:px-10 md:pt-40">
+    <section
+      className={`relative w-full overflow-hidden bg-background px-4 pb-16 md:px-10 ${lead ? "pt-32 md:pt-40" : "pt-20"}`}
+    >
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-[0.08]"
@@ -142,7 +146,7 @@ export function CommunityDirectory({ club }: { club: HomeClub }) {
       />
       <div className="relative mx-auto max-w-7xl">
         <div className="text-center">
-          <h1 className="text-4xl font-bold !leading-tight text-white md:text-5xl xl:text-6xl">Descubre comunidades</h1>
+          <Title className="text-4xl font-bold !leading-tight text-white md:text-5xl xl:text-6xl">Descubre comunidades</Title>
           <p className="mt-3 text-lg text-colorParagraph">
             o{" "}
             <a href="#crea" className="font-semibold text-brand-500 hover:underline">

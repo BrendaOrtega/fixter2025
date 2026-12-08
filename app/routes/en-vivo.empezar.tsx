@@ -1,7 +1,7 @@
 // `/en-vivo/empezar`: el panel de quien pagó un plan de `/en-vivo`. Tres pasos y nada más:
 // nombre y color de la sala → conectar YouTube → abrir la sala. Stripe regresa aquí con
 // `?session_id=`; si el webhook todavía no llegó, el espacio se crea en este mismo request.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Form, data, redirect, useActionData, useLoaderData, useNavigation, useRevalidator, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { ClubVideo } from "~/components/community/ClubVideo";
 import { db } from "~/.server/db";
@@ -10,13 +10,17 @@ import { disconnectDestination, liveStatus, setYouTubePrivacy } from "~/.server/
 import { listRecordings } from "~/.server/services/club-recording.server";
 import {
   createLiveBillingPortal,
+  hasLivePlan,
   isLiveActive,
   liveSpaceOf,
+  passState,
+  passWindow,
+  schedulePass,
   skinFromAccent,
   speakerKey,
   syncLiveFromSessionId,
 } from "~/.server/services/live-plan.server";
-import { isLivePlanId, livePlanById } from "~/lib/live-plans";
+import { PASS_LEAD_MIN, livePlanOf } from "~/lib/live-plans";
 
 export const meta = () => [{ title: "Tu sala en vivo | FixterGeek" }, { name: "robots", content: "noindex" }];
 
@@ -33,12 +37,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
   const sessionId = url.searchParams.get("session_id");
   let space = await liveSpaceOf(user.id);
-  if (sessionId && !isLiveActive(space)) {
+  if (sessionId && !hasLivePlan(space)) {
     await syncLiveFromSessionId(sessionId, user.id);
     space = await liveSpaceOf(user.id);
   }
   if (!space) throw redirect("/en-vivo#precios");
-  const [live, recordings] = await Promise.all([liveStatus(space.id), listRecordings(space.id, true)]);
+  const plan = livePlanOf(space.livePlan);
+  // Plan sin grabación en el panel: no se listan (el video vive en el canal del cliente). Lo que la caja
+  // haya subido NO se borra aquí: quien bajó de un plan con grabación conserva las suyas si vuelve a subir.
+  const [live, recordings] = await Promise.all([liveStatus(space.id), plan.keepsRecording ? listRecordings(space.id, true) : []]);
+  const pass = passState(space);
   const skin = space.callSkin as { colors?: { accent?: string }; logoUrl?: string } | null;
   const origin = process.env.BASE_URL || url.origin;
   return data({
@@ -47,9 +55,19 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       name: space.name,
       accent: skin?.colors?.accent ?? DEFAULT_ACCENT,
       branded: !!skin?.colors?.accent,
+      canBrand: plan.brand,
+      keepsRecording: plan.keepsRecording,
+      height: plan.height,
+      speakers: plan.speakers,
+      viewers: plan.viewers,
+      monthly: plan.billing === "month",
+      // Pase por llamada: en qué va y, si ya tiene hora, cuándo es y cuándo abre la sala.
+      pass,
+      startsAt: pass && space.liveStartsAt ? space.liveStartsAt.toISOString() : null,
+      opensAt: pass && space.liveStartsAt ? passWindow(space.liveStartsAt).opensAt.toISOString() : null,
       // Se pinta por la ruta relativa: en local la URL absoluta apunta a producción.
       logo: skin?.logoUrl ? `/en-vivo/logo/${space.slug}?v=${new URL(skin.logoUrl).searchParams.get("v") ?? ""}` : null,
-      plan: isLivePlanId(space.livePlan) ? livePlanById(space.livePlan).name : "",
+      plan: plan.name,
       active: isLiveActive(space),
       pastDue: space.liveStatus === "past_due",
       periodEnd: space.livePeriodEnd?.toISOString() ?? null,
@@ -73,11 +91,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "brand") {
     const name = String(form.get("name") ?? "").trim().slice(0, 60);
-    const skin = skinFromAccent(String(form.get("accent") ?? ""), space.callSkin);
     if (!name) return data({ error: "Escribe el nombre de tu sala." }, { status: 400 });
+    // Sin marca propia en el plan sólo se guarda el nombre.
+    if (!livePlanOf(space.livePlan).brand) {
+      await db.community.update({ where: { id: space.id }, data: { name } });
+      return { ok: "El nombre de tu sala quedó guardado." };
+    }
+    const skin = skinFromAccent(String(form.get("accent") ?? ""), space.callSkin);
     if (!skin) return data({ error: "Elige un color válido." }, { status: 400 });
     await db.community.update({ where: { id: space.id }, data: { name, callSkin: skin } });
     return { ok: "Tu marca quedó guardada." };
+  }
+  if (intent === "schedule") {
+    // El navegador manda la hora ya convertida a ISO (UTC) desde el huso de quien la eligió.
+    const problem = await schedulePass(space, new Date(String(form.get("startsAt") ?? "")));
+    return problem ? data({ error: problem }, { status: 400 }) : { ok: "Tu transmisión quedó programada." };
   }
   if (intent === "privacy") {
     const saved = await setYouTubePrivacy(space.id, form.get("privacy"));
@@ -124,6 +152,49 @@ function CopyField({ label, value }: { label: string; value: string }) {
       {label}
       <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} className={`${input} text-[13px]`} />
     </label>
+  );
+}
+
+/** Fecha y hora en el huso de quien mira. En el servidor sale en hora del centro de México. */
+function LocalDate({ iso }: { iso: string }) {
+  const [text, setText] = useState(() => new Date(iso).toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short", timeZone: "America/Mexico_City" }));
+  useEffect(() => setText(new Date(iso).toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short" })), [iso]);
+  return <>{text}</>;
+}
+
+/** Pase por llamada: elegir (o mover) el día y la hora de la transmisión. */
+function PassSchedule({ state, startsAt, opensAt, busy }: { state: string; startsAt: string | null; opensAt: string | null; busy: boolean }) {
+  // `datetime-local` no trae huso: se convierte aquí, en el navegador de quien elige, y viaja en ISO.
+  const [local, setLocal] = useState("");
+  const iso = local && !Number.isNaN(new Date(local).getTime()) ? new Date(local).toISOString() : "";
+  return (
+    <section className={panel}>
+      <h2 className="text-lg font-semibold text-[#F2F5F4]">{state === "unscheduled" ? "Elige cuándo transmites" : "Tu transmisión"}</h2>
+      {startsAt && opensAt && (
+        <p className="mt-3 text-[15px] text-[#D9E0DE]">
+          {state === "open" ? "Tu sala ya está abierta. " : ""}
+          Transmites el <b className="text-[#F2F5F4]"><LocalDate iso={startsAt} /></b>. La sala abre {PASS_LEAD_MIN} minutos antes para que pruebes.
+        </p>
+      )}
+      {state === "unscheduled" && (
+        <p className="mt-3 text-[15px] text-[#B7B9BA]">
+          Tu pago ya quedó. Elige el día y la hora de tu evento: la sala abre {PASS_LEAD_MIN} minutos antes para que pruebes.
+        </p>
+      )}
+      {state !== "open" && (
+        <Form method="post" className="mt-4 flex flex-wrap items-end gap-3">
+          <input type="hidden" name="intent" value="schedule" />
+          <input type="hidden" name="startsAt" value={iso} />
+          <label className="grid gap-1.5 text-sm text-[#7C8A8E]">
+            {state === "unscheduled" ? "Día y hora" : "Cambiar día y hora"}
+            <input type="datetime-local" value={local} onChange={(e) => setLocal(e.target.value)} required className={`${input} w-64`} />
+          </label>
+          <button disabled={busy || !iso} className={btn}>
+            {state === "unscheduled" ? "Programar" : "Mover"}
+          </button>
+        </Form>
+      )}
+    </section>
   );
 }
 
@@ -253,7 +324,7 @@ export default function LiveStart() {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#F2F5F4]">Tu sala en vivo</h1>
         </header>
 
-        {!space.active && (
+        {!space.active && !space.pass && (
           <p className="rounded-xl border border-[#C4544E]/50 bg-[#C4544E]/10 px-4 py-3 text-sm text-[#F08A80]">
             Tu plan ya no está activo: la sala no abre.{" "}
             <a href="/en-vivo#precios" className="font-semibold underline">
@@ -262,6 +333,16 @@ export default function LiveStart() {
             .
           </p>
         )}
+        {space.pass === "used" && (
+          <p className="rounded-xl border border-[#232D33] bg-[#141B20] px-4 py-3 text-sm text-[#D9E0DE]">
+            Tu transmisión ya pasó.{" "}
+            <a href="/en-vivo#precios" className="font-semibold text-brand-500 underline">
+              Compra otra o pásate a un plan mensual
+            </a>
+            .
+          </p>
+        )}
+        {space.pass && space.pass !== "used" && <PassSchedule state={space.pass} startsAt={space.startsAt} opensAt={space.opensAt} busy={busy} />}
         {space.pastDue && (
           <p className="rounded-xl border border-[#C4544E]/50 bg-[#C4544E]/10 px-4 py-3 text-sm text-[#F08A80]">
             No pudimos cobrar tu último mes. Actualiza tu tarjeta abajo para no perder la sala.
@@ -276,26 +357,37 @@ export default function LiveStart() {
         {result?.ok && <p className="rounded-xl bg-[#17302C] px-4 py-3 text-sm text-brand-500">{result.ok}</p>}
         {result?.error && <p className="rounded-xl border border-[#C4544E]/50 px-4 py-3 text-sm text-[#F08A80]">{result.error}</p>}
 
-        <Step n={1} title="Pon tu marca" done={space.branded}>
+        <Step n={1} title={space.canBrand ? "Pon tu marca" : "Ponle nombre a tu sala"} done={space.canBrand ? space.branded : false}>
           <Form method="post" className="grid gap-4">
             <input type="hidden" name="intent" value="brand" />
             <label className="grid gap-1.5 text-sm text-[#7C8A8E]">
               Nombre de tu sala
               <input name="name" defaultValue={space.name} maxLength={60} required className={input} />
             </label>
-            <label className="grid gap-1.5 text-sm text-[#7C8A8E]">
-              Tu color
-              <input type="color" name="accent" defaultValue={space.accent} className="h-11 w-24 cursor-pointer rounded-xl border border-[#232D33] bg-background p-1" />
-            </label>
+            {space.canBrand && (
+              <label className="grid gap-1.5 text-sm text-[#7C8A8E]">
+                Tu color
+                <input type="color" name="accent" defaultValue={space.accent} className="h-11 w-24 cursor-pointer rounded-xl border border-[#232D33] bg-background p-1" />
+              </label>
+            )}
             <div>
               <button disabled={busy} className={btn}>
                 Guardar
               </button>
             </div>
           </Form>
-          <div className="mt-5 border-t border-[#232D33] pt-5">
-            <LogoField slug={space.slug} logo={space.logo} />
-          </div>
+          {space.canBrand ? (
+            <div className="mt-5 border-t border-[#232D33] pt-5">
+              <LogoField slug={space.slug} logo={space.logo} />
+            </div>
+          ) : (
+            <p className="mt-5 border-t border-[#232D33] pt-5 text-sm text-[#7C8A8E]">
+              Tu color y tu logo en la sala vienen desde el plan Básico.{" "}
+              <a href="/en-vivo#precios" className="text-[#D9E0DE] underline underline-offset-2">
+                Ver planes
+              </a>
+            </p>
+          )}
         </Step>
 
         <Step n={2} title="Conecta tu canal de YouTube" done={!!youtube}>
@@ -365,18 +457,41 @@ export default function LiveStart() {
                 <span className={`${btn} pointer-events-none opacity-60`}>Abrir mi sala</span>
               )}
             </div>
-            <CopyField label="Liga para tu público (ve y escribe en el chat)" value={guestLink} />
-            <CopyField label="Liga para ponentes (hablan y comparten pantalla)" value={speakerLink} />
+            {space.viewers > 0 && <CopyField label={`Liga para tu público: hasta ${space.viewers} personas ven y escriben en el chat`} value={guestLink} />}
+            <CopyField
+              label={`Invitación para participantes: hasta ${space.speakers} contigo, hablan y comparten pantalla`}
+              value={speakerLink}
+            />
+            {space.viewers === 0 && <p className="text-sm text-[#7C8A8E]">Tu público ve la transmisión en tu canal de YouTube.</p>}
+            {space.height < 1080 && (
+              <p className="rounded-xl border border-[#232D33] bg-background px-4 py-3 text-sm text-[#D9E0DE]">
+                Tu plan transmite en {space.height}p.{" "}
+                <a href="/en-vivo#precios" className="font-semibold text-brand-500 underline underline-offset-2">
+                  Pásate a 1080p Full HD
+                </a>
+              </p>
+            )}
           </div>
         </Step>
 
-        <Recordings slug={space.slug} recordings={recordings} />
+        {space.keepsRecording ? (
+          <Recordings slug={space.slug} recordings={recordings} />
+        ) : (
+          <section className={panel}>
+            <h2 className="text-lg font-semibold text-[#F2F5F4]">Tu grabación</h2>
+            <p className="mt-3 text-[15px] text-[#B7B9BA]">
+              Al terminar, el video completo queda en tu canal de YouTube. Para verlo y descargarlo también aquí, pásate al plan Básico.
+            </p>
+          </section>
+        )}
 
         <section className={`${panel} flex flex-wrap items-center gap-3`}>
-          <Form method="post">
-            <input type="hidden" name="intent" value="billing" />
-            <button className={btnGhost}>Tarjeta y cancelación</button>
-          </Form>
+          {space.monthly && (
+            <Form method="post">
+              <input type="hidden" name="intent" value="billing" />
+              <button className={btnGhost}>Tarjeta y cancelación</button>
+            </Form>
+          )}
           <a href="mailto:brenda@fixter.org" className="text-sm text-[#7C8A8E] underline underline-offset-2">
             Ayuda
           </a>

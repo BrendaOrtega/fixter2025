@@ -261,7 +261,7 @@ model Community {
   /// Fuera del directorio público de la portada (comunidades de prueba o privadas). Se llega por liga.
   unlisted Boolean?
 
-  /// Espacio de transmisión vendido en `/en-vivo` (8-dic-2026): `taller` | `evento`. Vacío = comunidad
+  /// Espacio de transmisión vendido en `/en-vivo` (8-dic-2026): ids de `app/lib/live-plans.ts`. Vacío = comunidad
   /// normal. El estado lo copia el webhook de Stripe (`live-plan.server.ts`).
   livePlan           String?
   /// active | past_due | canceled
@@ -269,6 +269,8 @@ model Community {
   liveSubscriptionId String?
   liveCustomerId     String?
   livePeriodEnd      DateTime?
+  /// Sólo el pase por llamada: la hora del evento que eligió quien lo compró. Vacío = sin programar.
+  liveStartsAt       DateTime?
 
   /// Membresía de pago (10-nov-2026). Sin precio la comunidad sigue siendo
   /// la de alta gratuita por correo de siempre.

@@ -1,40 +1,67 @@
-// Planes de `/en-vivo` (8-dic-2026): los dos de `callBoxes` que transmiten a YouTube. El precio y los
-// límites se leen de ahí para que la landing, el home y el cobro digan lo mismo.
+// Planes de `/en-vivo`. Un solo destino (YouTube) en todos; cambian en cuánta gente cabe, la calidad
+// y si la sala lleva la marca del cliente. Participantes: hablan y comparten pantalla (anfitrión
+// incluido). Espectadores: entran con la liga, ven y escriben en el chat. El precio de los que
+// vienen de `callBoxes` se lee de ahí para que la landing, el home y el cobro digan lo mismo.
 import { callBoxes } from "~/components/community/CallBoxes";
 
-export type LivePlanId = "taller" | "evento";
+type BoxId = (typeof callBoxes)[number]["id"];
+const priceOf = (id: BoxId) => callBoxes.find((b) => b.id === id)!.priceMxn;
 
-const pick = (id: LivePlanId) => callBoxes.find((b) => b.id === id)!;
+export type LivePlan = {
+  id: string;
+  name: string;
+  priceMxn: number;
+  /** `once`: pago único por una transmisión programada. `month`: suscripción. */
+  billing: "once" | "month";
+  /** Alto del video que sale a YouTube. Viaja firmado a la caja, que es quien lo hace cumplir. */
+  height: 720 | 1080;
+  speakers: number;
+  viewers: number;
+  /** Color y logo del cliente en la sala. Sin esto la sala sale con la marca de FixterGeek. */
+  brand: boolean;
+  /** La grabación se guarda y se ve en el panel. Sin esto, el video queda sólo en el canal de YouTube. */
+  keepsRecording: boolean;
+  forWho: string;
+  onSale: boolean;
+};
 
-export const livePlans = [
-  {
-    id: "taller" as const,
-    name: "Taller",
-    priceMxn: pick("taller").priceMxn,
-    forWho: "Para talleres, clases y webinars chicos",
-    features: [
-      "En vivo a tu canal de YouTube en 1080p",
-      "Tu color de marca y tu logo en la sala",
-      "30 personas dentro de la sala",
-      "Grabación de hasta 2 horas",
-      "Pantalla compartida y chat",
-    ],
-  },
-  {
-    id: "evento" as const,
-    name: "Evento",
-    priceMxn: pick("evento").priceMxn,
-    forWho: "Para lanzamientos y webinars grandes",
-    features: [
-      "Todo lo del plan Taller",
-      "100 personas dentro de la sala",
-      "Quiz en vivo con tablero de puntos",
-      "Público abierto por YouTube, sin tope",
-    ],
-  },
-];
+/** Lo que trae cualquier plan. */
+export const liveFeatures = ["Público abierto en YouTube, sin tope", "Pantalla compartida y chat", "Desde tu navegador, sin instalar nada"];
 
-export const isLivePlanId = (v: unknown): v is LivePlanId => v === "taller" || v === "evento";
-export const livePlanById = (id: LivePlanId) => livePlans.find((p) => p.id === id)!;
+const catalog = [
+  { id: "pase", name: "Por llamada", priceMxn: 49, billing: "once", height: 1080, speakers: 4, viewers: 0, brand: false, keepsRecording: false, forWho: "Una transmisión, el día y la hora que tú elijas", onSale: true },
+  { id: "solo", name: "Solo", priceMxn: 99, billing: "month", height: 720, speakers: 6, viewers: 0, brand: false, keepsRecording: false, forWho: "Para transmitir seguido con tus invitados", onSale: true },
+  { id: "basico", name: "Básico", priceMxn: priceOf("asesoria"), billing: "month", height: 1080, speakers: 10, viewers: 30, brand: true, keepsRecording: true, forWho: "Para clases y entrevistas con tu marca", onSale: true },
+  { id: "taller", name: "Taller", priceMxn: priceOf("taller"), billing: "month", height: 1080, speakers: 30, viewers: 70, brand: true, keepsRecording: true, forWho: "Para talleres y webinars con público en la sala", onSale: true },
+  // Sin venta hasta que haya más destinos que YouTube. Se conserva para que una suscripción con este plan siga abriendo su sala.
+  { id: "evento", name: "Evento", priceMxn: priceOf("evento"), billing: "month", height: 1080, speakers: 30, viewers: 100, brand: true, keepsRecording: true, forWho: "Para lanzamientos y webinars grandes", onSale: false },
+] as const satisfies readonly LivePlan[];
+
+export type LivePlanId = (typeof catalog)[number]["id"];
+
+/** Los que se venden hoy, del más barato al más grande. */
+export const livePlans: LivePlan[] = catalog.filter((p) => p.onSale);
+
+/** Plan que existe (se venda hoy o no): para leer suscripciones y espacios ya creados. */
+export const isKnownLivePlanId = (v: unknown): v is LivePlanId => catalog.some((p) => p.id === v);
+/** Plan que se puede comprar hoy: lo único que acepta el cobro. */
+export const isLivePlanId = (v: unknown): v is LivePlanId => livePlans.some((p) => p.id === v);
+export const livePlanById = (id: LivePlanId): LivePlan => catalog.find((p) => p.id === id)!;
+/** El plan de un espacio; uno desconocido se trata como el más chico. */
+export const livePlanOf = (plan: string | null | undefined): LivePlan => (isKnownLivePlanId(plan) ? livePlanById(plan) : catalog[0]);
+
+export type LiveSeats = { speakers: number; viewers: number };
+
+/** Cupos de la sala. Un plan desconocido recibe los más chicos. */
+export const seatsOf = (plan: string | null): LiveSeats => {
+  const { speakers, viewers } = livePlanOf(plan);
+  return { speakers, viewers };
+};
+
+// ── Pase por llamada ──────────────────────────────────────────────────────────
+// Quien lo compra elige la hora de su evento. La sala abre un rato antes para probar y cierra
+// cuando ya pasó el tope de grabación más un margen.
+export const PASS_LEAD_MIN = 60;
+export const PASS_AFTER_MIN = 180;
 
 export { LIVE_SLUG_PREFIX, isLiveSlug } from "~/lib/live-slug";

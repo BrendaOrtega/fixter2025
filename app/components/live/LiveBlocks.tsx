@@ -3,7 +3,7 @@
 //
 // ⚠️ Nada con `opacity: 0` inicial (misma regla que `home/club-sections.tsx`).
 import { Form } from "react-router";
-import { livePlans } from "~/lib/live-plans";
+import { liveFeatures, livePlans } from "~/lib/live-plans";
 
 export const liveCta =
   "inline-flex h-12 items-center justify-center rounded-full bg-brand-500 px-7 text-[15px] font-semibold text-background transition hover:-translate-y-0.5 hover:bg-brand-100";
@@ -48,7 +48,7 @@ export function RoomPreview() {
           </div>
         ))}
         <div className="col-span-1 flex aspect-video items-center justify-center rounded-xl border border-dashed border-[#232D33] text-center text-[11px] text-[#7C8A8E]">
-          +27 más
+          +7 más
         </div>
       </div>
       <div className="flex items-center gap-2 border-t border-[#232D33] px-4 py-3 text-[12px] text-[#7C8A8E]">
@@ -62,7 +62,7 @@ export function RoomPreview() {
 function PlanButton({ plan, label, hasSpace }: { plan: string; label: string; hasSpace: boolean }) {
   if (hasSpace) {
     return (
-      <a href="/en-vivo/empezar" className={`${cta} w-full`}>
+      <a href="/en-vivo/empezar" className={`${cta} w-full !px-3 text-center`}>
         Ir a mi sala
       </a>
     );
@@ -70,57 +70,76 @@ function PlanButton({ plan, label, hasSpace }: { plan: string; label: string; ha
   return (
     <Form method="post" action="/en-vivo">
       <input type="hidden" name="plan" value={plan} />
-      <button className={`${cta} w-full`}>{label}</button>
+      <button className={`${cta} w-full !px-3 text-center`}>{label}</button>
     </Form>
   );
 }
 
-/** Las dos tarjetas de plan, con su botón de cobro. */
+/** Renglón de una tarjeta: ✓ si el plan lo trae; apagado y con raya si llega en un plan mayor. */
+function PlanLine({ on = true, children }: { on?: boolean; children: React.ReactNode }) {
+  return (
+    <li className={`flex gap-2.5 ${on ? "" : "text-[#7C8A8E]"}`}>
+      <span className={`mt-0.5 font-bold ${on ? "text-brand-500" : ""}`} aria-hidden>
+        {on ? "✓" : "–"}
+      </span>
+      <span>{children}</span>
+    </li>
+  );
+}
+
+/** Lo que traen todos los planes, una sola vez, y debajo una tarjeta por plan con su botón de cobro. */
 export function LivePlanCards({ hasSpace }: { hasSpace: boolean }) {
   return (
-    <div className="mt-8 grid gap-4 md:grid-cols-2">
-      {livePlans.map((p) => (
-        <div
-          key={p.id}
-          className={`flex flex-col rounded-2xl border bg-[#141B20] p-6 sm:p-8 ${p.id === "evento" ? "border-brand-500/60" : "border-[#232D33]"}`}
-        >
-          <h3 className="text-xl font-semibold text-[#F2F5F4]">{p.name}</h3>
-          <p className="mt-1 text-sm text-[#7C8A8E]">{p.forWho}</p>
-          <p className="mt-5 text-4xl font-bold text-[#F2F5F4]">
-            ${p.priceMxn} <span className="text-base font-normal text-[#7C8A8E]">MXN al mes</span>
-          </p>
-          <ul className="mb-7 mt-6 grid gap-2.5 text-[15px] text-[#D9E0DE]">
-            {p.features.map((f) => (
-              <li key={f} className="flex gap-2.5">
-                <span className="mt-0.5 font-bold text-brand-500" aria-hidden>
-                  ✓
-                </span>
-                {f}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-auto">
-            <PlanButton plan={p.id} label={`Empezar con ${p.name}`} hasSpace={hasSpace} />
+    <div className="mt-8">
+      <ul className="grid gap-x-6 gap-y-2.5 text-[15px] text-[#D9E0DE] sm:grid-cols-3">
+        {liveFeatures.map((f) => (
+          <PlanLine key={f}>{f}</PlanLine>
+        ))}
+      </ul>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {livePlans.map((p) => (
+          <div key={p.id} className="flex flex-col rounded-2xl border border-[#232D33] bg-[#141B20] p-6">
+            <h3 className="text-xl font-semibold text-[#F2F5F4]">{p.name}</h3>
+            <p className="mt-1 min-h-10 text-sm text-[#7C8A8E]">{p.forWho}</p>
+            <p className="mt-4 text-4xl font-bold text-[#F2F5F4]">${p.priceMxn}</p>
+            <p className="text-sm text-[#7C8A8E]">MXN {p.billing === "once" ? "por transmisión" : "al mes"}</p>
+            <p className="mt-3 text-lg font-semibold text-brand-500">{p.height === 1080 ? "1080p Full HD" : "720p HD"}</p>
+            <ul className="mb-7 mt-3 grid gap-2 text-[15px] text-[#D9E0DE]">
+              <PlanLine>{p.speakers} participantes con voz y pantalla</PlanLine>
+              <PlanLine on={p.viewers > 0}>{p.viewers > 0 ? `${p.viewers} espectadores con tu liga y chat` : "Espectadores con tu liga"}</PlanLine>
+              <PlanLine on={p.brand}>Tu color y tu logo en la sala</PlanLine>
+              <PlanLine on={p.keepsRecording}>{p.keepsRecording ? "Grabación de hasta 2 horas en tu panel" : "Grabación en tu panel"}</PlanLine>
+            </ul>
+            <div className="mt-auto">
+              <PlanButton plan={p.id} label={p.billing === "once" ? "Comprar transmisión" : `Empezar con ${p.name}`} hasSpace={hasSpace} />
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
 
 /** Home: la oferta completa en una sección (promesa, sala al aire y los dos planes). */
-export function LiveHomeSection({ hasSpace = false }: { hasSpace?: boolean }) {
+export function LiveHomeSection({ hasSpace = false, lead = false }: { hasSpace?: boolean; lead?: boolean }) {
+  // `lead`: es la primera sección de la página, así que lleva el h1 y deja el hueco del menú fijo.
+  const Title = lead ? "h1" : "h2";
   return (
-    <section id="en-vivo" className="w-full scroll-mt-24 border-y border-[#232D33] bg-background px-4 py-20 text-[#D9E0DE] md:px-10">
+    <section
+      id="en-vivo"
+      className={`w-full scroll-mt-24 border-b border-[#232D33] bg-background px-4 pb-20 text-[#D9E0DE] md:px-10 ${
+        lead ? "pt-32 md:pt-40" : "border-t pt-20"
+      }`}
+    >
       <div className="mx-auto max-w-7xl">
         <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_1fr]">
           <div>
             <YouTubeLockup />
-            <h2 className="mt-1 text-4xl font-bold !leading-tight tracking-tight text-white [text-wrap:balance] md:text-5xl">
+            <Title className="mt-1 text-4xl font-bold !leading-tight tracking-tight text-white [text-wrap:balance] md:text-5xl">
               La forma más fácil de transmitir tu evento a YouTube
-            </h2>
+            </Title>
             <p className="mt-5 max-w-[46ch] text-lg text-colorParagraph">
-              Una sala en tu navegador, con tu marca. Invitas a tu público, das clic en «En vivo» y sale en tu canal.
+              Una sala en tu navegador. Invitas a tus participantes, das clic en «En vivo» y sale en tu canal.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-4">
               <a href={hasSpace ? "/en-vivo/empezar" : "#planes-en-vivo"} className={cta}>
@@ -137,12 +156,7 @@ export function LiveHomeSection({ hasSpace = false }: { hasSpace?: boolean }) {
           <LivePlanCards hasSpace={hasSpace} />
         </div>
         <p className="mt-5 text-sm text-colorCaption">
-          Pago mensual con tarjeta, en pesos; cancelas cuando quieras. ¿Sólo das asesorías de hasta 10 personas? Pide la Caja
-          Asesoría ($199 MXN al mes) en{" "}
-          <a href="mailto:brenda@fixter.org" className="underline underline-offset-2 hover:text-white">
-            brenda@fixter.org
-          </a>
-          .
+          Pago con tarjeta, en pesos. Los planes mensuales se cancelan cuando quieras; en todos, el video queda en tu canal de YouTube.
         </p>
       </div>
     </section>

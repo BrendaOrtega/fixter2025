@@ -3,7 +3,20 @@
 ## Oferta final (decidida con bliss el 8-dic)
 
 - Marca y URL: FixterGeek, `fixtergeek.com/en-vivo`.
-- Dos planes mensuales, los de `callBoxes` que ya transmiten a YouTube: **Taller $449 MXN** (30 en sala) y
+- **Cambio del 8-dic (tarde):** la oferta abre el home como hero y se venden cuatro planes, todos a YouTube:
+  - **Por llamada $49** (pago único): 1080p, 4 participantes. Quien compra elige día y hora en su panel; la sala
+    abre 60 min antes y cierra 3 h después. Se puede mover mientras no haya abierto.
+  - **Solo $99/mes**: 720p, 6 participantes.
+  - **Básico $199/mes**: 1080p, 10 participantes + 30 espectadores con liga, marca propia, grabación en el panel.
+  - **Taller $449/mes**: 1080p, 30 participantes + 70 espectadores, marca propia, grabación en el panel.
+  - En $49 y $99 no hay liga de público, la sala sale con marca FixterGeek y la grabación queda sólo en el canal
+    de YouTube del cliente. La caja todavía la sube a Tigris; sólo no se lista (pendiente: no subirla o borrarla).
+  - Evento ($990) queda sin venta hasta tener más destinos. 4K pospuesto hasta validar el producto.
+  - La puerta cuenta participantes y espectadores aparte con `canPublish` de la lista de la caja.
+  - ⚠️ El 720p viaja firmado en el sobre (`height`), pero la caja desplegada aún lo ignora y manda 1080p. El
+    cambio de la caja y la auditoría están en `AUDITORIA-PIPELINE.md`.
+  - Referencia: StreamYard Essential $18.99 USD trae 2 destinos. Planes en `app/lib/live-plans.ts`.
+- (Antes) Dos planes mensuales, los de `callBoxes` que ya transmiten a YouTube: **Taller $449 MXN** (30 en sala) y
   **Evento $990 MXN** (100 en sala, quiz en vivo). Los dos: 1080p, tu marca, grabación, sin marca de agua.
   Referencia: StreamYard Core $44.99 USD y Advanced $88.99 USD (captura de su página, 8-dic).
 - Autoservicio: pagar con Stripe → se crea el espacio → nombre y color → conectar YouTube → abrir la sala.
