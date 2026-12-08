@@ -89,7 +89,7 @@ describe("planes", () => {
       ["basico", 199, "month", 1080, 10, 30],
       ["taller", 449, "month", 1080, 30, 70],
     ]);
-    // Marca propia y grabación en el panel llegan desde Básico.
+    // Marca propia y grabación en el panel llegan desde Pro.
     expect(livePlans.map((p) => [p.brand, p.keepsRecording])).toEqual([[false, false], [false, false], [true, true], [true, true]]);
     expect(isLivePlanId("asesoria")).toBe(false);
     // Evento no se vende, pero una suscripción que ya lo tenga se sigue reconociendo.

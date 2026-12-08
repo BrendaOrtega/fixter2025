@@ -400,7 +400,7 @@ export default function LiveStart() {
             </div>
           ) : (
             <p className="mt-5 border-t border-[#232D33] pt-5 text-sm text-[#7C8A8E]">
-              Tu color y tu logo en la sala vienen desde el plan Básico.{" "}
+              Tu color y tu logo en la sala vienen desde el plan Pro.{" "}
               <a href="/en-vivo#precios" className="text-[#D9E0DE] underline underline-offset-2">
                 Ver planes
               </a>
@@ -498,7 +498,7 @@ export default function LiveStart() {
           <section className={panel}>
             <h2 className="text-lg font-semibold text-[#F2F5F4]">Tu grabación</h2>
             <p className="mt-3 text-[15px] text-[#B7B9BA]">
-              Al terminar, el video completo queda en tu canal de YouTube. Para verlo y descargarlo también aquí, pásate al plan Básico.
+              Al terminar, el video completo queda en tu canal de YouTube. Para verlo y descargarlo también aquí, pásate al plan Pro.
             </p>
           </section>
         )}

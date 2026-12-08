@@ -87,7 +87,7 @@ const faqs = [
   },
   {
     q: "¿Quién ve el evento?",
-    a: "El público abierto lo ve en tu canal de YouTube, sin tope. A quien le das la invitación de participante entra a la sala, habla y comparte pantalla. Desde el plan Básico tienes además una liga para espectadores, que ven desde la sala y escriben en el chat.",
+    a: "El público abierto lo ve en tu canal de YouTube, sin tope. A quien le das la invitación de participante entra a la sala, habla y comparte pantalla. Desde el plan Pro tienes además una liga para espectadores, que ven desde la sala y escriben en el chat.",
   },
   {
     q: "¿Qué necesita mi canal de YouTube?",

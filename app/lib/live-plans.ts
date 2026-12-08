@@ -30,8 +30,8 @@ export const liveFeatures = ["Público abierto en YouTube, sin tope", "Pantalla 
 
 const catalog = [
   { id: "pase", name: "Por llamada", priceMxn: 49, billing: "once", height: 1080, speakers: 4, viewers: 0, brand: false, keepsRecording: false, forWho: "Una transmisión; tienes 30 días para programarla", onSale: true },
-  { id: "solo", name: "Solo", priceMxn: 99, billing: "month", height: 720, speakers: 6, viewers: 0, brand: false, keepsRecording: false, forWho: "Para transmitir seguido con tus invitados", onSale: true },
-  { id: "basico", name: "Básico", priceMxn: priceOf("asesoria"), billing: "month", height: 1080, speakers: 10, viewers: 30, brand: true, keepsRecording: true, forWho: "Para clases y entrevistas con tu marca", onSale: true },
+  { id: "solo", name: "Indi", priceMxn: 99, billing: "month", height: 720, speakers: 6, viewers: 0, brand: false, keepsRecording: false, forWho: "Para transmitir seguido con tus invitados", onSale: true },
+  { id: "basico", name: "Pro", priceMxn: priceOf("asesoria"), billing: "month", height: 1080, speakers: 10, viewers: 30, brand: true, keepsRecording: true, forWho: "Para clases y entrevistas con tu marca", onSale: true },
   { id: "taller", name: "Taller", priceMxn: priceOf("taller"), billing: "month", height: 1080, speakers: 30, viewers: 70, brand: true, keepsRecording: true, forWho: "Para talleres y webinars con público en la sala", onSale: true },
   // Sin venta hasta que haya más destinos que YouTube. Se conserva para que una suscripción con este plan siga abriendo su sala.
   { id: "evento", name: "Evento", priceMxn: priceOf("evento"), billing: "month", height: 1080, speakers: 30, viewers: 100, brand: true, keepsRecording: true, forWho: "Para lanzamientos y webinars grandes", onSale: false },
