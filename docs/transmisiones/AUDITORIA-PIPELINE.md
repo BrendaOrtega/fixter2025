@@ -70,7 +70,32 @@ aceptable y gasta menos CPU y disco. Cambios:
   camino nuevo: subir el MP4 a Tigris y marcar «lista» por ese archivo, más la liga de descarga en el panel.
 - Mandar 1080p a la grabación y 720p a YouTube pediría un segundo encode (más CPU); no vale la pena en el plan barato.
 
+## En producción desde el 8-dic-2026
+
+Commit `61f6c00` de sandbox-host, instalado en caliente en la caja de FixterGeek (`llamadas.fixtergeek.com`; respaldo
+`/opt/fixter-call-svc/{server.mjs,room.html}.bak-20261208-en-vivo`) y horneado en la plantilla:
+
+- **Vigilancia de ffmpeg**: si el codificador muere, la caja suelta la grabación, `lastStop.reason = "encoder_died"` y
+  el anfitrión ve «La transmisión se cortó. Vuelve a dar clic en Grabar para reanudarla». El motivo (cola de stderr
+  sin claves) sale sólo en `GET /limits` con token.
+- **Reconexión por destino**: cada rama RTMP va en el muxer `fifo`; `/rec/state` trae `liveHealth` por destino y la
+  sala marca «YouTube: sin señal, reintentando».
+- **720p** (`height: 720` en el sobre firmado): `scale=1280:720`, 2500k, sin rama HLS. Al parar, la publicación
+  contesta `skipped` y el MP4 se borra al empezar la siguiente grabación. El sitio no cambió: su fila queda
+  «subiendo» 12 h y luego «fallida», pero ese plan no lista grabaciones.
+- Techo de bitrate (`-maxrate`/`-bufsize`) también en 1080p.
+
+Probado en la caja real, con Chromium y ffmpeg 5.1.9, hacia un receptor RTMP interno (nada salió de la caja): MP4 y
+destino en 1280×720, destino tirado → `ok:false`, destino de vuelta → `ok:true` y volvió a recibir video; grabación
+1080p normal; dos navegadores en una sala recibiendo video. Pruebas automáticas: `test/rec-pipeline.mjs` (33
+comprobaciones, ffmpeg 9 y 5.1.9) y `test/rec-notices.mjs` (avisos a 375 y 1280 px).
+
+Trampa del día: la copia local de sandbox-host iba 11 commits atrás y no traía el modo inglés de la sala (5-dic).
+Antes de instalar en una caja, comparar el md5 de lo que corre con `origin/main`, no con el árbol local.
+
 ## Pendiente que sigue abierto
+
+Falta ver los avisos con un corte real de YouTube y dentro de la página del club (sala embebida).
 
 Ninguna transmisión de un cliente de pago se ha probado de punta a punta (ver `OFERTA.md`). Los hallazgos 1 a 3 son
 justo los que esa prueba no detecta si todo sale bien: hay que provocarlos (matar ffmpeg, cortar la red al destino).

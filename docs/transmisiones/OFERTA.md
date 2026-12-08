@@ -10,11 +10,12 @@
   - **Básico $199/mes**: 1080p, 10 participantes + 30 espectadores con liga, marca propia, grabación en el panel.
   - **Taller $449/mes**: 1080p, 30 participantes + 70 espectadores, marca propia, grabación en el panel.
   - En $49 y $99 no hay liga de público, la sala sale con marca FixterGeek y la grabación queda sólo en el canal
-    de YouTube del cliente. La caja todavía la sube a Tigris; sólo no se lista (pendiente: no subirla o borrarla).
+    de YouTube del cliente. Desde el 8-dic la caja no publica en HLS lo grabado a 720p y borra ese MP4 al empezar la
+    siguiente grabación. El pase de $49 (1080p) sí se sigue subiendo a Tigris; sólo no se lista.
   - Evento ($990) queda sin venta hasta tener más destinos. 4K pospuesto hasta validar el producto.
   - La puerta cuenta participantes y espectadores aparte con `canPublish` de la lista de la caja.
-  - ⚠️ El 720p viaja firmado en el sobre (`height`), pero la caja desplegada aún lo ignora y manda 1080p. El
-    cambio de la caja y la auditoría están en `AUDITORIA-PIPELINE.md`.
+  - El 720p viaja firmado en el sobre (`height`) y la caja lo cumple desde el 8-dic (sandbox-host `61f6c00`,
+    instalado en caliente en `llamadas.fixtergeek.com`). Detalle y pruebas en `AUDITORIA-PIPELINE.md`.
   - Referencia: StreamYard Essential $18.99 USD trae 2 destinos. Planes en `app/lib/live-plans.ts`.
 - (Antes) Dos planes mensuales, los de `callBoxes` que ya transmiten a YouTube: **Taller $449 MXN** (30 en sala) y
   **Evento $990 MXN** (100 en sala, quiz en vivo). Los dos: 1080p, tu marca, grabación, sin marca de agua.
@@ -50,7 +51,8 @@
 
 ### Falta antes de anunciar
 
-1. Prueba de punta a punta al final: Stripe en modo prueba, conectar un canal y 5 min al aire.
+1. Prueba de punta a punta con bliss: comprar el pase de $49 y un plan mensual (Stripe con llaves reales), conectar
+   un canal y 5 min al aire en «oculta». Ningún cobro ni transmisión a YouTube de un cliente se ha probado.
 2. La caja compartida transmite una sala a la vez; con el primer cliente, su propia caja.
 3. Toma real de la sala para el hero (hoy es una sala armada en HTML) e imagen OG 1200×630 propia.
 4. Leer las reglas escritas del kit en `brand.youtube/youtube-logo` (la página no se dejó leer como texto).
