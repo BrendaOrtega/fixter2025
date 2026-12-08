@@ -14,6 +14,7 @@ import {
   isLiveActive,
   isTrial,
   liveSpaceOf,
+  airQuota,
   passState,
   passWindow,
   schedulePass,
@@ -63,6 +64,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       speakers: plan.speakers,
       viewers: plan.viewers,
       monthly: plan.billing === "month",
+      // Tope mensual del plan (Indi): cuántas transmisiones lleva y cuántas le quedan en su periodo.
+      airs: (() => {
+        const q = airQuota(space.livePlan, space.liveAirDates, space.livePeriodEnd);
+        return q ? { limit: q.limit, left: q.left } : null;
+      })(),
       // Pase por llamada: en qué va y, si ya tiene hora, cuándo es y cuándo abre la sala.
       pass,
       startsAt: pass && space.liveStartsAt ? space.liveStartsAt.toISOString() : null,
@@ -362,6 +368,21 @@ export default function LiveStart() {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#F2F5F4]">Tu sala en vivo</h1>
         </header>
 
+        {space.airs && space.active && (
+          <p className={`mb-3 rounded-xl border px-4 py-3 text-sm ${space.airs.left === 0 ? "border-[#C4544E]/50 bg-[#C4544E]/10 text-[#F08A80]" : "border-[#232D33] bg-[#141B20] text-[#D9E0DE]"}`}>
+            {space.airs.left === 0 ? (
+              <>
+                Ya usaste tus {space.airs.limit} transmisiones de este mes. Con el plan Pro son ilimitadas:{" "}
+                <a href="/en-vivo#precios" className="font-semibold underline">ver planes</a>.
+              </>
+            ) : (
+              <>
+                Te {space.airs.left === 1 ? "queda" : "quedan"} <b className="text-[#F2F5F4]">{space.airs.left} de {space.airs.limit}</b>{" "}
+                {space.airs.left === 1 ? "transmisión" : "transmisiones"} este mes.
+              </>
+            )}
+          </p>
+        )}
         {space.trial && <TrialNotice air={space.trial.air} roomUntil={space.trial.roomUntil} active={space.active} />}
         {!space.active && !space.pass && !space.trial && (
           <p className="rounded-xl border border-[#C4544E]/50 bg-[#C4544E]/10 px-4 py-3 text-sm text-[#F08A80]">

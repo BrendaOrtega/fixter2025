@@ -21,6 +21,8 @@ export type LivePlan = {
   brand: boolean;
   /** La grabación se guarda y se ve en el panel. Sin esto, el video queda sólo en el canal de YouTube. */
   keepsRecording: boolean;
+  /** Transmisiones por periodo de cobro; `null` = sin tope. Lo hace cumplir `airQuota` al dar «Grabar». */
+  monthlyAirs: number | null;
   forWho: string;
   onSale: boolean;
 };
@@ -29,14 +31,14 @@ export type LivePlan = {
 export const liveFeatures = ["Público abierto en YouTube, sin tope", "Pantalla compartida y chat", "Desde tu navegador, sin instalar nada"];
 
 const catalog = [
-  { id: "pase", name: "Por llamada", priceMxn: 49, billing: "once", height: 1080, speakers: 4, viewers: 0, brand: false, keepsRecording: false, forWho: "Una transmisión; tienes 30 días para programarla", onSale: true },
-  { id: "solo", name: "Indi", priceMxn: 99, billing: "month", height: 720, speakers: 6, viewers: 0, brand: false, keepsRecording: false, forWho: "Para transmitir seguido con tus invitados", onSale: true },
-  { id: "basico", name: "Pro", priceMxn: priceOf("asesoria"), billing: "month", height: 1080, speakers: 10, viewers: 30, brand: true, keepsRecording: true, forWho: "Para clases y entrevistas con tu marca", onSale: true },
-  { id: "taller", name: "Taller", priceMxn: priceOf("taller"), billing: "month", height: 1080, speakers: 30, viewers: 70, brand: true, keepsRecording: true, forWho: "Para talleres y webinars con público en la sala", onSale: true },
+  { id: "pase", name: "Por llamada", priceMxn: 49, billing: "once", height: 1080, speakers: 4, viewers: 0, brand: false, keepsRecording: false, monthlyAirs: null, forWho: "Una transmisión; tienes 30 días para programarla", onSale: true },
+  { id: "solo", name: "Indi", priceMxn: 99, billing: "month", height: 720, speakers: 6, viewers: 0, brand: false, keepsRecording: false, monthlyAirs: 4, forWho: "Para transmitir seguido con tus invitados", onSale: true },
+  { id: "basico", name: "Pro", priceMxn: priceOf("asesoria"), billing: "month", height: 1080, speakers: 10, viewers: 30, brand: true, keepsRecording: true, monthlyAirs: null, forWho: "Para clases y entrevistas con tu marca", onSale: true },
+  { id: "taller", name: "Taller", priceMxn: priceOf("taller"), billing: "month", height: 1080, speakers: 30, viewers: 70, brand: true, keepsRecording: true, monthlyAirs: null, forWho: "Para talleres y webinars con público en la sala", onSale: true },
   // Prueba gratis de 10 minutos, una por cuenta (`/en-vivo/probar`). No es tarjeta de precio.
-  { id: "prueba", name: "Prueba", priceMxn: 0, billing: "once", height: 720, speakers: 4, viewers: 0, brand: false, keepsRecording: false, forWho: "10 minutos para probar tu transmisión", onSale: false },
+  { id: "prueba", name: "Prueba", priceMxn: 0, billing: "once", height: 720, speakers: 4, viewers: 0, brand: false, keepsRecording: false, monthlyAirs: null, forWho: "10 minutos para probar tu transmisión", onSale: false },
   // Sin venta hasta que haya más destinos que YouTube. Se conserva para que una suscripción con este plan siga abriendo su sala.
-  { id: "evento", name: "Evento", priceMxn: priceOf("evento"), billing: "month", height: 1080, speakers: 30, viewers: 100, brand: true, keepsRecording: true, forWho: "Para lanzamientos y webinars grandes", onSale: false },
+  { id: "evento", name: "Evento", priceMxn: priceOf("evento"), billing: "month", height: 1080, speakers: 30, viewers: 100, brand: true, keepsRecording: true, monthlyAirs: null, forWho: "Para lanzamientos y webinars grandes", onSale: false },
 ] as const satisfies readonly LivePlan[];
 
 export type LivePlanId = (typeof catalog)[number]["id"];
@@ -51,6 +53,13 @@ export const isLivePlanId = (v: unknown): v is LivePlanId => livePlans.some((p) 
 export const livePlanById = (id: LivePlanId): LivePlan => catalog.find((p) => p.id === id)!;
 /** El plan de un espacio; uno desconocido se trata como el más chico. */
 export const livePlanOf = (plan: string | null | undefined): LivePlan => (isKnownLivePlanId(plan) ? livePlanById(plan) : catalog[0]);
+
+/** Horas en las que volver a arrancar cuenta como la misma transmisión (un corte no gasta otra). */
+export const SAME_AIR_HOURS = 3;
+
+/** Renglón de la tarjeta: cuántas transmisiones trae el plan. */
+export const airsLabel = (p: Pick<LivePlan, "billing" | "monthlyAirs">): string =>
+  p.billing === "once" ? "1 transmisión" : p.monthlyAirs ? `${p.monthlyAirs} transmisiones al mes` : "Transmisiones ilimitadas";
 
 export type LiveSeats = { speakers: number; viewers: number };
 

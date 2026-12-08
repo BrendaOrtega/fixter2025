@@ -31,7 +31,7 @@ import { clubCallRoom } from "~/.server/services/club-call.server";
 import { boxDeleteRecording, recordingCall } from "~/.server/services/club-call-box.server";
 import { endFacebookLive, prepareBroadcasts, signLiveEnvelope } from "~/.server/services/club-live.server";
 import { startOnTransmitter, stopOnTransmitter, transmitters } from "~/.server/services/live-transmitters.server";
-import { trialAir } from "~/.server/services/live-plan.server";
+import { airQuota, trialAir } from "~/.server/services/live-plan.server";
 import { livePlanOf } from "~/lib/live-plans";
 
 /** Si en 12 h no apareció el HLS, la conversión falló (4 h de llamada tardan en transcodificar). */
@@ -84,7 +84,7 @@ export async function startRecording(
   let viaTx: { url: string; file: string | null; startedAt: string | null } | null = null;
   const secret = process.env.CLUB_CALL_TICKET_SECRET;
   // Un espacio de `/en-vivo` transmite a la calidad de su plan; una comunidad normal, a 1080p.
-  const space = await db.community.findUnique({ where: { id: community.id }, select: { livePlan: true, livePeriodEnd: true, liveTrialUsedAt: true } });
+  const space = await db.community.findUnique({ where: { id: community.id }, select: { livePlan: true, livePeriodEnd: true, liveTrialUsedAt: true, liveAirDates: true } });
   const plan = space?.livePlan ? livePlanOf(space.livePlan) : null;
   const already = !!(await recordingState(room))?.recording;
   // Prueba gratis: sólo transmite a YouTube (no hay grabación que guardar) y sólo sus 10 minutos.
@@ -92,6 +92,11 @@ export async function startRecording(
   if (trial && !already) {
     if (!opts.live) return { ok: false as const, error: "La prueba transmite a YouTube: conecta tu canal en tu panel y enciende «En vivo» antes de grabar." };
     if (trial.state === "used") return { ok: false as const, error: "Ya usaste los 10 minutos de tu prueba. Elige un plan en fixtergeek.com/en-vivo para seguir transmitiendo." };
+  }
+  // Tope mensual del plan (Indi): sin transmisiones disponibles no arranca, y lo dice.
+  const quota = opts.live && !already ? airQuota(space?.livePlan, space?.liveAirDates, space?.livePeriodEnd) : null;
+  if (quota?.counts && quota.left === 0) {
+    return { ok: false as const, error: `Ya usaste las ${quota.limit} transmisiones de este mes de tu plan. Con el plan Pro son ilimitadas: cámbiate en fixtergeek.com/en-vivo.` };
   }
   if (opts.live && secret && !already) {
     const p = await prepareBroadcasts(community.id, { title, description: opts.description });
@@ -119,6 +124,10 @@ export async function startRecording(
   }
   // La prueba empieza a contar en su primer arranque; si se corta, puede reanudar lo que le quede.
   if (trial?.state === "ready") await db.community.update({ where: { id: community.id }, data: { liveTrialUsedAt: new Date() } }).catch(() => null);
+  // Esta transmisión cuenta contra el tope del mes (un rearranque tras un corte no gasta otra).
+  if (quota?.counts && (viaTx || liveEnvelope)) {
+    await db.community.update({ where: { id: community.id }, data: { liveAirDates: { push: new Date() } } }).catch((e) => console.error("[en-vivo] no se anotó la transmisión del mes", e));
+  }
   const file = r.data.file ?? null;
   const existing = await db.communityRecording.findFirst({
     where: { communityId: community.id, status: "recording", room },

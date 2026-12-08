@@ -3,7 +3,7 @@
 //
 // ⚠️ Nada con `opacity: 0` inicial (misma regla que `home/club-sections.tsx`).
 import { Form } from "react-router";
-import { liveFeatures, livePlans, TRIAL_MINUTES } from "~/lib/live-plans";
+import { airsLabel, liveFeatures, livePlans, TRIAL_MINUTES } from "~/lib/live-plans";
 
 export const liveCta =
   "inline-flex h-12 items-center justify-center rounded-full bg-brand-500 px-7 text-[15px] font-semibold text-background transition hover:-translate-y-0.5 hover:bg-brand-100";
@@ -128,6 +128,7 @@ export function LivePlanCards({ hasSpace }: { hasSpace: boolean }) {
             <p className="text-sm text-[#7C8A8E]">MXN {p.billing === "once" ? "por transmisión" : "al mes"}</p>
             <p className="mt-3 text-lg font-semibold text-brand-500">{p.height === 1080 ? "1080p Full HD" : "720p HD"}</p>
             <ul className="mb-7 mt-3 grid gap-2 text-[15px] text-[#D9E0DE]">
+              <PlanLine>{airsLabel(p)}</PlanLine>
               <PlanLine>{p.speakers} participantes con voz y pantalla</PlanLine>
               <PlanLine on={p.viewers > 0}>{p.viewers > 0 ? `${p.viewers} espectadores con tu liga y chat` : "Espectadores con tu liga"}</PlanLine>
               <PlanLine on={p.brand}>Tu color y tu logo en la sala</PlanLine>

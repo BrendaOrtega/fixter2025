@@ -161,4 +161,22 @@ describe("prueba gratis", () => {
     expect(trialAir(new Date(t - 9.8 * 60_000), t).state).toBe("used");
     expect(trialAir(new Date(t - 60 * 60_000), t)).toEqual({ state: "used", minutesLeft: 0 });
   });
+
+  it("Indi trae 4 transmisiones por periodo; un rearranque en menos de 3 horas no gasta otra; Pro no tiene tope", async () => {
+    const { airQuota } = await import("~/.server/services/live-plan.server");
+    const t = now.getTime();
+    const H = 3_600_000;
+    const end = new Date(t + 10 * 24 * H); // el periodo empezó hace ~20 días
+    expect(airQuota("basico", [], end, t)).toBeNull();
+    expect(airQuota("taller", [], end, t)).toBeNull();
+    expect(airQuota("solo", [], end, t)).toEqual({ limit: 4, used: 0, left: 4, counts: true });
+    expect(airQuota("solo", undefined, null, t)).toEqual({ limit: 4, used: 0, left: 4, counts: true });
+    // Una del periodo anterior no cuenta; tres de este sí.
+    const dates = [new Date(t - 40 * 24 * H), new Date(t - 15 * 24 * H), new Date(t - 8 * 24 * H), new Date(t - 5 * H)];
+    expect(airQuota("solo", dates, end, t)).toEqual({ limit: 4, used: 3, left: 1, counts: true });
+    // Se cortó hace una hora: volver a arrancar es la misma transmisión.
+    expect(airQuota("solo", [...dates, new Date(t - 1 * H)], end, t)).toEqual({ limit: 4, used: 4, left: 0, counts: false });
+    // Cuatro usadas y la última fue ayer: ya no arranca otra.
+    expect(airQuota("solo", [...dates, new Date(t - 24 * H)], end, t)).toMatchObject({ left: 0, counts: true });
+  });
 });

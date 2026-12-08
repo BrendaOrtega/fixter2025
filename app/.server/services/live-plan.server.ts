@@ -10,7 +10,7 @@ import { db } from "~/.server/db";
 import { signingKey } from "~/.server/live/secret-vault.server";
 import { toMembershipStatus } from "~/.server/services/membership.server";
 import { boxGet } from "~/.server/services/club-call-box.server";
-import { PASS_AFTER_MIN, PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, isKnownLivePlanId, livePlanById, livePlanOf, seatsOf, type LivePlanId, TRIAL_MINUTES, TRIAL_ROOM_DAYS } from "~/lib/live-plans";
+import { PASS_AFTER_MIN, PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, isKnownLivePlanId, livePlanById, livePlanOf, seatsOf, type LivePlanId, TRIAL_MINUTES, TRIAL_ROOM_DAYS, SAME_AIR_HOURS } from "~/lib/live-plans";
 import { LIVE_SLUG_PREFIX } from "~/lib/live-slug";
 
 export const LIVE_PLAN_TYPE = "live-plan";
@@ -71,6 +71,27 @@ export function trialAir(usedAt: Date | null | undefined, now = Date.now()): { s
   if (!usedAt) return { state: "ready", minutesLeft: TRIAL_MINUTES };
   const left = TRIAL_MINUTES - (now - usedAt.getTime()) / MIN;
   return left > 0.5 ? { state: "running", minutesLeft: Math.max(1, Math.ceil(left)) } : { state: "used", minutesLeft: 0 };
+}
+
+/**
+ * Tope mensual de transmisiones de un plan (hoy sólo Indi). Cuentan los arranques del periodo de cobro
+ * en curso (el mes que termina en `periodEnd`). `counts`: si arrancar ahora gasta una; volver a
+ * arrancar dentro de `SAME_AIR_HOURS` del último arranque es la misma transmisión (un corte no gasta otra).
+ * Sin tope regresa `null`.
+ */
+export function airQuota(
+  planId: string | null | undefined,
+  dates: Date[] | null | undefined,
+  periodEnd: Date | null | undefined,
+  now = Date.now(),
+): { limit: number; used: number; left: number; counts: boolean } | null {
+  const limit = livePlanOf(planId).monthlyAirs;
+  if (!planId || !limit) return null;
+  const start = periodEnd ? new Date(periodEnd).setMonth(periodEnd.getMonth() - 1) : now - 30 * 24 * 60 * MIN;
+  const times = (dates ?? []).map((d) => d.getTime()).filter((t) => t >= start && t <= now);
+  const last = times.length ? Math.max(...times) : null;
+  const counts = last === null || now - last > SAME_AIR_HOURS * 60 * MIN;
+  return { limit, used: times.length, left: Math.max(0, limit - times.length), counts };
 }
 
 /**

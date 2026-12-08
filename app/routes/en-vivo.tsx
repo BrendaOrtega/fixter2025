@@ -95,6 +95,10 @@ const faqs = [
     a: "Tener activadas las transmisiones en vivo. YouTube tarda hasta 24 horas en activarlas la primera vez, así que conviene conectarlo un día antes de tu evento.",
   },
   {
+    q: "¿Cuántas transmisiones puedo hacer al mes?",
+    a: "Por llamada es una transmisión. Indi trae 4 al mes, pensado para una por semana. Pro y Taller son ilimitadas. Si una transmisión se corta y la retomas en menos de 3 horas, cuenta como la misma.",
+  },
+  {
     q: "¿Puedo cancelar?",
     a: "Los planes mensuales se cancelan desde tu panel, en cualquier momento, y siguen activos hasta el fin del mes que ya pagaste. La transmisión suelta es un pago único: no hay nada que cancelar, y tienes 30 días desde la compra para elegir su fecha.",
   },

@@ -273,6 +273,8 @@ model Community {
   liveStartsAt       DateTime?
   /// Prueba gratis de `/en-vivo`: cuándo arrancó su transmisión de 10 minutos (una por cuenta).
   liveTrialUsedAt    DateTime?
+  /// Arranques de transmisión que cuentan contra el tope mensual del plan (hoy sólo Indi). Ver `airQuota`.
+  liveAirDates       DateTime[]
 
   /// Membresía de pago (10-nov-2026). Sin precio la comunidad sigue siendo
   /// la de alta gratuita por correo de siempre.
