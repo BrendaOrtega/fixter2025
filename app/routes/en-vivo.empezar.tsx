@@ -20,7 +20,7 @@ import {
   speakerKey,
   syncLiveFromSessionId,
 } from "~/.server/services/live-plan.server";
-import { PASS_LEAD_MIN, livePlanOf } from "~/lib/live-plans";
+import { PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, livePlanOf } from "~/lib/live-plans";
 
 export const meta = () => [{ title: "Tu sala en vivo | FixterGeek" }, { name: "robots", content: "noindex" }];
 
@@ -65,6 +65,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       pass,
       startsAt: pass && space.liveStartsAt ? space.liveStartsAt.toISOString() : null,
       opensAt: pass && space.liveStartsAt ? passWindow(space.liveStartsAt).opensAt.toISOString() : null,
+      // Pase sin hora: hasta cuándo se puede programar.
+      scheduleBy: pass === "unscheduled" && space.livePeriodEnd ? space.livePeriodEnd.toISOString() : null,
       // Se pinta por la ruta relativa: en local la URL absoluta apunta a producción.
       logo: skin?.logoUrl ? `/en-vivo/logo/${space.slug}?v=${new URL(skin.logoUrl).searchParams.get("v") ?? ""}` : null,
       plan: plan.name,
@@ -163,7 +165,7 @@ function LocalDate({ iso }: { iso: string }) {
 }
 
 /** Pase por llamada: elegir (o mover) el día y la hora de la transmisión. */
-function PassSchedule({ state, startsAt, opensAt, busy }: { state: string; startsAt: string | null; opensAt: string | null; busy: boolean }) {
+function PassSchedule({ state, startsAt, opensAt, scheduleBy, busy }: { state: string; startsAt: string | null; opensAt: string | null; scheduleBy: string | null; busy: boolean }) {
   // `datetime-local` no trae huso: se convierte aquí, en el navegador de quien elige, y viaja en ISO.
   const [local, setLocal] = useState("");
   const iso = local && !Number.isNaN(new Date(local).getTime()) ? new Date(local).toISOString() : "";
@@ -179,6 +181,11 @@ function PassSchedule({ state, startsAt, opensAt, busy }: { state: string; start
       {state === "unscheduled" && (
         <p className="mt-3 text-[15px] text-[#B7B9BA]">
           Tu pago ya quedó. Elige el día y la hora de tu evento: la sala abre {PASS_LEAD_MIN} minutos antes para que pruebes.
+          {scheduleBy && (
+            <>
+              {" "}Tienes hasta el <b className="text-[#F2F5F4]"><LocalDate iso={scheduleBy} /></b> para programarla.
+            </>
+          )}
         </p>
       )}
       {state !== "open" && (
@@ -342,7 +349,18 @@ export default function LiveStart() {
             .
           </p>
         )}
-        {space.pass && space.pass !== "used" && <PassSchedule state={space.pass} startsAt={space.startsAt} opensAt={space.opensAt} busy={busy} />}
+        {space.pass === "expired" && (
+          <p className="rounded-xl border border-[#232D33] bg-[#141B20] px-4 py-3 text-sm text-[#D9E0DE]">
+            Tu pase venció sin programarse: había {PASS_SCHEDULE_DAYS} días para elegir la fecha.{" "}
+            <a href="/en-vivo#precios" className="font-semibold text-brand-500 underline">
+              Compra otra transmisión o pásate a un plan mensual
+            </a>
+            .
+          </p>
+        )}
+        {space.pass && space.pass !== "used" && space.pass !== "expired" && (
+          <PassSchedule state={space.pass} startsAt={space.startsAt} opensAt={space.opensAt} scheduleBy={space.scheduleBy} busy={busy} />
+        )}
         {space.pastDue && (
           <p className="rounded-xl border border-[#C4544E]/50 bg-[#C4544E]/10 px-4 py-3 text-sm text-[#F08A80]">
             No pudimos cobrar tu último mes. Actualiza tu tarjeta abajo para no perder la sala.

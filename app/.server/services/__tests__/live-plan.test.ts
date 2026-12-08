@@ -104,6 +104,13 @@ describe("planes", () => {
     });
     // Pagado y sin hora: no abre, pero tampoco se le cobra otro.
     expect(passState(pass(null), now)).toBe("unscheduled");
+    // Sin hora, `livePeriodEnd` es el límite para programar: vigente y vencido.
+    const noDate = (endMin: number) => ({ livePlan: "pase", liveStatus: "active", liveStartsAt: null, livePeriodEnd: new Date(now.getTime() + endMin * 60_000) });
+    expect(passState(noDate(60), now)).toBe("unscheduled");
+    expect(passState(noDate(-1), now)).toBe("expired");
+    expect(hasLivePlan(noDate(60), now)).toBe(true);
+    expect(hasLivePlan(noDate(-1), now)).toBe(false);
+    expect(isLiveActive(noDate(-1), now)).toBe(false);
     expect(isLiveActive(pass(null), now)).toBe(false);
     expect(hasLivePlan(pass(null), now)).toBe(true);
     // Mañana: programado, cerrado.

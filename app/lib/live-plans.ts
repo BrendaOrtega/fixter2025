@@ -29,7 +29,7 @@ export type LivePlan = {
 export const liveFeatures = ["Público abierto en YouTube, sin tope", "Pantalla compartida y chat", "Desde tu navegador, sin instalar nada"];
 
 const catalog = [
-  { id: "pase", name: "Por llamada", priceMxn: 49, billing: "once", height: 1080, speakers: 4, viewers: 0, brand: false, keepsRecording: false, forWho: "Una transmisión, el día y la hora que tú elijas", onSale: true },
+  { id: "pase", name: "Por llamada", priceMxn: 49, billing: "once", height: 1080, speakers: 4, viewers: 0, brand: false, keepsRecording: false, forWho: "Una transmisión; tienes 30 días para programarla", onSale: true },
   { id: "solo", name: "Solo", priceMxn: 99, billing: "month", height: 720, speakers: 6, viewers: 0, brand: false, keepsRecording: false, forWho: "Para transmitir seguido con tus invitados", onSale: true },
   { id: "basico", name: "Básico", priceMxn: priceOf("asesoria"), billing: "month", height: 1080, speakers: 10, viewers: 30, brand: true, keepsRecording: true, forWho: "Para clases y entrevistas con tu marca", onSale: true },
   { id: "taller", name: "Taller", priceMxn: priceOf("taller"), billing: "month", height: 1080, speakers: 30, viewers: 70, brand: true, keepsRecording: true, forWho: "Para talleres y webinars con público en la sala", onSale: true },
@@ -63,5 +63,7 @@ export const seatsOf = (plan: string | null): LiveSeats => {
 // cuando ya pasó el tope de grabación más un margen.
 export const PASS_LEAD_MIN = 60;
 export const PASS_AFTER_MIN = 180;
+// Días desde la compra para elegir la fecha del evento; un pase sin fecha caduca al pasarlos.
+export const PASS_SCHEDULE_DAYS = 30;
 
 export { LIVE_SLUG_PREFIX, isLiveSlug } from "~/lib/live-slug";

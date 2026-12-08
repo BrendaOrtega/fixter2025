@@ -10,7 +10,7 @@ import { db } from "~/.server/db";
 import { signingKey } from "~/.server/live/secret-vault.server";
 import { toMembershipStatus } from "~/.server/services/membership.server";
 import { boxGet } from "~/.server/services/club-call-box.server";
-import { PASS_AFTER_MIN, PASS_LEAD_MIN, isKnownLivePlanId, livePlanById, livePlanOf, seatsOf, type LivePlanId } from "~/lib/live-plans";
+import { PASS_AFTER_MIN, PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, isKnownLivePlanId, livePlanById, livePlanOf, seatsOf, type LivePlanId } from "~/lib/live-plans";
 import { LIVE_SLUG_PREFIX } from "~/lib/live-slug";
 
 export const LIVE_PLAN_TYPE = "live-plan";
@@ -27,12 +27,15 @@ const MIN = 60_000;
 
 /**
  * Pase por llamada: `unscheduled` (pagado, sin hora), `scheduled` (con hora, la sala aún no abre),
- * `open` (la sala abre) o `used` (ya pasó). `null` si el espacio no es un pase pagado.
+ * `open` (la sala abre), `used` (ya pasó) o `expired` (nunca se programó y venció su plazo).
+ * `null` si el espacio no es un pase pagado. Sin hora, `livePeriodEnd` guarda el límite para
+ * programar (compra + `PASS_SCHEDULE_DAYS`); con hora, el cierre de la sala.
  */
-export type PassState = "unscheduled" | "scheduled" | "open" | "used";
+export type PassState = "unscheduled" | "scheduled" | "open" | "used" | "expired";
 export function passState(c: LiveState | null, now = new Date()): PassState | null {
   if (!c?.livePlan || livePlanOf(c.livePlan).billing !== "once" || c.liveStatus !== "active") return null;
-  if (!c.liveStartsAt || !c.livePeriodEnd) return "unscheduled";
+  if (!c.liveStartsAt) return c.livePeriodEnd && now >= c.livePeriodEnd ? "expired" : "unscheduled";
+  if (!c.livePeriodEnd) return "unscheduled";
   if (now >= c.livePeriodEnd) return "used";
   return now.getTime() >= c.liveStartsAt.getTime() - PASS_LEAD_MIN * MIN ? "open" : "scheduled";
 }
@@ -50,7 +53,7 @@ export function isLiveActive(c: LiveState | null, now = new Date()): boolean {
 /** Ya pagó algo que sigue sirviendo (suscripción vigente o pase sin gastar): no se le cobra otra vez. */
 export function hasLivePlan(c: LiveState | null, now = new Date()): boolean {
   const pass = passState(c, now);
-  return pass ? pass !== "used" : isLiveActive(c, now);
+  return pass ? pass !== "used" && pass !== "expired" : isLiveActive(c, now);
 }
 
 /** Desde y hasta cuándo abre la sala de un pase programado para `startsAt`. */
@@ -67,6 +70,7 @@ export async function schedulePass(space: LiveState & { id: string }, startsAt: 
   const state = passState(space, now);
   if (!state) return "Tu plan no es un pase por llamada.";
   if (state === "used") return "Este pase ya se usó.";
+  if (state === "expired") return `Este pase venció: tenías ${PASS_SCHEDULE_DAYS} días para programarlo.`;
   if (state === "open") return "Tu sala ya abrió: la hora ya no se puede mover.";
   if (Number.isNaN(startsAt.getTime())) return "Elige una fecha y una hora.";
   if (startsAt.getTime() < now.getTime() - 5 * MIN) return "Elige una hora que todavía no haya pasado.";
@@ -199,7 +203,8 @@ export async function syncLivePass(session: Stripe.Checkout.Session): Promise<bo
     liveSubscriptionId: session.id,
     liveCustomerId: typeof session.customer === "string" ? session.customer : (session.customer?.id ?? null),
     liveStartsAt: null,
-    livePeriodEnd: null,
+    // Límite para elegir la fecha del evento.
+    livePeriodEnd: new Date(Date.now() + PASS_SCHEDULE_DAYS * 24 * 60 * MIN),
   };
   if (existing) {
     await db.community.update({ where: { id: existing.id }, data });

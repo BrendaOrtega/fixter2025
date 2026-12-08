@@ -95,7 +95,7 @@ const faqs = [
   },
   {
     q: "¿Puedo cancelar?",
-    a: "Los planes mensuales se cancelan desde tu panel, en cualquier momento, y siguen activos hasta el fin del mes que ya pagaste. La transmisión suelta es un pago único: no hay nada que cancelar.",
+    a: "Los planes mensuales se cancelan desde tu panel, en cualquier momento, y siguen activos hasta el fin del mes que ya pagaste. La transmisión suelta es un pago único: no hay nada que cancelar, y tienes 30 días desde la compra para elegir su fecha.",
   },
 ];
 
