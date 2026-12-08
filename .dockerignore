@@ -10,6 +10,15 @@ build
 
 # Salidas y trabajo local
 videos
+# Documentación, presentaciones y material que el build no importa (docs solo son ~98 MB
+# versionados: 13 s de `COPY . .` en cada deploy).
+docs
+presentaciones
+flyers
+.kiro
+screen-recorder-prototype
+thumb
+*.epub
 taller-arnes-grok
 coverage
 .DS_Store

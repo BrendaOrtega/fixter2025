@@ -4,6 +4,14 @@ name: GHCR Image
 on:
   push:
     branches: [main]
+    # Un commit que sólo toca esto no cambia la imagen: no se construye ni se reinicia la app.
+    paths-ignore:
+      - "docs/**"
+      - "videos/**"
+      - "presentaciones/**"
+      - "flyers/**"
+      # Sólo los .md de la raíz: los de `app/content` son capítulos que viajan en la imagen.
+      - "*.md"
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,5 +39,7 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:main
+          # Sin atestación de procedencia: un manifiesto simple se publica y se inspecciona más rápido.
+          provenance: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
