@@ -375,7 +375,8 @@ export async function prepareBroadcasts(communityId: string, post: LivePost | st
           // Siempre pública (bliss, 18-nov): el webinar salió «no listado» y la audiencia no lo encontró.
           // Excepción: una comunidad fuera del directorio (de prueba o privada) transmite como oculta.
           // Un espacio de `/en-vivo` elige: pública (por defecto) u oculta, la que guardó en su panel.
-          const privacy: Privacy = community?.livePlan
+          // La prueba gratis siempre sale oculta: es para que la persona se vea, no para su audiencia.
+          const privacy: Privacy = community?.livePlan === "prueba" ? "unlisted" : community?.livePlan
             ? (isPrivacy(row.privacy) ? row.privacy : "public")
             : community?.unlisted ? "unlisted" : "public";
           const b = await createBroadcast(fetch, access, { title, description, privacy, streamId: s.streamId });
@@ -430,8 +431,9 @@ export async function endFacebookLive(communityId: string): Promise<boolean> {
  * el ticket de entrada, pero la firma cubre `"live:" + cuerpo` para que uno no sirva de otro:
  * base64url(json) "." base64url(HMAC-SHA256(secreto, "live:" + base64url(json))).
  */
-export function signLiveEnvelope(c: { room: string; urls: string[]; height?: 720 | 1080 }, secret: string, nowMs = Date.now()): string {
+export function signLiveEnvelope(c: { room: string; urls: string[]; height?: 720 | 1080; maxMinutes?: number }, secret: string, nowMs = Date.now()): string {
   // `height`: alto máximo del video que sale (plan de 720p). Va dentro de la firma para que nadie lo suba desde el navegador.
-  const body = b64url(JSON.stringify({ room: c.room, urls: c.urls, ...(c.height ? { height: c.height } : {}), exp: Math.floor(nowMs / 1000) + ENVELOPE_TTL_S, jti: crypto.randomUUID() }));
+  // `maxMinutes`: la caja corta sola esta transmisión al llegar ahí (prueba gratis, fin de la ventana del pase).
+  const body = b64url(JSON.stringify({ room: c.room, urls: c.urls, ...(c.height ? { height: c.height } : {}), ...(c.maxMinutes ? { maxMinutes: c.maxMinutes } : {}), exp: Math.floor(nowMs / 1000) + ENVELOPE_TTL_S, jti: crypto.randomUUID() }));
   return `${body}.${b64url(crypto.createHmac("sha256", secret).update(`live:${body}`).digest())}`;
 }

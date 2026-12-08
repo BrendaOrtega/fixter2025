@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("~/.server/services/club-call-box.server", () => ({ boxPost: vi.fn() }));
+vi.mock("~/.server/services/club-live.server", () => ({ signLiveEnvelope: vi.fn((c: { room: string }, secret: string) => `env:${c.room}:${secret}`) }));
+
+import { boxPost } from "~/.server/services/club-call-box.server";
+import { signLiveEnvelope } from "~/.server/services/club-live.server";
+import { candidatesFor, startOnTransmitter, stopOnTransmitter, transmitters, type Transmitter } from "../live-transmitters.server";
+
+const A: Transmitter = { url: "https://tx-a.test", token: "ta", secret: "sa" };
+const B: Transmitter = { url: "https://tx-b.test", token: "tb", secret: "sb" };
+const T: Transmitter = { url: "https://tx-t.test", token: "tt", secret: "st", trialOnly: true };
+
+/** Transmisores falsos: su estado por URL y lo que contestan al arrancar. */
+function fakeBoxes(states: Record<string, { recording: boolean; room?: string; id?: string } | null>, startFails: string[] = []) {
+  const calls: { url: string; body?: Record<string, unknown> }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const u = new URL(url);
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ url, body });
+    const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+    if (u.pathname === "/rec/state") return states[u.origin] ? json(states[u.origin]) : json({ error: "caída" }, 502);
+    if (u.pathname === "/admin/recording/start") {
+      if (startFails.includes(u.origin)) return json({ recording: true, room: "fx-otra", id: "x" });
+      states[u.origin] = { recording: true, room: body.room, id: "rec1" };
+      return json({ ...states[u.origin], startedAt: "2026-12-08T20:00:00.000Z" });
+    }
+    if (u.pathname === "/admin/recording/stop") { states[u.origin] = { recording: false }; return json({ file: "rec1.mp4" }); }
+    return json({ ok: true });
+  }));
+  return calls;
+}
+
+beforeEach(() => {
+  vi.mocked(boxPost).mockReset();
+  vi.mocked(boxPost).mockImplementation(async (path: string) =>
+    path === "/admin/recorder/token" ? { ok: true, status: 200, json: { ws: "wss://salas.test", token: "a.b.c" } } : { ok: true, status: 200, json: { ok: true } });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("transmitters", () => {
+  it("lee la lista y descarta las entradas mal formadas", () => {
+    const raw = JSON.stringify([{ url: "https://tx-a.test/", token: "ta", secret: "sa" }, { url: "http://sin-tls.test", token: "x", secret: "y" }, { url: "https://sin-secreto.test", token: "x" }, { ...T }]);
+    expect(transmitters(raw)).toEqual([A, T]);
+    expect(transmitters("no es json")).toEqual([]);
+    expect(transmitters("")).toEqual([]);
+  });
+});
+
+describe("candidatesFor", () => {
+  it("la prueba toma primero el reservado; el pago nunca lo toma", () => {
+    expect(candidatesFor([A, T, B], true)).toEqual([T, A, B]);
+    expect(candidatesFor([A, T, B], false)).toEqual([A, B]);
+  });
+});
+
+describe("startOnTransmitter", () => {
+  const req = { room: "fx-uno", title: "Clase", urls: ["rtmp://a.rtmp.youtube.com/live2/k"], height: 720 as const, maxMinutes: 10 };
+
+  it("arranca en el primero libre, con el pase de la caja de salas y un sobre firmado con SU secreto", async () => {
+    const calls = fakeBoxes({ [A.url]: { recording: true, room: "fx-otra" }, [B.url]: { recording: false } });
+    const r = await startOnTransmitter(req, [A, B]);
+    expect(r).toEqual({ ok: true, url: B.url, file: "rec1.mp4", startedAt: "2026-12-08T20:00:00.000Z" });
+    const start = calls.find((c) => c.url === `${B.url}/admin/recording/start`)!;
+    expect(start.body).toMatchObject({ room: "fx-uno", live: true, liveEnvelope: "env:fx-uno:sb", remote: { ws: "wss://salas.test", token: "a.b.c" } });
+    expect(vi.mocked(signLiveEnvelope).mock.calls.at(-1)![0]).toMatchObject({ height: 720, maxMinutes: 10 });
+    expect(boxPost).toHaveBeenCalledWith("/admin/recorder/remote", { room: "fx-uno", url: B.url }, expect.any(Number));
+  });
+
+  it("si la sala ya la transmite uno, contesta ése y no arranca otro", async () => {
+    const calls = fakeBoxes({ [A.url]: { recording: true, room: "fx-uno", id: "ya" }, [B.url]: { recording: false } });
+    expect(await startOnTransmitter(req, [A, B])).toMatchObject({ ok: true, url: A.url, file: "ya.mp4" });
+    expect(calls.some((c) => c.url.endsWith("/admin/recording/start"))).toBe(false);
+  });
+
+  it("una transmisión de pago no toma el reservado para pruebas; una prueba sí", async () => {
+    fakeBoxes({ [A.url]: { recording: true, room: "fx-otra" }, [T.url]: { recording: false } });
+    expect(await startOnTransmitter(req, [A, T])).toEqual({ ok: false, reason: "none" });
+    expect(await startOnTransmitter({ ...req, trial: true }, [A, T])).toMatchObject({ ok: true, url: T.url });
+  });
+
+  it("un transmisor que no contesta no cuenta como libre", async () => {
+    fakeBoxes({ [A.url]: null });
+    expect(await startOnTransmitter(req, [A])).toEqual({ ok: false, reason: "none" });
+  });
+
+  it("si otro le gana el transmisor, prueba el siguiente", async () => {
+    fakeBoxes({ [A.url]: { recording: false }, [B.url]: { recording: false } }, [A.url]);
+    expect(await startOnTransmitter(req, [A, B])).toMatchObject({ ok: true, url: B.url });
+  });
+
+  it("sin pase de la caja de salas no arranca nada", async () => {
+    vi.mocked(boxPost).mockResolvedValue({ ok: false, status: 404, json: {} });
+    const calls = fakeBoxes({ [A.url]: { recording: false } });
+    expect(await startOnTransmitter(req, [A])).toEqual({ ok: false, reason: "pass" });
+    expect(calls.some((c) => c.url.endsWith("/admin/recording/start"))).toBe(false);
+  });
+});
+
+describe("stopOnTransmitter", () => {
+  it("detiene, borra el MP4 y le avisa a la caja de salas", async () => {
+    const calls = fakeBoxes({ [A.url]: { recording: true, room: "fx-uno", id: "rec1" } });
+    expect(await stopOnTransmitter(A.url, "fx-uno", "rec1.mp4", [A])).toEqual({ ok: true });
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual(["/rec/state", "/admin/recording/stop", "/admin/recording/delete"]);
+    expect(boxPost).toHaveBeenCalledWith("/admin/recorder/remote", { room: "fx-uno", url: null }, expect.any(Number));
+  });
+
+  it("si ya había parado solo, sólo limpia; y no toca la grabación de otra sala", async () => {
+    const calls = fakeBoxes({ [A.url]: { recording: true, room: "fx-otra" } });
+    expect(await stopOnTransmitter(A.url, "fx-uno", "viejo.mp4", [A])).toEqual({ ok: true });
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual(["/rec/state", "/admin/recording/delete"]);
+  });
+});

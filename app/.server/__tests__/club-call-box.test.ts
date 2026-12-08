@@ -9,6 +9,8 @@ vi.mock("~/.server/db", () => ({
       findFirst: async () => null,
       update: async ({ where, data }: any) => Object.assign(rows.find((r) => r.id === where.id)!, data),
     },
+    // Una comunidad del club: sin plan de `/en-vivo` (ni transmisores ni prueba gratis).
+    community: { findUnique: async () => null },
   },
 }));
 vi.mock("~/.server/tigrs", () => ({ fileExist: async () => false }));
@@ -61,7 +63,7 @@ describe("grabación directa a la caja (CLUB_CALL_BOX_URL + CLUB_CALL_BOX_ADMIN_
     mockFetch({ "GET /rec/state": { json: active } });
     expect(await recordingState(ROOM)).toEqual({ recording: true, busy: false, startedAt: "2026-11-12T20:00:00.000Z" });
     expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe(`${BOX}/rec/state`);
+    expect(calls[0].url).toBe(`${BOX}/rec/state?room=${ROOM}`);
     expect(calls[0].method).toBe("GET");
     expect(calls[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);
     expect(calls[0].body).toBeUndefined();

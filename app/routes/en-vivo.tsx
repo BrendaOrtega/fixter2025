@@ -8,7 +8,7 @@ import { LivePlanCards, RoomPreview, YouTubeLockup, liveCta as cta } from "~/com
 import { Footer } from "~/components/Footer";
 import { getUserOrNull } from "~/.server/dbGetters";
 import { createLivePlanCheckout, hasLivePlan, liveSpaceOf } from "~/.server/services/live-plan.server";
-import { isLivePlanId, livePlans } from "~/lib/live-plans";
+import { isLivePlanId, livePlans, TRIAL_MINUTES } from "~/lib/live-plans";
 import getMetaTags from "~/utils/getMetaTags";
 
 const PAGE_URL = "https://www.fixtergeek.com/en-vivo";
@@ -51,7 +51,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     if (url) throw redirect(url);
   }
   const space = user ? await liveSpaceOf(user.id) : null;
-  return data({ hasSpace: hasLivePlan(space) });
+  // `hasSpace`: ya pagó algo vigente. `anySpace`: ya tiene sala (también la de prueba): la prueba no se repite.
+  return data({ hasSpace: hasLivePlan(space), anySpace: !!space });
 };
 
 export const action = async ({ request }: LoaderFunctionArgs) => {
@@ -100,7 +101,7 @@ const faqs = [
 ];
 
 export default function LiveLanding() {
-  const { hasSpace } = useLoaderData<typeof loader>();
+  const { hasSpace, anySpace } = useLoaderData<typeof loader>();
   return (
     <main className="bg-background text-[#D9E0DE]">
       {/* ── Hero ── */}
@@ -115,10 +116,12 @@ export default function LiveLanding() {
               Una sala en tu navegador. Invitas a tus participantes, das clic en «En vivo» y sale en tu canal.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-4">
-              <a href={hasSpace ? "/en-vivo/empezar" : "#precios"} className={cta}>
-                {hasSpace ? "Ir a mi sala" : "Empieza hoy"}
+              <a href={anySpace ? "/en-vivo/empezar" : "/en-vivo/probar"} className={cta}>
+                {anySpace ? "Ir a mi sala" : `Prueba ${TRIAL_MINUTES} minutos gratis`}
               </a>
-              <span className="text-sm text-[#7C8A8E]">Desde ${livePlans[0].priceMxn} MXN por transmisión</span>
+              <a href="#precios" className="text-sm text-[#7C8A8E] underline underline-offset-4 hover:text-[#F2F5F4]">
+                Ver planes, desde ${livePlans[0].priceMxn} MXN
+              </a>
             </div>
           </div>
           <RoomPreview />
@@ -195,8 +198,8 @@ export default function LiveLanding() {
         <div className={wrap}>
           <h2 className={`${h2} mx-auto max-w-[22ch]`}>Tu próximo evento sale en tu canal de YouTube</h2>
           <div className="mt-6">
-            <a href={hasSpace ? "/en-vivo/empezar" : "#precios"} className={cta}>
-              {hasSpace ? "Ir a mi sala" : "Empieza hoy"}
+            <a href={anySpace ? "/en-vivo/empezar" : "/en-vivo/probar"} className={cta}>
+              {anySpace ? "Ir a mi sala" : `Prueba ${TRIAL_MINUTES} minutos gratis`}
             </a>
           </div>
           <p className="mt-6 text-xs text-[#7C8A8E]">YouTube es una marca de Google LLC. FixterGeek no está afiliado a YouTube.</p>

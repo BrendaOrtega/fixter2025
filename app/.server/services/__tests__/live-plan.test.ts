@@ -131,3 +131,34 @@ describe("planes", () => {
     expect(isLiveSlug("club-de-agentes")).toBe(false);
   });
 });
+
+describe("prueba gratis", () => {
+  const trial = (end: number) => ({ livePlan: "prueba", liveStatus: "active", livePeriodEnd: new Date(now.getTime() + end), liveStartsAt: null });
+
+  it("abre su sala mientras no venza y no cuenta como pase ni como plan pagado", async () => {
+    const { isTrial } = await import("~/.server/services/live-plan.server");
+    expect(isTrial(trial(day))).toBe(true);
+    expect(isLiveActive(trial(day), now)).toBe(true);
+    expect(isLiveActive(trial(-day), now)).toBe(false);
+    expect(passState(trial(day), now)).toBeNull();
+    // Quien está en prueba puede comprar: no se le manda al panel «sin cobrar dos veces».
+    expect(hasLivePlan(trial(day), now)).toBe(false);
+  });
+
+  it("no está a la venta y sale a 720p con 4 participantes", () => {
+    expect(isLivePlanId("prueba")).toBe(false);
+    expect(isKnownLivePlanId("prueba")).toBe(true);
+    expect(livePlans.some((p) => p.id === "prueba")).toBe(false);
+    expect(seatsOf("prueba")).toEqual({ speakers: 4, viewers: 0 });
+  });
+
+  it("los 10 minutos corren desde el primer arranque y se pueden reanudar mientras queden", async () => {
+    const { trialAir } = await import("~/.server/services/live-plan.server");
+    const t = now.getTime();
+    expect(trialAir(null, t)).toEqual({ state: "ready", minutesLeft: 10 });
+    expect(trialAir(new Date(t - 4 * 60_000), t)).toEqual({ state: "running", minutesLeft: 6 });
+    expect(trialAir(new Date(t - 9.2 * 60_000), t)).toEqual({ state: "running", minutesLeft: 1 });
+    expect(trialAir(new Date(t - 9.8 * 60_000), t).state).toBe("used");
+    expect(trialAir(new Date(t - 60 * 60_000), t)).toEqual({ state: "used", minutesLeft: 0 });
+  });
+});

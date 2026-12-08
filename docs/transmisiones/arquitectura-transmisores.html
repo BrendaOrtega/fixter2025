@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>En vivo: arquitectura de transmisores</title>
+<style>
+  :root { --bg:#0E1317; --panel:#141B20; --panel2:#1A2329; --line:#26323A; --ink:#F2F5F4; --soft:#B7C2C0; --mute:#7C8A8E; --mint:#85DDCB; --green:#8DCF6E; --red:#E0736C; --amber:#E2B866; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system, "Inter", "Segoe UI", sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 28px 18px 80px; }
+  h1 { font-size: 30px; line-height:1.15; margin: 0 0 10px; text-wrap: balance; }
+  h2 { font-size: 21px; margin: 46px 0 14px; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  p { margin: 0 0 12px; color: var(--soft); max-width: 68ch; }
+  .lead { font-size: 18px; color: var(--ink); }
+  .tag { display:inline-block; font-size:12px; padding:2px 9px; border-radius:99px; border:1px solid var(--line); color:var(--mute); }
+  .tag.ok { color:var(--green); border-color:#35502c; } .tag.new { color:var(--mint); border-color:#2c5049; } .tag.warn { color:var(--amber); border-color:#57482a; }
+  .grid { display:grid; gap:14px; } @media (min-width: 760px) { .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .card p, .card li { font-size: 14.5px; }
+  ul { margin: 0; padding-left: 18px; color: var(--soft); } li { margin: 4px 0; }
+  b { color: var(--ink); }
+  /* Diagrama */
+  .diagram { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; overflow-x:auto; }
+  .lane { display:grid; gap:12px; align-items:stretch; }
+  @media (min-width: 760px) { .lane { grid-template-columns: 1fr 34px 1.25fr 34px 1.25fr 34px 0.9fr; } }
+  .node { background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:12px 13px; }
+  .node h3 { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .node small { display:block; color:var(--mute); font-size:12.5px; line-height:1.4; }
+  .node.room { border-color:#2c5049; } .node.tx { border-color:#35502c; } .node.own { border-color:#57482a; }
+  .arrow { display:flex; align-items:center; justify-content:center; color:var(--mint); font-size:20px; }
+  @media (max-width: 759px) { .arrow { transform: rotate(90deg); height: 18px; } }
+  .stack { display:grid; gap:10px; }
+  .mini { display:flex; gap:8px; align-items:center; font-size:13px; color:var(--soft); }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--mint); flex:none; } .dot.g { background:var(--green); } .dot.z { background:#3a474f; } .dot.r { background:var(--red); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.35; } } @media (prefers-reduced-motion: reduce) { .dot.r { animation:none; } }
+  .wrap { overflow-x:auto; border:1px solid var(--line); border-radius:14px; }
+  table { border-collapse: collapse; width:100%; min-width: 620px; font-size:14.5px; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mute); font-weight:600; font-size:12.5px; text-transform:uppercase; letter-spacing:.04em; background:var(--panel); }
+  td { color:var(--soft); } tr:last-child td { border-bottom:0; } td.n { color:var(--ink); font-variant-numeric: tabular-nums; white-space:nowrap; }
+  ol.steps { margin:0; padding:0; list-style:none; counter-reset:s; display:grid; gap:10px; }
+  ol.steps li { counter-increment:s; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px 12px 50px; position:relative; color:var(--soft); font-size:14.5px; }
+  ol.steps li::before { content:counter(s); position:absolute; left:14px; top:12px; width:24px; height:24px; border-radius:50%; background:#1f3a35; color:var(--mint); font-weight:700; font-size:13px; display:grid; place-items:center; }
+  .yes::before { content:"✓ "; color:var(--green); font-weight:700; } .no::before { content:"✗ "; color:var(--red); font-weight:700; }
+  code { background:#0b1013; border:1px solid var(--line); padding:1px 5px; border-radius:5px; font-size:13px; color:var(--mint); }
+  footer { margin-top:48px; color:var(--mute); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <span class="tag new">Propuesta · 8 dic 2026</span>
+  <h1>La sala se queda donde está. Lo que se multiplica es el transmisor.</h1>
+  <p class="lead">Una caja de llamadas aguanta muchas salas a la vez, pero sólo puede transmitir una. La propuesta saca el transmisor a cajas pequeñas que despiertan al dar «Grabar», entran a la sala como un participante oculto y mandan la señal a YouTube.</p>
+
+  <h2>Cómo está hoy</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Una caja hace todo <span class="tag warn">8 núcleos · 8 GB</span></h3>
+      <ul>
+        <li>Sala de video para el club y para los cuatro planes: hasta 5 salas y 100 personas.</li>
+        <li>Un solo grabador (un navegador sin ventana + ffmpeg): <b>una transmisión a la vez para todos</b>.</li>
+        <li class="no">Si un cliente está al aire, el siguiente no puede salir a YouTube.</li>
+        <li class="no">Una prueba gratis ocuparía el único grabador.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Lo que se midió hoy en la caja real</h3>
+      <ul>
+        <li>Llamada de 2 personas sin transmitir: <b>0.2 núcleos, 0.5 GB</b>.</li>
+        <li>Transmisión a 720p: <b>1.9 núcleos, 1.1 GB</b>. A 1080p: <b>1.8 núcleos, 1.25 GB</b>.</li>
+        <li>Despertar una caja dormida: <b>0.2 s</b> (0.6 s en el peor caso habitual). Crear una desde golden: 0.4 s más ~10 s de arranque de su servicio.</li>
+        <li>El servidor B tiene 16 núcleos y 125 GB: caben <b>7 u 8 transmisiones simultáneas</b>; el límite es CPU.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Arquitectura propuesta</h2>
+  <div class="diagram">
+    <div class="lane">
+      <div class="node">
+        <h3>Personas</h3>
+        <small>Anfitrión, participantes y espectadores entran por <code>fixtergeek.com/en-vivo/sala/…</code>, igual que hoy.</small>
+      </div>
+      <div class="arrow">→</div>
+      <div class="stack">
+        <div class="node room">
+          <h3>Caja de salas compartida <span class="tag new">ya existe</span></h3>
+          <small>Prueba gratis, Por llamada e Indi. Sólo video entre personas: cada sala gasta ~0.2 núcleos. Misma dirección de siempre, las ligas no cambian.</small>
+        </div>
+        <div class="node own">
+          <h3>Caja propia <span class="tag warn">Pro y Taller</span></h3>
+          <small>Sala y transmisor juntos, como hoy. Se crea desde golden al abrir la sala y se destruye cuando la grabación terminó de subir. Taller llena 100 lugares: no cabe en la compartida.</small>
+        </div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="stack">
+        <div class="node tx">
+          <h3>Transmisores <span class="tag ok">nuevo · 3 núcleos · 3 GB</span></h3>
+          <small>Misma plantilla de la caja, sin sala propia. Entra a la sala como participante oculto, compone la imagen y la codifica.</small>
+          <div class="stack" style="margin-top:10px">
+            <div class="mini"><span class="dot r"></span> T1 al aire · Indi de Mariana · 720p</div>
+            <div class="mini"><span class="dot g"></span> T2 reservado para pruebas gratis</div>
+            <div class="mini"><span class="dot z"></span> T3 dormido · despierta en 0.2 s</div>
+            <div class="mini"><span class="dot z"></span> T4… se crean bajo demanda si los tres están ocupados</div>
+          </div>
+        </div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="node">
+        <h3>YouTube</h3>
+        <small>El canal del cliente. Cada transmisor sólo conoce el destino de su transmisión, firmado y de un solo uso.</small>
+      </div>
+    </div>
+  </div>
+  <p style="margin-top:12px">El sitio (<code>fixtergeek.com</code>) sigue siendo quien manda: decide a qué transmisor le toca, le entrega el pase de entrada a la sala y el destino de YouTube, y le avisa a la sala qué está pasando.</p>
+
+  <h2>Qué pasa al dar «Grabar»</h2>
+  <ol class="steps">
+    <li>El anfitrión da «Grabar» en la sala. La sala le avisa al sitio, como hoy.</li>
+    <li>El sitio busca un transmisor libre. Si es prueba gratis usa el reservado; si todos están ocupados crea uno más.</li>
+    <li>El sitio pide a la caja de salas un pase de grabador para esa sala y crea el evento en el canal de YouTube.</li>
+    <li>El transmisor despierta, entra a la sala con ese pase y empieza a mandar la señal. Total estimado: 3 a 5 segundos.</li>
+    <li>Cada pocos segundos el transmisor reporta su salud a la caja de salas, que se la enseña al anfitrión: al aire, «YouTube: sin señal, reintentando» o «la transmisión se cortó».</li>
+    <li>Al dar «Detener», el transmisor cierra el video, lo sube si el plan guarda grabación, y se duerme o se destruye.</li>
+  </ol>
+
+  <h2>Quién usa qué</h2>
+  <div class="wrap">
+    <table>
+      <tr><th>Plan</th><th>Sala</th><th>Transmisor</th><th>Espera</th></tr>
+      <tr><td class="n">Prueba gratis 10 min</td><td>Compartida</td><td>Uno reservado sólo para pruebas, 720p con marca FixterGeek. Si conecta su canal, sale a YouTube en «oculta»; sin canal, prueba la sala y no usa transmisor</td><td>Ninguna: es decisión de compra</td></tr>
+      <tr><td class="n">Por llamada $49</td><td>Compartida</td><td>Del grupo, 1080p. Se aparta al programar la hora</td><td>Ninguna: el choque se detecta al programar</td></tr>
+      <tr><td class="n">Indi $99</td><td>Compartida</td><td>Del grupo, 720p</td><td>Sólo si todos están ocupados: ~12 s para crear otro</td></tr>
+      <tr><td class="n">Pro $199</td><td colspan="2">Caja propia creada al abrir la sala (sala + transmisor), 1080p</td><td>~12 s al abrir la sala</td></tr>
+      <tr><td class="n">Taller $449</td><td colspan="2">Caja propia creada al abrir la sala, 1080p, 100 lugares</td><td>~12 s al abrir la sala</td></tr>
+    </table>
+  </div>
+
+  <h2>Por qué este camino</h2>
+  <div class="grid g3">
+    <div class="card">
+      <h3>Contra «una caja grande»</h3>
+      <ul>
+        <li class="no">La caja tiene un grabador: habría que reescribirla para llevar varios.</li>
+        <li class="no">Un reinicio o un fallo tumba a todos los clientes al aire.</li>
+        <li class="no">No ahorra CPU: cada transmisión cuesta sus 2 núcleos donde sea.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Contra «caja completa por cliente» para todos</h3>
+      <ul>
+        <li class="no">Cada espacio tendría otra dirección, otro secreto y otro puerto de video.</li>
+        <li class="no">8 GB por un cliente de $49 o $99.</li>
+        <li class="yes">Sí conviene para Pro y Taller, que llenan la sala y pagan aislamiento.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Lo que hacen los demás</h3>
+      <ul>
+        <li>LiveKit Egress, Daily y 100ms: sala en flota compartida y un transmisor aislado por transmisión.</li>
+        <li>Es el mismo corte que aquí. Dato de memoria, sin verificar hoy.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Qué hay que construir</h2>
+  <div class="grid g3">
+    <div class="card">
+      <h3>En la caja (<code>fixter-call-svc</code>)</h3>
+      <ul>
+        <li>Modo transmisor: grabar una sala que vive en otra caja (hoy asume <code>127.0.0.1</code>).</li>
+        <li>Pase de grabador que la caja de salas entrega al sitio.</li>
+        <li>Estado de grabación por sala, no uno global, alimentado por el reporte del transmisor.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>En el sitio (<code>fixter2025</code>)</h3>
+      <ul>
+        <li>Repartidor de transmisores: lista, libre u ocupado, reserva para pruebas y para pases programados.</li>
+        <li>Prueba gratis de 10 minutos, una por cuenta, y su CTA en el hero.</li>
+        <li>Caja propia bajo demanda para Pro y Taller.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>En la plataforma (<code>sandbox-host</code>)</h3>
+      <ul>
+        <li>Tamaño chico de la plantilla (3 núcleos, 3 GB) y su golden.</li>
+        <li>Permiso para que el sitio cree y destruya cajas.</li>
+        <li>Subir el tope de salas de la caja compartida (hoy 5).</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Orden sugerido</h2>
+  <ol class="steps">
+    <li><b>Prueba de humo (medio día).</b> Una caja chica de 3 núcleos entra a una sala de la caja actual y transmite a un receptor interno. Si falla, todo lo demás se replantea.</li>
+    <li><b>Tres transmisores fijos y dormidos.</b> El sitio reparte entre ellos. Con esto ya hay tres transmisiones a la vez y prueba gratis, sin crear cajas al vuelo.</li>
+    <li><b>Prueba gratis de 10 minutos</b> en el hero, con un transmisor reservado.</li>
+    <li><b>Transmisores bajo demanda</b> cuando los tres no alcancen.</li>
+    <li><b>Caja propia bajo demanda</b> para Pro y Taller.</li>
+  </ol>
+
+  <h2>Lo que todavía no se sabe</h2>
+  <div class="grid g2">
+    <div class="card">
+      <ul>
+        <li>Si 3 núcleos y 3 GB bastan con 6 personas con cámara: se midió con 2, y el navegador grabador pesa más con más video.</li>
+        <li>Latencia del transmisor entrando por la red pública a la sala en vez de por dentro de la misma máquina.</li>
+        <li>Cuántas salas chicas aguanta de verdad la caja compartida; hoy su tope es 100 personas.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <ul>
+        <li>Costo por hora de transmisor: falta el precio real del servidor B para dividirlo entre 8 lugares.</li>
+        <li>El aislamiento entre clientes en la caja de salas compartida es el de hoy: salas separadas por nombre y pase firmado, misma máquina.</li>
+        <li>Ningún cobro ni transmisión de un cliente a YouTube se ha probado todavía.</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>FixterGeek · En vivo a YouTube · mediciones del 8-dic-2026 en <code>llamadas.fixtergeek.com</code> y de la línea base del 28-nov de sandbox-host.</footer>
+</main>
+</body>
+</html>

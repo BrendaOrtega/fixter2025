@@ -3,7 +3,7 @@
 //
 // ⚠️ Nada con `opacity: 0` inicial (misma regla que `home/club-sections.tsx`).
 import { Form } from "react-router";
-import { liveFeatures, livePlans } from "~/lib/live-plans";
+import { liveFeatures, livePlans, TRIAL_MINUTES } from "~/lib/live-plans";
 
 export const liveCta =
   "inline-flex h-12 items-center justify-center rounded-full bg-brand-500 px-7 text-[15px] font-semibold text-background transition hover:-translate-y-0.5 hover:bg-brand-100";
@@ -148,11 +148,12 @@ export function LiveHomeSection({ hasSpace = false, lead = false }: { hasSpace?:
               Una sala en tu navegador. Invitas a tus participantes, das clic en «En vivo» y sale en tu canal.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-4">
-              <a href={hasSpace ? "/en-vivo/empezar" : "#planes-en-vivo"} className={cta}>
-                {hasSpace ? "Ir a mi sala" : "Empieza hoy"}
+              {/* Quien ya tiene sala (también la de prueba) llega a su panel desde `/en-vivo/probar`. */}
+              <a href={hasSpace ? "/en-vivo/empezar" : "/en-vivo/probar"} className={cta}>
+                {hasSpace ? "Ir a mi sala" : `Prueba ${TRIAL_MINUTES} minutos gratis`}
               </a>
-              <a href="/en-vivo" className="text-sm text-colorCaption underline underline-offset-4 hover:text-white">
-                Cómo funciona
+              <a href="#planes-en-vivo" className="text-sm text-colorCaption underline underline-offset-4 hover:text-white">
+                Ver planes
               </a>
             </div>
           </div>

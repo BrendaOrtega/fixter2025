@@ -105,6 +105,7 @@ export default [
   // Transmisión a YouTube vendida sola (8-dic-2026): landing, panel de quien pagó y puerta de su sala.
   route("en-vivo", "routes/en-vivo.tsx"),
   route("en-vivo/empezar", "routes/en-vivo.empezar.tsx"),
+  route("en-vivo/probar", "routes/en-vivo.probar.ts"), // prueba gratis de 10 minutos
   route("en-vivo/sala/:slug", "routes/en-vivo.sala.$slug.tsx"),
   route("en-vivo/logo/:slug", "routes/en-vivo.logo.$slug.ts"), // logo del espacio: 200 directo + subida del dueño
   route("software-factory", "routes/software-factory.tsx", { id: "software-factory" }), // mismo componente que /anti-factory

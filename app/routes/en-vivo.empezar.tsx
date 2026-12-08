@@ -12,6 +12,7 @@ import {
   createLiveBillingPortal,
   hasLivePlan,
   isLiveActive,
+  isTrial,
   liveSpaceOf,
   passState,
   passWindow,
@@ -19,8 +20,9 @@ import {
   skinFromAccent,
   speakerKey,
   syncLiveFromSessionId,
+  trialAir,
 } from "~/.server/services/live-plan.server";
-import { PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, livePlanOf } from "~/lib/live-plans";
+import { PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, TRIAL_MINUTES, livePlanOf, livePlans } from "~/lib/live-plans";
 
 export const meta = () => [{ title: "Tu sala en vivo | FixterGeek" }, { name: "robots", content: "noindex" }];
 
@@ -70,6 +72,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       // Se pinta por la ruta relativa: en local la URL absoluta apunta a producción.
       logo: skin?.logoUrl ? `/en-vivo/logo/${space.slug}?v=${new URL(skin.logoUrl).searchParams.get("v") ?? ""}` : null,
       plan: plan.name,
+      // Prueba gratis: si ya gastó sus minutos al aire y hasta cuándo abre su sala.
+      trial: isTrial(space) ? { air: trialAir(space.liveTrialUsedAt).state, roomUntil: space.livePeriodEnd?.toISOString() ?? null } : null,
       active: isLiveActive(space),
       pastDue: space.liveStatus === "past_due",
       periodEnd: space.livePeriodEnd?.toISOString() ?? null,
@@ -319,6 +323,33 @@ function Recordings({ slug, recordings }: { slug: string; recordings: RecordingR
   );
 }
 
+/** Aviso de la prueba gratis: qué incluye, o que ya se usó, con la salida a los planes. */
+function TrialNotice({ air, roomUntil, active }: { air: "ready" | "running" | "used"; roomUntil: string | null; active: boolean }) {
+  const until = roomUntil ? new Date(roomUntil).toLocaleDateString("es-MX", { day: "numeric", month: "long", timeZone: "America/Mexico_City" }) : null;
+  const done = air === "used" || !active;
+  return (
+    <div className="rounded-2xl border border-brand-500/40 bg-[#17302C] px-5 py-4 text-[15px] text-[#D9E0DE]">
+      {done ? (
+        <p>
+          {air === "used" ? `Ya usaste los ${TRIAL_MINUTES} minutos de tu prueba.` : "Tu prueba terminó."} Tu primera transmisión completa cuesta $
+          {livePlans[0].priceMxn} MXN.
+        </p>
+      ) : (
+        <ul className="grid gap-1.5">
+          <li>
+            <strong className="text-[#F2F5F4]">{TRIAL_MINUTES} minutos al aire</strong> en tu canal de YouTube, en modo oculto.
+          </li>
+          <li>Conecta tu canal, abre tu sala y da clic en «Grabar» con «En vivo» encendido.</li>
+          {until && <li>Tu sala de prueba abre hasta el {until}; sin canal conectado también puedes entrar a probar cámara y pantalla.</li>}
+        </ul>
+      )}
+      <a href="/en-vivo#precios" className={`${btn} mt-4`}>
+        {done ? "Elegir un plan" : "Ver planes"}
+      </a>
+    </div>
+  );
+}
+
 export default function LiveStart() {
   const { space, youtube, recordings, youtubeConfigured, guestLink, speakerLink, connect } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>() as { ok?: string; error?: string } | undefined;
@@ -327,11 +358,12 @@ export default function LiveStart() {
     <main className="min-h-screen bg-background pb-20 pt-28 text-[#D9E0DE]">
       <div className="mx-auto grid w-full max-w-[720px] gap-4 px-5">
         <header className="mb-2">
-          <p className="text-sm text-[#7C8A8E]">Plan {space.plan}</p>
+          <p className="text-sm text-[#7C8A8E]">{space.trial ? "Prueba gratis" : `Plan ${space.plan}`}</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#F2F5F4]">Tu sala en vivo</h1>
         </header>
 
-        {!space.active && !space.pass && (
+        {space.trial && <TrialNotice air={space.trial.air} roomUntil={space.trial.roomUntil} active={space.active} />}
+        {!space.active && !space.pass && !space.trial && (
           <p className="rounded-xl border border-[#C4544E]/50 bg-[#C4544E]/10 px-4 py-3 text-sm text-[#F08A80]">
             Tu plan ya no está activo: la sala no abre.{" "}
             <a href="/en-vivo#precios" className="font-semibold underline">
@@ -426,7 +458,8 @@ export default function LiveStart() {
                   (tarda hasta 24 horas) y vuelve a esta página.
                 </p>
               )}
-              <Form method="post" className="flex flex-wrap items-end gap-3">
+              {space.trial && <p className="text-sm text-[#7C8A8E]">En la prueba tu transmisión sale oculta: sólo la ve quien tenga la liga.</p>}
+              <Form method="post" className={space.trial ? "hidden" : "flex flex-wrap items-end gap-3"}>
                 <input type="hidden" name="intent" value="privacy" />
                 <label className="grid gap-1.5 text-sm text-[#7C8A8E]">
                   Tus transmisiones salen como

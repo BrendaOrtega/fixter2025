@@ -10,7 +10,7 @@ import { db } from "~/.server/db";
 import { signingKey } from "~/.server/live/secret-vault.server";
 import { toMembershipStatus } from "~/.server/services/membership.server";
 import { boxGet } from "~/.server/services/club-call-box.server";
-import { PASS_AFTER_MIN, PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, isKnownLivePlanId, livePlanById, livePlanOf, seatsOf, type LivePlanId } from "~/lib/live-plans";
+import { PASS_AFTER_MIN, PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, isKnownLivePlanId, livePlanById, livePlanOf, seatsOf, type LivePlanId, TRIAL_MINUTES, TRIAL_ROOM_DAYS } from "~/lib/live-plans";
 import { LIVE_SLUG_PREFIX } from "~/lib/live-slug";
 
 export const LIVE_PLAN_TYPE = "live-plan";
@@ -33,6 +33,7 @@ const MIN = 60_000;
  */
 export type PassState = "unscheduled" | "scheduled" | "open" | "used" | "expired";
 export function passState(c: LiveState | null, now = new Date()): PassState | null {
+  if (isTrial(c)) return null; // la prueba gratis no se programa: tiene sus propias reglas
   if (!c?.livePlan || livePlanOf(c.livePlan).billing !== "once" || c.liveStatus !== "active") return null;
   if (!c.liveStartsAt) return c.livePeriodEnd && now >= c.livePeriodEnd ? "expired" : "unscheduled";
   if (!c.livePeriodEnd) return "unscheduled";
@@ -43,6 +44,8 @@ export function passState(c: LiveState | null, now = new Date()): PassState | nu
 /** La sala abre: suscripción pagada (o con cobro en reintento) y sin vencer, o pase dentro de su horario. */
 export function isLiveActive(c: LiveState | null, now = new Date()): boolean {
   if (!c?.livePlan) return false;
+  // Prueba gratis: la sala abre mientras no venza (`TRIAL_ROOM_DAYS` desde que se creó).
+  if (isTrial(c)) return c.liveStatus === "active" && !!c.livePeriodEnd && c.livePeriodEnd > now;
   const pass = passState(c, now);
   if (pass) return pass === "open";
   if (livePlanOf(c.livePlan).billing === "once") return false;
@@ -52,8 +55,37 @@ export function isLiveActive(c: LiveState | null, now = new Date()): boolean {
 
 /** Ya pagó algo que sigue sirviendo (suscripción vigente o pase sin gastar): no se le cobra otra vez. */
 export function hasLivePlan(c: LiveState | null, now = new Date()): boolean {
+  if (isTrial(c)) return false; // una prueba no es un plan pagado: puede comprar cuando quiera
   const pass = passState(c, now);
   return pass ? pass !== "used" && pass !== "expired" : isLiveActive(c, now);
+}
+
+/** El espacio es una prueba gratis (plan `prueba`). */
+export const isTrial = (c: { livePlan: string | null } | null): boolean => c?.livePlan === "prueba";
+
+/**
+ * En qué va la transmisión de una prueba: `ready` (no la ha usado), `running` (arrancó hace menos
+ * de `TRIAL_MINUTES`; puede reanudarla si se cortó) o `used`. `minutesLeft`: lo que le queda al aire.
+ */
+export function trialAir(usedAt: Date | null | undefined, now = Date.now()): { state: "ready" | "running" | "used"; minutesLeft: number } {
+  if (!usedAt) return { state: "ready", minutesLeft: TRIAL_MINUTES };
+  const left = TRIAL_MINUTES - (now - usedAt.getTime()) / MIN;
+  return left > 0.5 ? { state: "running", minutesLeft: Math.max(1, Math.ceil(left)) } : { state: "used", minutesLeft: 0 };
+}
+
+/**
+ * Abre la prueba gratis de una cuenta: su sala, con el plan `prueba`, abierta `TRIAL_ROOM_DAYS` días.
+ * Una por cuenta: quien ya tiene (o tuvo) un espacio de En vivo no recibe otra.
+ */
+export async function startLiveTrial(userId: string, now = new Date()): Promise<"created" | "has-space" | "no-user"> {
+  if (await liveSpaceOf(userId)) return "has-space";
+  const made = await createLiveSpace(userId, {
+    livePlan: "prueba",
+    liveStatus: "active",
+    liveStartsAt: null,
+    livePeriodEnd: new Date(now.getTime() + TRIAL_ROOM_DAYS * 24 * 60 * MIN),
+  });
+  return made ? "created" : "no-user";
 }
 
 /** Desde y hasta cuándo abre la sala de un pase programado para `startsAt`. */
@@ -196,7 +228,7 @@ export async function syncLivePass(session: Stripe.Checkout.Session): Promise<bo
   const existing = await liveSpaceOf(userId);
   if (existing?.liveSubscriptionId === session.id) return true;
   // Un pago que llega tarde no le quita la sala a quien ya tiene una suscripción vigente.
-  if (existing && passState(existing) === null && isLiveActive(existing)) return true;
+  if (existing && !isTrial(existing) && passState(existing) === null && isLiveActive(existing)) return true;
   const data = {
     livePlan: plan,
     liveStatus: "active",

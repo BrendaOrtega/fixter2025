@@ -103,6 +103,13 @@ export async function boxGet(path: string, timeoutMs = 30_000) {
   return box(cfg, path, undefined, timeoutMs);
 }
 
+/** POST con el ADMIN_TOKEN a la caja de salas. `null` sin configuración. */
+export async function boxPost(path: string, payload: unknown, timeoutMs = DEFAULT_TIMEOUT_MS) {
+  const cfg = boxConfig();
+  if (!cfg) return null;
+  return box(cfg, path, payload, timeoutMs);
+}
+
 const fail = <T>(status: number, error: string, extra: Record<string, unknown> = {}): Result<T> => ({
   ok: false,
   status,
@@ -132,7 +139,9 @@ export async function boxRecording<T = Record<string, unknown>>(
 ): Promise<Result<T>> {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   // `/rec/state` y no `/health`: el proxy de sandbox-host le quita el campo `recording` a /health.
-  const st = await box(cfg, "/rec/state", undefined, Math.min(timeoutMs, DEFAULT_TIMEOUT_MS));
+  // `?room=`: la caja contesta por ESA sala, también cuando la graba un transmisor (otra caja).
+  // Una caja con el servidor anterior ignora el parámetro y contesta su único grabador, como antes.
+  const st = await box(cfg, `/rec/state?room=${encodeURIComponent(req.room)}`, undefined, Math.min(timeoutMs, DEFAULT_TIMEOUT_MS));
   if (!st.ok) return fail(502, "la caja no contestó");
   const state = st.json as BoxRecState;
   const view = viewState(req.room, state);

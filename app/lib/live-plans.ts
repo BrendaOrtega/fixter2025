@@ -33,6 +33,8 @@ const catalog = [
   { id: "solo", name: "Indi", priceMxn: 99, billing: "month", height: 720, speakers: 6, viewers: 0, brand: false, keepsRecording: false, forWho: "Para transmitir seguido con tus invitados", onSale: true },
   { id: "basico", name: "Pro", priceMxn: priceOf("asesoria"), billing: "month", height: 1080, speakers: 10, viewers: 30, brand: true, keepsRecording: true, forWho: "Para clases y entrevistas con tu marca", onSale: true },
   { id: "taller", name: "Taller", priceMxn: priceOf("taller"), billing: "month", height: 1080, speakers: 30, viewers: 70, brand: true, keepsRecording: true, forWho: "Para talleres y webinars con público en la sala", onSale: true },
+  // Prueba gratis de 10 minutos, una por cuenta (`/en-vivo/probar`). No es tarjeta de precio.
+  { id: "prueba", name: "Prueba", priceMxn: 0, billing: "once", height: 720, speakers: 4, viewers: 0, brand: false, keepsRecording: false, forWho: "10 minutos para probar tu transmisión", onSale: false },
   // Sin venta hasta que haya más destinos que YouTube. Se conserva para que una suscripción con este plan siga abriendo su sala.
   { id: "evento", name: "Evento", priceMxn: priceOf("evento"), billing: "month", height: 1080, speakers: 30, viewers: 100, brand: true, keepsRecording: true, forWho: "Para lanzamientos y webinars grandes", onSale: false },
 ] as const satisfies readonly LivePlan[];
@@ -65,5 +67,9 @@ export const PASS_LEAD_MIN = 60;
 export const PASS_AFTER_MIN = 180;
 // Días desde la compra para elegir la fecha del evento; un pase sin fecha caduca al pasarlos.
 export const PASS_SCHEDULE_DAYS = 30;
+
+// Prueba gratis: minutos al aire y días que vive la sala de prueba.
+export const TRIAL_MINUTES = 10;
+export const TRIAL_ROOM_DAYS = 7;
 
 export { LIVE_SLUG_PREFIX, isLiveSlug } from "~/lib/live-slug";

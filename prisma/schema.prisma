@@ -271,6 +271,8 @@ model Community {
   livePeriodEnd      DateTime?
   /// Sólo el pase por llamada: la hora del evento que eligió quien lo compró. Vacío = sin programar.
   liveStartsAt       DateTime?
+  /// Prueba gratis de `/en-vivo`: cuándo arrancó su transmisión de 10 minutos (una por cuenta).
+  liveTrialUsedAt    DateTime?
 
   /// Membresía de pago (10-nov-2026). Sin precio la comunidad sigue siendo
   /// la de alta gratuita por correo de siempre.
@@ -1491,6 +1493,8 @@ model CommunityRecording {
   status       String    @default("uploading")
   /// Archivo en la caja (`<id>.mp4`): con él se rehace el HLS si la caja paró sola o falló la subida.
   boxFile      String?
+  /// Transmisor (otra caja) que tiene el archivo y la grabación. Sin valor: la caja de salas.
+  boxUrl       String?
   bytes        Float?
   startedAt    DateTime?
   endedAt      DateTime  @default(now())

@@ -30,6 +30,8 @@ import { buildHlsProxyUrl } from "~/.server/hls";
 import { clubCallRoom } from "~/.server/services/club-call.server";
 import { boxDeleteRecording, recordingCall } from "~/.server/services/club-call-box.server";
 import { endFacebookLive, prepareBroadcasts, signLiveEnvelope } from "~/.server/services/club-live.server";
+import { startOnTransmitter, stopOnTransmitter, transmitters } from "~/.server/services/live-transmitters.server";
+import { trialAir } from "~/.server/services/live-plan.server";
 import { livePlanOf } from "~/lib/live-plans";
 
 /** Si en 12 h no apareció el HLS, la conversión falló (4 h de llamada tardan en transcodificar). */
@@ -78,22 +80,45 @@ export async function startRecording(
   let liveEnvelope: string | undefined;
   let watchUrls: string[] = [];
   let liveErrors: string[] = [];
+  // Transmisor (otra caja) que tomó esta transmisión, si la tomó uno.
+  let viaTx: { url: string; file: string | null; startedAt: string | null } | null = null;
   const secret = process.env.CLUB_CALL_TICKET_SECRET;
-  if (opts.live && secret && !(await recordingState(room))?.recording) {
+  // Un espacio de `/en-vivo` transmite a la calidad de su plan; una comunidad normal, a 1080p.
+  const space = await db.community.findUnique({ where: { id: community.id }, select: { livePlan: true, livePeriodEnd: true, liveTrialUsedAt: true } });
+  const plan = space?.livePlan ? livePlanOf(space.livePlan) : null;
+  const already = !!(await recordingState(room))?.recording;
+  // Prueba gratis: sólo transmite a YouTube (no hay grabación que guardar) y sólo sus 10 minutos.
+  const trial = plan?.id === "prueba" ? trialAir(space?.liveTrialUsedAt) : null;
+  if (trial && !already) {
+    if (!opts.live) return { ok: false as const, error: "La prueba transmite a YouTube: conecta tu canal en tu panel y enciende «En vivo» antes de grabar." };
+    if (trial.state === "used") return { ok: false as const, error: "Ya usaste los 10 minutos de tu prueba. Elige un plan en fixtergeek.com/en-vivo para seguir transmitiendo." };
+  }
+  if (opts.live && secret && !already) {
     const p = await prepareBroadcasts(community.id, { title, description: opts.description });
-    // Un espacio de `/en-vivo` transmite a la calidad de su plan; una comunidad normal, a 1080p.
-    const space = await db.community.findUnique({ where: { id: community.id }, select: { livePlan: true } });
-    const height = space?.livePlan ? livePlanOf(space.livePlan).height : undefined;
-    if (p.targets.length) liveEnvelope = signLiveEnvelope({ room, urls: p.targets.map((t) => t.url), ...(height ? { height } : {}) }, secret);
+    const height = plan?.height;
+    const maxMinutes = trial ? trial.minutesLeft : liveCapMinutes(plan?.id ?? null, space?.livePeriodEnd ?? null);
+    const urls = p.targets.map((t) => t.url);
+    // Los planes sin grabación salen por un transmisor: así dos clientes transmiten a la vez. Sin
+    // transmisor libre (o sin configurar) sale por el grabador de la caja de salas, como siempre.
+    if (plan && !plan.keepsRecording && urls.length && transmitters().length) {
+      const t = await startOnTransmitter({ room, title, urls, height, maxMinutes, trial: plan.id === "prueba", ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
+      if (t.ok) viaTx = t;
+      else console.error(`[en-vivo] sin transmisor para ${room} (${t.reason}${t.error ? `: ${t.error}` : ""}); sale por la caja de salas`);
+    }
+    if (!viaTx && urls.length) liveEnvelope = signLiveEnvelope({ room, urls, ...(height ? { height } : {}), ...(maxMinutes ? { maxMinutes } : {}) }, secret);
     watchUrls = p.watchUrls;
     liveErrors = p.errors;
   }
   // `lang: "en"`: el grabador pinta la sala en inglés (lo que ve quien mira el en vivo).
-  const r = await recordingCall<RecState>({ action: "start", room, title, live: !!opts.live, ...(liveEnvelope ? { liveEnvelope } : {}), ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
+  const r = viaTx
+    ? { ok: true, status: 200, data: { recording: true, busy: false, startedAt: viaTx.startedAt, file: viaTx.file } as RecState & { error?: string } }
+    : await recordingCall<RecState>({ action: "start", room, title, live: !!opts.live, ...(liveEnvelope ? { liveEnvelope } : {}), ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
   if (!r.ok || !r.data) {
     const why = r.data?.error ?? "No se pudo grabar";
     return { ok: false as const, error: opts.live ? [`No se pudo transmitir (${why})`, ...liveErrors, "Para sólo grabar, apaga «En vivo»."].join(". ") : why };
   }
+  // La prueba empieza a contar en su primer arranque; si se corta, puede reanudar lo que le quede.
+  if (trial?.state === "ready") await db.community.update({ where: { id: community.id }, data: { liveTrialUsedAt: new Date() } }).catch(() => null);
   const file = r.data.file ?? null;
   const existing = await db.communityRecording.findFirst({
     where: { communityId: community.id, status: "recording", room },
@@ -101,7 +126,7 @@ export async function startRecording(
   });
   if (existing) {
     if (file && existing.boxFile !== file) {
-      await db.communityRecording.update({ where: { id: existing.id }, data: { boxFile: file } });
+      await db.communityRecording.update({ where: { id: existing.id }, data: { boxFile: file, ...(viaTx ? { boxUrl: viaTx.url } : {}) } });
     }
   } else {
     const row = await db.communityRecording.create({
@@ -111,6 +136,7 @@ export async function startRecording(
         title,
         status: "recording",
         boxFile: file,
+        ...(viaTx ? { boxUrl: viaTx.url } : {}),
         storageKey: "",
         startedAt: r.data.startedAt ? new Date(r.data.startedAt) : new Date(),
         ...(opts.event ? { eventId: opts.event.id, occurrenceAt: opts.event.startsAt } : {}),
@@ -122,8 +148,24 @@ export async function startRecording(
   return { ok: true as const, watchUrls, liveErrors };
 }
 
+/**
+ * Tope en minutos de una transmisión del pase por llamada: se corta cuando cierra su ventana.
+ * Los planes mensuales no llevan tope propio (queda el de la caja). La prueba usa `trialAir`.
+ */
+export function liveCapMinutes(planId: string | null, periodEnd: Date | null, now = Date.now()): number | undefined {
+  if (planId !== "pase" || !periodEnd) return undefined;
+  return Math.min(720, Math.max(1, Math.ceil((periodEnd.getTime() - now) / 60_000)));
+}
+
 /** Pide a la caja el HLS de una fila (parando la grabación si sigue). */
-async function finish(row: { id: string; communityId: string; room: string; boxFile: string | null }) {
+async function finish(row: { id: string; communityId: string; room: string; boxFile: string | null; boxUrl?: string | null }) {
+  // La transmitió un transmisor: se detiene allá, se tira su MP4 y la fila se va (no hay grabación que guardar).
+  if (row.boxUrl) {
+    const t = await stopOnTransmitter(row.boxUrl, row.room, row.boxFile);
+    if (!t.ok) return { ok: false as const, error: t.error ?? "No se pudo detener" };
+    await db.communityRecording.delete({ where: { id: row.id } }).catch(() => null);
+    return { ok: true as const };
+  }
   const prefix = hlsPrefixFor(row.communityId, row.id);
   const r = await recordingCall<{ file: string; bytes: number | null }>(
     { action: "stop", room: row.room, hlsPrefix: prefix, ...(row.boxFile ? { file: row.boxFile } : {}) },
