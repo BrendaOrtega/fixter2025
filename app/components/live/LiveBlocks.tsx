@@ -65,10 +65,17 @@ export function RoomPreview() {
   );
 }
 
-function PlanButton({ plan, label, hasSpace }: { plan: string; label: string; hasSpace: boolean }) {
+/** Botón de los planes que no son el recomendado: contorno, para que el relleno menta sea sólo de uno. */
+const ctaQuiet =
+  "inline-flex h-12 items-center justify-center rounded-full border border-brand-500/60 px-3 font-semibold text-brand-500 transition hover:bg-brand-500/10";
+/** El plan que se destaca en las tarjetas. */
+const FEATURED_PLAN = "basico";
+
+function PlanButton({ plan, label, hasSpace, quiet = false }: { plan: string; label: string; hasSpace: boolean; quiet?: boolean }) {
+  const btn = quiet ? ctaQuiet : cta;
   if (hasSpace) {
     return (
-      <a href="/en-vivo/empezar" className={`${cta} w-full !px-3 text-center`}>
+      <a href="/en-vivo/empezar" className={`${btn} w-full !px-3 text-center`}>
         Ir a mi sala
       </a>
     );
@@ -76,7 +83,7 @@ function PlanButton({ plan, label, hasSpace }: { plan: string; label: string; ha
   return (
     <Form method="post" action="/en-vivo">
       <input type="hidden" name="plan" value={plan} />
-      <button className={`${cta} w-full !px-3 text-center`}>{label}</button>
+      <button className={`${btn} w-full !px-3 text-center`}>{label}</button>
     </Form>
   );
 }
@@ -104,7 +111,17 @@ export function LivePlanCards({ hasSpace }: { hasSpace: boolean }) {
       </ul>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {livePlans.map((p) => (
-          <div key={p.id} className="flex flex-col rounded-2xl border border-[#232D33] bg-[#141B20] p-6">
+          <div
+            key={p.id}
+            className={`relative flex flex-col rounded-2xl border p-6 ${
+              p.id === FEATURED_PLAN ? "border-2 border-brand-500 bg-[#17232A]" : "border-[#232D33] bg-[#141B20]"
+            }`}
+          >
+            {p.id === FEATURED_PLAN && (
+              <span className="absolute -top-3 left-6 rounded-full bg-brand-500 px-3 py-0.5 text-xs font-bold uppercase tracking-wide text-[#0E1317]">
+                Recomendado
+              </span>
+            )}
             <h3 className="text-xl font-semibold text-[#F2F5F4]">{p.name}</h3>
             <p className="mt-1 min-h-10 text-sm text-[#7C8A8E]">{p.forWho}</p>
             <p className="mt-4 text-4xl font-bold text-[#F2F5F4]">${p.priceMxn}</p>
@@ -117,7 +134,7 @@ export function LivePlanCards({ hasSpace }: { hasSpace: boolean }) {
               <PlanLine on={p.keepsRecording}>{p.keepsRecording ? "Grabación de hasta 2 horas en tu panel" : "Grabación en tu panel"}</PlanLine>
             </ul>
             <div className="mt-auto">
-              <PlanButton plan={p.id} label={p.billing === "once" ? "Comprar transmisión" : `Empezar con ${p.name}`} hasSpace={hasSpace} />
+              <PlanButton plan={p.id} label={p.billing === "once" ? "Comprar transmisión" : `Empezar con ${p.name}`} hasSpace={hasSpace} quiet={p.id !== FEATURED_PLAN} />
             </div>
           </div>
         ))}

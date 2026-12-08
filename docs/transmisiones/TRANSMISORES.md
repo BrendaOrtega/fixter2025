@@ -63,12 +63,11 @@ Dos cajas del mismo servidor no se alcanzan: la plataforma sólo abre el puerto 
 salas) a lo que entra de internet, y aísla las cajas entre sí. Sin arreglarlo, el transmisor entra a la sala y
 graba una pantalla con «could not establish pc connection».
 
-- Parche: `/root/fx-hairpin.sh on|off` en el servidor B. Cadenas propias `FX-HAIRPIN-*` (la plataforma borra,
-  cada vez que la caja duerme, las reglas sueltas que nombran su IP).
-- **No sobrevive a un reinicio del servidor** y lleva fija la IP de la caja de salas (`172.20.0.10`). Tras un
-  reinicio: volver a correr `/root/fx-hairpin.sh on`.
-- Arreglo de fondo pendiente: que `AddForward` de sandbox-host (`internal/fc/portforward.go`) ponga este hairpin
-  para cada puerto UDP expuesto. Pide desplegar el daemon en ventana controlada.
+- **Resuelto en la plataforma el 8-dic-2026** (sandbox-host `94a2485`, servicio desplegado en el servidor B):
+  `AddForward` pone, por cada puerto UDP expuesto, el paso desde las otras cajas del mismo servidor, y lo quita al
+  dormir o destruir la caja. Sobrevive a reinicios y no depende de la IP de la caja de salas.
+- El parche temporal (`/root/fx-hairpin.sh`) quedó retirado; probado sin él con un transmisor a 720p.
+- El servidor A todavía corre el servicio anterior: hoy no hay cajas de llamadas ahí. Se actualiza en su siguiente despliegue.
 
 ## Medido el 8-dic-2026 (transmisor de 3 vCPU / 3 GB, sala en la caja de producción)
 
