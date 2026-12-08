@@ -42,6 +42,12 @@ Viajan firmados en el sobre (`maxMinutes`); la caja corta sola y avisa en la sal
 - Por llamada: lo que falte para que cierre su ventana (`livePeriodEnd`).
 - Además aplica el tope del plan de la caja (`BOX_MAX_REC_MINUTES`).
 
+## Transmisiones al mes
+
+- Indi: 4 por periodo de cobro; Pro y Taller, ilimitadas (`monthlyAirs` en `app/lib/live-plans.ts`).
+- Se cuentan en `Community.liveAirDates` al dar «Grabar» con «En vivo» (`airQuota`); rearrancar dentro de 3 h no gasta otra.
+- Si la renovación no llegó y `livePeriodEnd` quedó vencido, el periodo se recorre de mes en mes y el tope se reinicia igual.
+
 ## Prueba gratis
 
 - `/en-vivo/probar` (pide sesión) crea el espacio con plan `prueba`: 720p, 4 participantes, sala abierta 7 días.

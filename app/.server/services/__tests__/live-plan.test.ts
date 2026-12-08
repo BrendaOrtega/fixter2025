@@ -178,5 +178,8 @@ describe("prueba gratis", () => {
     expect(airQuota("solo", [...dates, new Date(t - 1 * H)], end, t)).toEqual({ limit: 4, used: 4, left: 0, counts: false });
     // Cuatro usadas y la última fue ayer: ya no arranca otra.
     expect(airQuota("solo", [...dates, new Date(t - 24 * H)], end, t)).toMatchObject({ left: 0, counts: true });
+    // Fin de periodo vencido (no llegó la renovación): cuenta el mes en curso, no se queda trabado.
+    const stale = new Date(t - 45 * 24 * H);
+    expect(airQuota("solo", [new Date(t - 50 * 24 * H), new Date(t - 2 * 24 * H)], stale, t)).toMatchObject({ used: 1, left: 3 });
   });
 });

@@ -87,7 +87,11 @@ export function airQuota(
 ): { limit: number; used: number; left: number; counts: boolean } | null {
   const limit = livePlanOf(planId).monthlyAirs;
   if (!planId || !limit) return null;
-  const start = periodEnd ? new Date(periodEnd).setMonth(periodEnd.getMonth() - 1) : now - 30 * 24 * 60 * MIN;
+  // Si el webhook de renovación no llegó, `periodEnd` queda en el pasado: se recorre de mes en mes
+  // hasta el periodo en curso para que el tope se reinicie igual.
+  const end = periodEnd ? new Date(periodEnd) : null;
+  while (end && end.getTime() <= now) end.setMonth(end.getMonth() + 1);
+  const start = end ? new Date(end).setMonth(end.getMonth() - 1) : now - 30 * 24 * 60 * MIN;
   const times = (dates ?? []).map((d) => d.getTime()).filter((t) => t >= start && t <= now);
   const last = times.length ? Math.max(...times) : null;
   const counts = last === null || now - last > SAME_AIR_HOURS * 60 * MIN;
