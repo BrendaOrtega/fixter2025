@@ -99,6 +99,10 @@ const faqs = [
     a: "Por llamada es una transmisión. Indi trae 4 al mes, pensado para una por semana. Pro y Taller son ilimitadas. Si una transmisión se corta y la retomas en menos de 3 horas, cuenta como la misma.",
   },
   {
+    q: "¿Cuántas grabaciones puedo guardar?",
+    a: "Pro guarda 10 horas de grabaciones en tu panel y Taller 40, con hasta 2 horas por grabación. Si se llena, sigues transmitiendo a YouTube; sólo deja de guardarse aquí hasta que borres alguna. En Por llamada e Indi el video queda en tu canal de YouTube.",
+  },
+  {
     q: "¿Puedo cancelar?",
     a: "Los planes mensuales se cancelan desde tu panel, en cualquier momento, y siguen activos hasta el fin del mes que ya pagaste. La transmisión suelta es un pago único: no hay nada que cancelar, y tienes 30 días desde la compra para elegir su fecha.",
   },

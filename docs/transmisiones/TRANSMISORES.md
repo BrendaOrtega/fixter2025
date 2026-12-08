@@ -48,6 +48,13 @@ Viajan firmados en el sobre (`maxMinutes`); la caja corta sola y avisa en la sal
 - Se cuentan en `Community.liveAirDates` al dar «Grabar» con «En vivo» (`airQuota`); rearrancar dentro de 3 h no gasta otra.
 - Si la renovación no llegó y `livePeriodEnd` quedó vencido, el periodo se recorre de mes en mes y el tope se reinicia igual.
 
+## Almacenamiento de grabaciones
+
+- Pro 10 h, Taller 40 h (`storageHours`); Por llamada e Indi no guardan. Suma `endedAt − startedAt` de las filas
+  `recording|uploading|ready` que no salieron por transmisor (`storageUsedMinutes`).
+- Lleno: «Grabar» sin «En vivo» se rechaza; con «En vivo» sale por un transmisor y no se guarda (sin transmisor libre, se rechaza).
+- El panel muestra «X h de N h» y deja borrar grabaciones.
+
 ## Prueba gratis
 
 - `/en-vivo/probar` (pide sesión) crea el espacio con plan `prueba`: 720p, 4 participantes, sala abierta 7 días.

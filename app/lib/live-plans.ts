@@ -23,6 +23,8 @@ export type LivePlan = {
   keepsRecording: boolean;
   /** Transmisiones por periodo de cobro; `null` = sin tope. Lo hace cumplir `airQuota` al dar «Grabar». */
   monthlyAirs: number | null;
+  /** Horas de grabaciones guardadas en el panel (0 sin grabación). Lleno: transmite igual y ya no graba. */
+  storageHours: number;
   forWho: string;
   onSale: boolean;
 };
@@ -31,14 +33,14 @@ export type LivePlan = {
 export const liveFeatures = ["Público abierto en YouTube, sin tope", "Pantalla compartida y chat", "Desde tu navegador, sin instalar nada"];
 
 const catalog = [
-  { id: "pase", name: "Por llamada", priceMxn: 49, billing: "once", height: 1080, speakers: 4, viewers: 0, brand: false, keepsRecording: false, monthlyAirs: null, forWho: "Una transmisión; tienes 30 días para programarla", onSale: true },
-  { id: "solo", name: "Indi", priceMxn: 99, billing: "month", height: 720, speakers: 6, viewers: 0, brand: false, keepsRecording: false, monthlyAirs: 4, forWho: "Para transmitir seguido con tus invitados", onSale: true },
-  { id: "basico", name: "Pro", priceMxn: priceOf("asesoria"), billing: "month", height: 1080, speakers: 10, viewers: 30, brand: true, keepsRecording: true, monthlyAirs: null, forWho: "Para clases y entrevistas con tu marca", onSale: true },
-  { id: "taller", name: "Taller", priceMxn: priceOf("taller"), billing: "month", height: 1080, speakers: 30, viewers: 70, brand: true, keepsRecording: true, monthlyAirs: null, forWho: "Para talleres y webinars con público en la sala", onSale: true },
+  { id: "pase", name: "Por llamada", priceMxn: 49, billing: "once", height: 1080, speakers: 4, viewers: 0, brand: false, keepsRecording: false, monthlyAirs: null, storageHours: 0, forWho: "Una transmisión; tienes 30 días para programarla", onSale: true },
+  { id: "solo", name: "Indi", priceMxn: 99, billing: "month", height: 720, speakers: 6, viewers: 0, brand: false, keepsRecording: false, monthlyAirs: 4, storageHours: 0, forWho: "Para transmitir seguido con tus invitados", onSale: true },
+  { id: "basico", name: "Pro", priceMxn: priceOf("asesoria"), billing: "month", height: 1080, speakers: 10, viewers: 30, brand: true, keepsRecording: true, monthlyAirs: null, storageHours: 10, forWho: "Para clases y entrevistas con tu marca", onSale: true },
+  { id: "taller", name: "Taller", priceMxn: priceOf("taller"), billing: "month", height: 1080, speakers: 30, viewers: 70, brand: true, keepsRecording: true, monthlyAirs: null, storageHours: 40, forWho: "Para talleres y webinars con público en la sala", onSale: true },
   // Prueba gratis de 10 minutos, una por cuenta (`/en-vivo/probar`). No es tarjeta de precio.
-  { id: "prueba", name: "Prueba", priceMxn: 0, billing: "once", height: 720, speakers: 4, viewers: 0, brand: false, keepsRecording: false, monthlyAirs: null, forWho: "10 minutos para probar tu transmisión", onSale: false },
+  { id: "prueba", name: "Prueba", priceMxn: 0, billing: "once", height: 720, speakers: 4, viewers: 0, brand: false, keepsRecording: false, monthlyAirs: null, storageHours: 0, forWho: "10 minutos para probar tu transmisión", onSale: false },
   // Sin venta hasta que haya más destinos que YouTube. Se conserva para que una suscripción con este plan siga abriendo su sala.
-  { id: "evento", name: "Evento", priceMxn: priceOf("evento"), billing: "month", height: 1080, speakers: 30, viewers: 100, brand: true, keepsRecording: true, monthlyAirs: null, forWho: "Para lanzamientos y webinars grandes", onSale: false },
+  { id: "evento", name: "Evento", priceMxn: priceOf("evento"), billing: "month", height: 1080, speakers: 30, viewers: 100, brand: true, keepsRecording: true, monthlyAirs: null, storageHours: 100, forWho: "Para lanzamientos y webinars grandes", onSale: false },
 ] as const satisfies readonly LivePlan[];
 
 export type LivePlanId = (typeof catalog)[number]["id"];
@@ -60,6 +62,14 @@ export const SAME_AIR_HOURS = 3;
 /** Renglón de la tarjeta: cuántas transmisiones trae el plan. */
 export const airsLabel = (p: Pick<LivePlan, "billing" | "monthlyAirs">): string =>
   p.billing === "once" ? "1 transmisión" : p.monthlyAirs ? `${p.monthlyAirs} transmisiones al mes` : "Transmisiones ilimitadas";
+
+/** Minutos que ocupa una grabación guardada (de su arranque a su fin; en curso, hasta ahora). */
+export const recordingMinutes = (r: { startedAt: Date | null; endedAt: Date; status: string }, now = Date.now()): number =>
+  r.startedAt ? Math.max(0, ((r.status === "recording" ? now : r.endedAt.getTime()) - r.startedAt.getTime()) / 60_000) : 0;
+
+/** Almacenamiento del plan contra lo ocupado; `null` si el plan no guarda grabaciones. */
+export const storageOf = (p: Pick<LivePlan, "storageHours">, usedMinutes: number) =>
+  p.storageHours > 0 ? { limitHours: p.storageHours, usedHours: Math.round((usedMinutes / 60) * 10) / 10, full: usedMinutes >= p.storageHours * 60 } : null;
 
 export type LiveSeats = { speakers: number; viewers: number };
 

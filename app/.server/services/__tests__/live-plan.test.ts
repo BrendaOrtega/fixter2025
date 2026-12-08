@@ -182,4 +182,16 @@ describe("prueba gratis", () => {
     const stale = new Date(t - 45 * 24 * H);
     expect(airQuota("solo", [new Date(t - 50 * 24 * H), new Date(t - 2 * 24 * H)], stale, t)).toMatchObject({ used: 1, left: 3 });
   });
+
+  it("almacenamiento: Pro 10 h y Taller 40 h; lleno al llegar al tope", async () => {
+    const { storageOf, livePlanById, recordingMinutes } = await import("~/lib/live-plans");
+    expect(storageOf(livePlanById("solo"), 500)).toBeNull();
+    expect(storageOf(livePlanById("basico"), 9 * 60)).toEqual({ limitHours: 10, usedHours: 9, full: false });
+    expect(storageOf(livePlanById("basico"), 10 * 60)?.full).toBe(true);
+    expect(storageOf(livePlanById("taller"), 10 * 60)?.full).toBe(false);
+    const t = Date.UTC(2026, 11, 8, 12);
+    expect(recordingMinutes({ startedAt: new Date(t - 90 * 60_000), endedAt: new Date(t), status: "ready" }, t)).toBe(90);
+    expect(recordingMinutes({ startedAt: new Date(t - 30 * 60_000), endedAt: new Date(t - 60 * 60_000), status: "recording" }, t)).toBe(30);
+    expect(recordingMinutes({ startedAt: null, endedAt: new Date(t), status: "ready" }, t)).toBe(0);
+  });
 });

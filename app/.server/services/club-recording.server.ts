@@ -32,7 +32,7 @@ import { boxDeleteRecording, recordingCall } from "~/.server/services/club-call-
 import { endFacebookLive, prepareBroadcasts, signLiveEnvelope } from "~/.server/services/club-live.server";
 import { startOnTransmitter, stopOnTransmitter, transmitters } from "~/.server/services/live-transmitters.server";
 import { airQuota, trialAir } from "~/.server/services/live-plan.server";
-import { livePlanOf } from "~/lib/live-plans";
+import { livePlanOf, recordingMinutes, storageOf } from "~/lib/live-plans";
 
 /** Si en 12 h no apareció el HLS, la conversión falló (4 h de llamada tardan en transcodificar). */
 export const UPLOAD_GIVE_UP_MS = 12 * 60 * 60_000;
@@ -61,6 +61,16 @@ export function nextStatus(r: { status: string; endedAt: Date }, exists: boolean
 export async function recordingState(room = clubCallRoom()): Promise<RecState | null> {
   const r = await recordingCall<RecState>({ action: "state", room });
   return r.ok && r.data ? { recording: !!r.data.recording, busy: !!r.data.busy, startedAt: r.data.startedAt ?? null } : null;
+}
+
+/** Minutos que ocupan las grabaciones guardadas de un espacio (las fallidas no cuentan). */
+export async function storageUsedMinutes(communityId: string): Promise<number> {
+  const rows = await db.communityRecording.findMany({
+    where: { communityId, status: { in: ["recording", "uploading", "ready"] } },
+    select: { startedAt: true, endedAt: true, status: true, boxUrl: true },
+  });
+  // Lo que sale por un transmisor no se guarda: no ocupa.
+  return rows.filter((r) => !r.boxUrl).reduce((sum, r) => sum + recordingMinutes(r), 0);
 }
 
 /**
@@ -98,6 +108,11 @@ export async function startRecording(
   if (quota?.counts && quota.left === 0) {
     return { ok: false as const, error: `Ya usaste las ${quota.limit} transmisiones de este mes de tu plan. Con el plan Pro son ilimitadas: cámbiate en fixtergeek.com/en-vivo.` };
   }
+  // Almacenamiento lleno (Pro, Taller): transmite igual por un transmisor, pero ya no graba.
+  const storageFull = !!plan?.keepsRecording && !already && !!storageOf(plan, await storageUsedMinutes(community.id))?.full;
+  if (storageFull && !opts.live) {
+    return { ok: false as const, error: `Tu almacenamiento de ${plan!.storageHours} h está lleno. Borra grabaciones en tu panel para grabar otra; transmitir a YouTube sigue funcionando.` };
+  }
   if (opts.live && secret && !already) {
     const p = await prepareBroadcasts(community.id, { title, description: opts.description });
     const height = plan?.height;
@@ -105,11 +120,12 @@ export async function startRecording(
     const urls = p.targets.map((t) => t.url);
     // Los planes sin grabación salen por un transmisor: así dos clientes transmiten a la vez. Sin
     // transmisor libre (o sin configurar) sale por el grabador de la caja de salas, como siempre.
-    if (plan && !plan.keepsRecording && urls.length && transmitters().length) {
+    if (plan && (!plan.keepsRecording || storageFull) && urls.length && transmitters().length) {
       const t = await startOnTransmitter({ room, title, urls, height, maxMinutes, trial: plan.id === "prueba", ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
       if (t.ok) viaTx = t;
       else console.error(`[en-vivo] sin transmisor para ${room} (${t.reason}${t.error ? `: ${t.error}` : ""}); sale por la caja de salas`);
     }
+    if (storageFull && !viaTx) return { ok: false as const, error: `Tu almacenamiento de ${plan!.storageHours} h está lleno y no hay transmisor libre para salir sin grabar. Borra grabaciones en tu panel e inténtalo de nuevo.` };
     if (!viaTx && urls.length) liveEnvelope = signLiveEnvelope({ room, urls, ...(height ? { height } : {}), ...(maxMinutes ? { maxMinutes } : {}) }, secret);
     watchUrls = p.watchUrls;
     liveErrors = p.errors;

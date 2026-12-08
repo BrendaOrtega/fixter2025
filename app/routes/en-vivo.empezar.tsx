@@ -7,7 +7,7 @@ import { ClubVideo } from "~/components/community/ClubVideo";
 import { db } from "~/.server/db";
 import { getUserOrNull } from "~/.server/dbGetters";
 import { disconnectDestination, liveStatus, setYouTubePrivacy } from "~/.server/services/club-live.server";
-import { listRecordings } from "~/.server/services/club-recording.server";
+import { deleteRecording, listRecordings, storageUsedMinutes } from "~/.server/services/club-recording.server";
 import {
   createLiveBillingPortal,
   hasLivePlan,
@@ -23,7 +23,7 @@ import {
   syncLiveFromSessionId,
   trialAir,
 } from "~/.server/services/live-plan.server";
-import { PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, TRIAL_MINUTES, livePlanOf, livePlans } from "~/lib/live-plans";
+import { PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, TRIAL_MINUTES, livePlanOf, livePlans, storageOf } from "~/lib/live-plans";
 
 export const meta = () => [{ title: "Tu sala en vivo | FixterGeek" }, { name: "robots", content: "noindex" }];
 
@@ -48,7 +48,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const plan = livePlanOf(space.livePlan);
   // Plan sin grabación en el panel: no se listan (el video vive en el canal del cliente). Lo que la caja
   // haya subido NO se borra aquí: quien bajó de un plan con grabación conserva las suyas si vuelve a subir.
-  const [live, recordings] = await Promise.all([liveStatus(space.id), plan.keepsRecording ? listRecordings(space.id, true) : []]);
+  const [live, recordings, usedMinutes] = await Promise.all([
+    liveStatus(space.id),
+    plan.keepsRecording ? listRecordings(space.id, true) : [],
+    plan.keepsRecording ? storageUsedMinutes(space.id) : 0,
+  ]);
   const pass = passState(space);
   const skin = space.callSkin as { colors?: { accent?: string }; logoUrl?: string } | null;
   const origin = process.env.BASE_URL || url.origin;
@@ -85,6 +89,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       periodEnd: space.livePeriodEnd?.toISOString() ?? null,
     },
     youtube: live.youtube,
+    storage: storageOf(plan, usedMinutes),
     recordings: recordings.map((r) => ({ id: r.id, title: r.title, status: r.status, endedAt: r.endedAt, minutes: r.minutes, poster: r.poster })),
     youtubeConfigured: live.configured,
     guestLink: `${origin}/en-vivo/sala/${space.slug}`,
@@ -126,6 +131,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "disconnect") {
     await disconnectDestination(space.id, "youtube");
     return { ok: "Canal desconectado. El permiso se revocó en Google." };
+  }
+  if (intent === "delete-recording") {
+    const r = await deleteRecording(space.id, String(form.get("id") ?? ""));
+    return r.ok ? { ok: "Grabación borrada: ese espacio ya quedó libre." } : data({ error: r.error }, { status: 400 });
   }
   if (intent === "billing") {
     if (!space.liveCustomerId) return data({ error: "No encontré tu suscripción." }, { status: 404 });
@@ -291,11 +300,34 @@ const RECORDING_STATUS: Record<string, string> = {
 
 type RecordingRow = { id: string; title: string; status: string; endedAt: string; minutes: number | null; poster: string | null };
 
-function Recordings({ slug, recordings }: { slug: string; recordings: RecordingRow[] }) {
+type Storage = { limitHours: number; usedHours: number; full: boolean } | null;
+
+function Recordings({ slug, recordings, storage }: { slug: string; recordings: RecordingRow[]; storage: Storage }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <section className={panel}>
-      <h2 className="text-lg font-semibold text-[#F2F5F4]">Tus grabaciones</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold text-[#F2F5F4]">Tus grabaciones</h2>
+        {storage && (
+          <span className={`text-sm ${storage.full ? "font-semibold text-[#F08A80]" : "text-[#7C8A8E]"}`}>
+            {storage.usedHours} h de {storage.limitHours} h
+          </span>
+        )}
+      </div>
+      {storage && (
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#232D33]" aria-hidden>
+          <div
+            className={`h-full rounded-full ${storage.full ? "bg-[#C4544E]" : "bg-brand-500"}`}
+            style={{ width: `${Math.min(100, (storage.usedHours / storage.limitHours) * 100)}%` }}
+          />
+        </div>
+      )}
+      {storage?.full && (
+        <p className="mt-3 text-sm text-[#F08A80]">
+          Tu almacenamiento está lleno: tus transmisiones salen a YouTube pero ya no se guardan aquí. Borra alguna grabación o{" "}
+          <a href="/en-vivo#precios" className="font-semibold underline">cámbiate al plan Taller</a>.
+        </p>
+      )}
       {recordings.length === 0 ? (
         <p className="mt-3 text-[15px] text-[#B7B9BA]">Cada vez que das «Grabar» en tu sala, el video aparece aquí al terminar.</p>
       ) : (
@@ -314,6 +346,18 @@ function Recordings({ slug, recordings }: { slug: string; recordings: RecordingR
                   </button>
                 ) : (
                   <span className="ml-auto text-sm text-[#7C8A8E]">{RECORDING_STATUS[r.status] ?? r.status}</span>
+                )}
+                {r.status !== "recording" && (
+                  <Form
+                    method="post"
+                    onSubmit={(e) => {
+                      if (!window.confirm(`¿Borrar «${r.title}»? Ya no se podrá recuperar.`)) e.preventDefault();
+                    }}
+                  >
+                    <input type="hidden" name="intent" value="delete-recording" />
+                    <input type="hidden" name="id" value={r.id} />
+                    <button className="text-sm text-[#7C8A8E] hover:text-[#F08A80]">Borrar</button>
+                  </Form>
                 )}
               </div>
               {open === r.id && (
@@ -357,7 +401,7 @@ function TrialNotice({ air, roomUntil, active }: { air: "ready" | "running" | "u
 }
 
 export default function LiveStart() {
-  const { space, youtube, recordings, youtubeConfigured, guestLink, speakerLink, connect } = useLoaderData<typeof loader>();
+  const { space, youtube, recordings, storage, youtubeConfigured, guestLink, speakerLink, connect } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>() as { ok?: string; error?: string } | undefined;
   const busy = useNavigation().state !== "idle";
   return (
@@ -547,7 +591,7 @@ export default function LiveStart() {
         </Step>
 
         {space.keepsRecording ? (
-          <Recordings slug={space.slug} recordings={recordings} />
+          <Recordings slug={space.slug} recordings={recordings} storage={storage} />
         ) : (
           <section className={panel}>
             <h2 className="text-lg font-semibold text-[#F2F5F4]">Tu grabación</h2>

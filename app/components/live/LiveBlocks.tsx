@@ -132,7 +132,7 @@ export function LivePlanCards({ hasSpace }: { hasSpace: boolean }) {
               <PlanLine>{p.speakers} participantes con voz y pantalla</PlanLine>
               <PlanLine on={p.viewers > 0}>{p.viewers > 0 ? `${p.viewers} espectadores con tu liga y chat` : "Espectadores con tu liga"}</PlanLine>
               <PlanLine on={p.brand}>Tu color y tu logo en la sala</PlanLine>
-              <PlanLine on={p.keepsRecording}>{p.keepsRecording ? "Grabación de hasta 2 horas en tu panel" : "Grabación en tu panel"}</PlanLine>
+              <PlanLine on={p.keepsRecording}>{p.keepsRecording ? `${p.storageHours} h de grabaciones en tu panel` : "Grabaciones en tu panel"}</PlanLine>
             </ul>
             <div className="mt-auto">
               <PlanButton plan={p.id} label={p.billing === "once" ? "Comprar transmisión" : `Empezar con ${p.name}`} hasSpace={hasSpace} quiet={p.id !== FEATURED_PLAN} />
