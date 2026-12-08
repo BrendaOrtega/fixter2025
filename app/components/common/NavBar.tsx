@@ -16,12 +16,10 @@ import { Triangle } from "./Triangle";
 import { FiLogOut } from "react-icons/fi";
 import { IoIosVideocam } from "react-icons/io";
 
-const navigation = [
-  { name: "MentorIA", link: "/coach", highlight: true },
-  { name: "Cursos", link: "/cursos" },
-  { name: "Blog", link: "/blog" },
-  { name: "Pong gratis", link: "/pong" },
+const navigation: { name: string; link: string; highlight?: boolean; external?: boolean }[] = [
+  { name: "Streaming", link: "/en-vivo" },
   { name: "Club de Agentes", link: "/comunidad/club-de-agentes" },
+  { name: "Blog", link: "/blog" },
 ];
 
 export const SquigglyUnderline = () => {
@@ -350,52 +348,15 @@ const MobileMenu = ({
       className="bg-bloob bg-cover px-6 inset-0 w-full h-screen absolute lg:hidden flex items-center justify-center"
     >
       <div className="text-center flex flex-col  !text-white -mt-10 md: ">
-        <NavItem
-          onClick={toggleMenu}
-          as="Link"
-          to="/coach"
-          index={1}
-          isOpen={isOpen}
-          title="MentorIA"
-        />
-        <NavItem
-          onClick={toggleMenu}
-          as="Link"
-          to="/cursos"
-          index={2}
-          isOpen={isOpen}
-          title="Cursos"
-        />
-        <NavItem
-          onClick={toggleMenu}
-          as="Link"
-          to="/blog"
-          index={2}
-          isOpen={isOpen}
-          title="Blog"
-        />
-        <NavItem
-          onClick={toggleMenu}
-          as="Link"
-          to="/pong"
-          index={4}
-          isOpen={isOpen}
-          title="Pong gratis"
-        />
-        <NavItem
-          onClick={toggleMenu}
-          as="Link"
-          to="/comunidad/club-de-agentes"
-          index={5}
-          isOpen={isOpen}
-          title="Comunidad"
-        />
+        <NavItem onClick={toggleMenu} as="Link" to="/en-vivo" index={1} isOpen={isOpen} title="Streaming" />
+        <NavItem onClick={toggleMenu} as="Link" to="/comunidad/club-de-agentes" index={2} isOpen={isOpen} title="Club de Agentes" />
+        <NavItem onClick={toggleMenu} as="Link" to="/blog" index={3} isOpen={isOpen} title="Blog" />
         {user?.email ? (
           <>
             <NavItem
               as="Link"
               to="/mis-cursos"
-              index={6}
+              index={4}
               isOpen={isOpen}
               title="Mis cursos"
             />
@@ -404,7 +365,7 @@ const MobileMenu = ({
               to="/logout"
               reloadDocument
               as="Link"
-              index={7}
+              index={5}
               isOpen={isOpen}
               title="Cerrar sesión"
             />
@@ -414,7 +375,7 @@ const MobileMenu = ({
             onClick={toggleMenu}
             as="Link"
             to="/login"
-            index={6}
+            index={4}
             isOpen={isOpen}
             title="Iniciar sesión"
             className="text-3xl my-4 font-light "

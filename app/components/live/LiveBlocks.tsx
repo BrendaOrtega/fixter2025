@@ -52,8 +52,14 @@ export function RoomPreview() {
         ))}
       </div>
       <div className="flex items-center gap-2 border-t border-[#232D33] px-4 py-3 text-[12px] text-[#7C8A8E]">
-        <span className="h-2 w-2 rounded-full bg-[#C4544E]" aria-hidden />
-        Saliendo en tu canal de YouTube · 1080p
+        {/* Testigo de «al aire»: el punto late (onda que se abre) y el logo oficial acompaña el pulso. */}
+        <span className="relative flex h-2 w-2" aria-hidden>
+          <span className="absolute inline-flex h-full w-full rounded-full bg-[#C4544E] opacity-75 motion-safe:animate-ping" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#C4544E]" />
+        </span>
+        <span>Saliendo en tu canal de</span>
+        <img src="/youtube-logo.png" alt="YouTube" width={1705} height={573} className="-mx-1 h-7 w-auto motion-safe:animate-pulse" />
+        <span>· 1080p</span>
       </div>
     </div>
   );
