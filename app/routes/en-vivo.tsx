@@ -1,0 +1,208 @@
+// `/en-vivo` (8-dic-2026): la transmisión a YouTube vendida sola, sin toda la comunidad.
+// Una promesa, tres pasos, dos planes. El botón de un plan pide sesión y abre el Checkout de Stripe;
+// al pagar, el webhook crea el espacio y `/en-vivo/empezar` lo deja listo en tres pasos.
+//
+// ⚠️ Nada con `opacity: 0` inicial: el primer cuadro ya trae todo (misma regla que el home del club).
+import { data, redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
+import { LivePlanCards, RoomPreview, YouTubeLockup, liveCta as cta } from "~/components/live/LiveBlocks";
+import { Footer } from "~/components/Footer";
+import { getUserOrNull } from "~/.server/dbGetters";
+import { createLivePlanCheckout, isLiveActive, liveSpaceOf } from "~/.server/services/live-plan.server";
+import { isLivePlanId, livePlans } from "~/lib/live-plans";
+import getMetaTags from "~/utils/getMetaTags";
+
+const PAGE_URL = "https://www.fixtergeek.com/en-vivo";
+const TITLE = "Transmite tu evento en vivo a YouTube, con tu marca | FixterGeek";
+const DESCRIPTION =
+  "Una sala en tu navegador para transmitir tu webinar, taller o lanzamiento a tu canal de YouTube en 1080p, con tu marca y con grabación. Desde $449 MXN al mes.";
+
+export const meta = () => [
+  ...getMetaTags({
+    title: TITLE,
+    description: DESCRIPTION,
+    url: PAGE_URL,
+    keywords: "transmitir en vivo a youtube, webinar en vivo, transmitir evento, estudio de streaming en el navegador, alternativa a streamyard",
+  }),
+  {
+    "script:ld+json": {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: "FixterGeek En vivo",
+      description: DESCRIPTION,
+      url: PAGE_URL,
+      brand: { "@type": "Organization", name: "FixterGeek", url: "https://www.fixtergeek.com" },
+      offers: livePlans.map((p) => ({
+        "@type": "Offer",
+        name: `Plan ${p.name}`,
+        price: p.priceMxn,
+        priceCurrency: "MXN",
+        url: `${PAGE_URL}#precios`,
+      })),
+    },
+  },
+];
+
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const user = await getUserOrNull(request);
+  const plan = new URL(request.url).searchParams.get("plan");
+  // Vuelta del login con el plan elegido: directo al cobro, sin otro clic.
+  if (user && isLivePlanId(plan)) {
+    const url = await createLivePlanCheckout({ user, plan });
+    if (url) throw redirect(url);
+  }
+  const space = user ? await liveSpaceOf(user.id) : null;
+  return data({ hasSpace: isLiveActive(space) });
+};
+
+export const action = async ({ request }: LoaderFunctionArgs) => {
+  const plan = (await request.formData()).get("plan");
+  if (!isLivePlanId(plan)) return data({ error: "Plan desconocido." }, { status: 400 });
+  const user = await getUserOrNull(request);
+  if (!user) throw redirect(`/login?next=${encodeURIComponent(`/en-vivo?plan=${plan}`)}`);
+  const url = await createLivePlanCheckout({ user, plan });
+  if (!url) return data({ error: "No pude abrir el cobro. Intenta de nuevo." }, { status: 502 });
+  throw redirect(url);
+};
+
+const wrap = "mx-auto w-full max-w-[1080px] px-5";
+const h2 = "text-2xl font-bold tracking-tight text-[#F2F5F4] sm:text-3xl";
+
+const uses = ["Webinars y talleres", "Lanzamientos", "Preguntas y respuestas", "Juntas de empresa", "Entrevistas"];
+const soon = ["Facebook", "Ventas en vivo"];
+
+const steps = [
+  { n: "1", title: "Conecta tu canal", body: "Das permiso con tu cuenta de Google y tu canal de YouTube queda ligado a tu sala." },
+  { n: "2", title: "Pon tu marca", body: "Eliges el nombre de tu sala y tu color. Tus invitados entran con una liga, sin instalar nada." },
+  { n: "3", title: "Sal al aire", body: "Escribes el título, das clic en «En vivo» y la sala sale en tu canal. Al terminar, la grabación queda guardada." },
+];
+
+const faqs = [
+  {
+    q: "¿Tengo que instalar algo?",
+    a: "No. La sala abre en Chrome, Edge o Safari, en computadora o celular. Compartes cámara, micrófono y pantalla desde el navegador.",
+  },
+  {
+    q: "¿En qué canal sale la transmisión?",
+    a: "En el tuyo. Conectas tu canal de YouTube con tu cuenta de Google y cada transmisión se publica ahí, pública u oculta, como tú elijas. Puedes desconectarlo cuando quieras y el permiso se revoca en Google.",
+  },
+  {
+    q: "¿Quién ve el evento?",
+    a: "Tus invitados entran a la sala con una liga y participan por chat; a quien tú le des la liga de ponente puede hablar y compartir pantalla. El público abierto lo ve en YouTube.",
+  },
+  {
+    q: "¿Qué necesita mi canal de YouTube?",
+    a: "Tener activadas las transmisiones en vivo. YouTube tarda hasta 24 horas en activarlas la primera vez, así que conviene conectarlo un día antes de tu evento.",
+  },
+  {
+    q: "¿Puedo cancelar?",
+    a: "Sí, desde tu panel, en cualquier momento. El plan sigue activo hasta el fin del mes que ya pagaste.",
+  },
+];
+
+export default function LiveLanding() {
+  const { hasSpace } = useLoaderData<typeof loader>();
+  return (
+    <main className="bg-background text-[#D9E0DE]">
+      {/* ── Hero ── */}
+      <section className="pb-14 pt-28 sm:pt-36">
+        <div className={`${wrap} grid items-center gap-10 lg:grid-cols-[1.05fr_1fr]`}>
+          <div>
+            <YouTubeLockup />
+            <h1 className="mt-1 text-4xl font-bold leading-[1.08] tracking-tight text-[#F2F5F4] sm:text-5xl">
+              La forma más fácil de transmitir tu evento a YouTube
+            </h1>
+            <p className="mt-5 max-w-[46ch] text-lg text-[#B7B9BA]">
+              Una sala en tu navegador, con tu marca. Invitas a tu público, das clic en «En vivo» y sale en tu canal.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-4">
+              <a href={hasSpace ? "/en-vivo/empezar" : "#precios"} className={cta}>
+                {hasSpace ? "Ir a mi sala" : "Empieza hoy"}
+              </a>
+              <span className="text-sm text-[#7C8A8E]">Desde ${livePlans[0].priceMxn} MXN al mes · cancela cuando quieras</span>
+            </div>
+          </div>
+          <RoomPreview />
+        </div>
+
+        <div className={`${wrap} mt-12`}>
+          <ul className="flex flex-wrap gap-2">
+            {uses.map((u) => (
+              <li key={u} className="rounded-full border border-[#232D33] bg-[#141B20] px-3.5 py-1.5 text-sm text-[#F2F5F4]">
+                {u}
+              </li>
+            ))}
+            {soon.map((u) => (
+              <li key={u} className="rounded-full border border-dashed border-[#232D33] px-3.5 py-1.5 text-sm text-[#7C8A8E]">
+                {u} · muy pronto
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* ── Tres pasos ── */}
+      <section className="border-t border-[#232D33] py-16">
+        <div className={wrap}>
+          <h2 className={h2}>Al aire en tres pasos</h2>
+          <ol className="mt-8 grid gap-4 md:grid-cols-3">
+            {steps.map((s) => (
+              <li key={s.n} className="rounded-2xl border border-[#232D33] bg-[#141B20] p-6">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#17302C] text-sm font-bold text-brand-500">{s.n}</span>
+                <h3 className="mt-4 text-lg font-semibold text-[#F2F5F4]">{s.title}</h3>
+                <p className="mt-2 text-[15px] text-[#B7B9BA]">{s.body}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* ── Precios ── */}
+      <section id="precios" className="scroll-mt-20 border-t border-[#232D33] py-16">
+        <div className={wrap}>
+          <h2 className={h2}>Dos planes, precio en pesos</h2>
+          <p className="mt-3 max-w-[60ch] text-[#B7B9BA]">
+            Los dos transmiten a tu canal en 1080p, con tu marca, con grabación y sin marca de agua de FixterGeek.
+          </p>
+          <LivePlanCards hasSpace={hasSpace} />
+          <p className="mt-5 text-sm text-[#7C8A8E]">
+            Pago mensual con tarjeta. Cancelas desde tu panel cuando quieras.
+          </p>
+        </div>
+      </section>
+
+      {/* ── Preguntas ── */}
+      <section className="border-t border-[#232D33] py-16">
+        <div className={`${wrap} max-w-[760px]`}>
+          <h2 className={h2}>Antes de tu primer en vivo</h2>
+          <div className="mt-6 border-t border-[#232D33]">
+            {faqs.map((f) => (
+              <details key={f.q} className="border-b border-[#232D33]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold text-[#F2F5F4] [&::-webkit-details-marker]:hidden">
+                  {f.q}
+                  <span className="text-xl text-[#7C8A8E]" aria-hidden>
+                    +
+                  </span>
+                </summary>
+                <p className="pb-4 text-[15px] text-[#B7B9BA]">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Cierre ── */}
+      <section className="border-t border-[#232D33] py-16 text-center">
+        <div className={wrap}>
+          <h2 className={`${h2} mx-auto max-w-[22ch]`}>Tu próximo evento sale en tu canal de YouTube</h2>
+          <div className="mt-6">
+            <a href={hasSpace ? "/en-vivo/empezar" : "#precios"} className={cta}>
+              {hasSpace ? "Ir a mi sala" : "Empieza hoy"}
+            </a>
+          </div>
+          <p className="mt-6 text-xs text-[#7C8A8E]">YouTube es una marca de Google LLC. FixterGeek no está afiliado a YouTube.</p>
+        </div>
+      </section>
+      <Footer />
+    </main>
+  );
+}

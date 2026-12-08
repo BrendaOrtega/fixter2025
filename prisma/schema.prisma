@@ -261,6 +261,15 @@ model Community {
   /// Fuera del directorio público de la portada (comunidades de prueba o privadas). Se llega por liga.
   unlisted Boolean?
 
+  /// Espacio de transmisión vendido en `/en-vivo` (8-dic-2026): `taller` | `evento`. Vacío = comunidad
+  /// normal. El estado lo copia el webhook de Stripe (`live-plan.server.ts`).
+  livePlan           String?
+  /// active | past_due | canceled
+  liveStatus         String?
+  liveSubscriptionId String?
+  liveCustomerId     String?
+  livePeriodEnd      DateTime?
+
   /// Membresía de pago (10-nov-2026). Sin precio la comunidad sigue siendo
   /// la de alta gratuita por correo de siempre.
   priceMxn           Int? // mensual, en pesos

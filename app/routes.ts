@@ -102,6 +102,11 @@ export default [
   // /software-factory, donde apunta el anuncio de Meta; canonical en /anti-factory.
   route("anti-factory", "routes/software-factory.tsx", { id: "anti-factory" }),
   route("animaciones-ai", "routes/animaciones-ai.tsx"), // lista de espera del curso
+  // Transmisión a YouTube vendida sola (8-dic-2026): landing, panel de quien pagó y puerta de su sala.
+  route("en-vivo", "routes/en-vivo.tsx"),
+  route("en-vivo/empezar", "routes/en-vivo.empezar.tsx"),
+  route("en-vivo/sala/:slug", "routes/en-vivo.sala.$slug.tsx"),
+  route("en-vivo/logo/:slug", "routes/en-vivo.logo.$slug.ts"), // logo del espacio: 200 directo + subida del dueño
   route("software-factory", "routes/software-factory.tsx", { id: "software-factory" }), // mismo componente que /anti-factory
   route("seis-piezas", "routes/seis-piezas.tsx"), // regalo del webinar → PDF en EasyBits
   route("webinar-1/slides", "routes/webinar-1.slides.tsx"), // ruta vieja ya compartida → canónica

@@ -1,7 +1,7 @@
 // Venta de «cajas de llamadas» (12-nov-2026): la sala de videollamadas del club, rentada por
 // separado a quien sólo necesita las llamadas. Cada caja es un servidor propio con límites.
-// Aún no hay cobro en línea: el correo entra a `/api/waitlist` con el tag `espera-caja-<plan>`
-// y se da de alta a mano.
+// Taller y Evento se cobran en línea en `/en-vivo` (8-dic-2026). Asesoría sigue por correo:
+// entra a `/api/waitlist` con el tag `espera-caja-asesoria` y se da de alta a mano.
 //
 // ⚠️ Nada con `opacity: 0` inicial (misma regla que `home/club-sections.tsx`).
 import { useEffect, useState } from "react";
@@ -131,7 +131,17 @@ export function CallBoxesSection() {
       </div>
 
       <div className="mt-8 text-center">
-        <BoxRequestForm key={box.id} box={box} />
+        {box.id === "asesoria" ? (
+          <BoxRequestForm key={box.id} box={box} />
+        ) : (
+          // Taller y Evento ya se contratan en línea (8-dic-2026): pago, canal de YouTube y sala en `/en-vivo`.
+          <a
+            href={`/en-vivo#precios`}
+            className="inline-flex h-12 items-center justify-center rounded-full bg-brand-500 px-7 font-semibold text-brand-900 transition hover:-translate-y-0.5"
+          >
+            Contratar la {box.name}
+          </a>
+        )}
         <p className="mt-4 text-sm text-colorCaption">
           Precios de lanzamiento, fijos durante tus primeros 12 meses. La damos de alta contigo, el mismo día.
         </p>

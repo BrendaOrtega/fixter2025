@@ -15,10 +15,15 @@ import { clubCallRoom, isCallHost } from "~/.server/services/club-call.server";
 import { recordingState, startRecording, stopRecording } from "~/.server/services/club-recording.server";
 import { liveTargetNames } from "~/.server/services/club-live.server";
 import { resolveLang } from "~/.server/lang.server";
+import { isLiveSlug } from "~/lib/live-slug";
+import { sendLiveBusyAlert } from "~/mailSenders/sendLiveBusyAlert";
+
+/** A dónde se regresa al salir de la sala: un espacio de `/en-vivo` no tiene página de comunidad. */
+const homeOf = (slug: string) => (isLiveSlug(slug) ? `/en-vivo/sala/${slug}` : `/comunidad/${slug}`);
 
 async function load(request: Request, slug: string) {
   const user = await getUserOrNull(request);
-  if (!user) throw redirect(`/login?next=/comunidad/${slug}`);
+  if (!user) throw redirect(`/login?next=${homeOf(slug)}`);
   const community = await db.community.findFirst({ where: { slug }, select: { id: true, slug: true, ownerId: true } });
   if (!community) throw data("Comunidad no encontrada", { status: 404 });
   // Cada comunidad graba y transmite SU sala; modera su dueño (o un correo de casa).
@@ -36,7 +41,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     const parsed = new URL(u);
     if (parsed.protocol === "https:") src = parsed.toString();
   } catch {}
-  if (!src) throw redirect(`/comunidad/${slug}`);
+  if (!src) throw redirect(homeOf(slug));
   // La sala (room.html de la caja) en el idioma del panel: `?lang=en` o la cookie de la última vez.
   const { lang, headers } = await resolveLang(request);
   if (lang === "en") {
@@ -49,7 +54,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
   const slug = params.slug as string;
-  const { community, canMod, room } = await load(request, slug);
+  const { user, community, canMod, room } = await load(request, slug);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   if (intent === "rec-state") {
@@ -69,6 +74,10 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     const description = String(form.get("description") ?? "").trim().slice(0, 5000);
     if (live && postTitle) title = postTitle;
     const r = await startRecording(community, title, room, { live, event, description, lang: (await resolveLang(request)).lang });
+    // Un cliente de `/en-vivo` que no pudo salir porque la caja graba otra sala: nos enteramos en el acto.
+    if (!r.ok && isLiveSlug(slug) && /otra sala/.test(r.error)) {
+      sendLiveBusyAlert({ slug, email: user.email, title }).catch((e) => console.error("[en-vivo] aviso de caja ocupada:", e));
+    }
     return r.ok ? { intent, recording: true, watchUrls: r.watchUrls, liveErrors: r.liveErrors } : data({ intent, error: r.error }, { status: 502 });
   }
   if (intent === "rec-stop") {
@@ -83,7 +92,7 @@ export default function ClubCall() {
   const navigate = useNavigate();
   return (
     <div className="fixed inset-0 z-[2147483647] flex flex-col bg-[#0E1317]">
-      <CallRoom slug={slug} src={src} onLeave={() => navigate(`/comunidad/${slug}`)} />
+      <CallRoom slug={slug} src={src} onLeave={() => navigate(homeOf(slug))} />
     </div>
   );
 }

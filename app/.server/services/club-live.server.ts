@@ -20,6 +20,7 @@ import { decryptSecret, encryptSecret, signingKey, vaultIsConfigured } from "~/.
 import { YouTubeLiveError, createBroadcast, ensureStream, liveEnabled, myChannel, type Privacy } from "~/.server/live/youtube-live";
 import { createLiveVideo, endLiveVideo, listPages } from "~/.server/live/facebook-live";
 import type { Lang } from "~/lib/lang";
+import { isLiveSlug } from "~/lib/live-slug";
 import { boxGet } from "~/.server/services/club-call-box.server";
 
 export const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube";
@@ -90,6 +91,8 @@ const backTo = (slug: string, result: "ok" | "cancelled" | "error", detail?: str
   if (detail) q.set("detail", detail.slice(0, 160));
   // El panel en inglés se queda en inglés al volver (lo recuerda la cookie, pero el parámetro manda).
   if (lang === "en") q.set("lang", "en");
+  // Un espacio de `/en-vivo` no tiene panel de comunidad: vuelve a su arranque en tres pasos.
+  if (isLiveSlug(slug)) return `/en-vivo/empezar?${q}`;
   return `/comunidad/${slug}/admin?${q}`;
 };
 
@@ -359,7 +362,7 @@ export async function prepareBroadcasts(communityId: string, post: LivePost | st
   const out: Prepared = { targets: [], watchUrls: [], errors: [] };
   const [rows, community] = await Promise.all([
     db.streamDestination.findMany({ where: { communityId, provider: { in: ["youtube", "facebook"] } } }),
-    db.community.findUnique({ where: { id: communityId }, select: { unlisted: true } }),
+    db.community.findUnique({ where: { id: communityId }, select: { unlisted: true, livePlan: true } }),
   ]);
   // Un destino que falla no tumba al otro: el error va por destino.
   await Promise.all(
@@ -371,7 +374,10 @@ export async function prepareBroadcasts(communityId: string, post: LivePost | st
           const s = await ensureStream(fetch, access, row.streamId);
           // Siempre pública (bliss, 18-nov): el webinar salió «no listado» y la audiencia no lo encontró.
           // Excepción: una comunidad fuera del directorio (de prueba o privada) transmite como oculta.
-          const privacy: Privacy = community?.unlisted ? "unlisted" : "public";
+          // Un espacio de `/en-vivo` elige: pública (por defecto) u oculta, la que guardó en su panel.
+          const privacy: Privacy = community?.livePlan
+            ? (isPrivacy(row.privacy) ? row.privacy : "public")
+            : community?.unlisted ? "unlisted" : "public";
           const b = await createBroadcast(fetch, access, { title, description, privacy, streamId: s.streamId });
           out.targets.push({ name: "YouTube", url: s.rtmpUrl });
           out.watchUrls.push(b.watchUrl);

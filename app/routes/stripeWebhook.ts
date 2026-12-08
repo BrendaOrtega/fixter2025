@@ -20,6 +20,7 @@ import {
   syncFromCheckoutSession,
   syncSubscription,
 } from "~/.server/services/membership.server";
+import { LIVE_PLAN_TYPE, syncLiveFromCheckout, syncLiveSubscription } from "~/.server/services/live-plan.server";
 import {
   fulfillAntiFactory,
   isAntiFactoryType,
@@ -55,7 +56,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     case "customer.subscription.created":
     case "customer.subscription.updated":
     case "customer.subscription.deleted":
-      await syncSubscription(event.data.object);
+      // Planes de `/en-vivo`: misma suscripción de Stripe, otro `type` en la metadata.
+      if (event.data.object.metadata?.type === LIVE_PLAN_TYPE) await syncLiveSubscription(event.data.object);
+      else await syncSubscription(event.data.object);
       return new Response(null);
     // Reembolso total del taller Anti-Factory: la compra deja de contar y se quitan los pases.
     // (El endpoint de Stripe debe tener suscrito `charge.refunded`.)
@@ -83,6 +86,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       invariant(session.metadata);
       const email = session.customer_email || session.customer_details?.email;
       if (!email) return data("No email received", { status: 404 });
+
+      if (session.metadata.type === LIVE_PLAN_TYPE) {
+        await syncLiveFromCheckout(session);
+        console.info(`WEBHOOK: plan de transmisión ${session.metadata.plan} de ${email}`);
+        return new Response(null);
+      }
 
       if (session.metadata.type === MEMBERSHIP_TYPE) {
         await syncFromCheckoutSession(session);

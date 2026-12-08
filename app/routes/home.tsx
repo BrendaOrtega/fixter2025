@@ -20,7 +20,7 @@ import {
   type HomePodcast,
 } from "./home/club-sections";
 import { WebinarBar } from "~/components/common/WebinarBar";
-import { CallBoxesSection } from "~/components/community/CallBoxes";
+import { LiveHomeSection } from "~/components/live/LiveBlocks";
 import { SoftwareFactoryBand } from "~/components/common/SoftwareFactoryBand";
 import { getUserOrNull } from "~/.server/dbGetters";
 import type { Route } from "./+types/home";
@@ -279,10 +279,12 @@ export default function Page({ loaderData }: Route.ComponentProps) {
       {club && (
         <>
           <CommunityDirectory club={club} />
+          {/* Transmisión a YouTube vendida sola (8-dic-2026): segunda sección del home, con cobro directo.
+              Reemplaza a la sección de cajas; el detalle largo vive en `/en-vivo`. */}
+          <LiveHomeSection />
           <ClubHomeHero club={club} />
           <ClubIncludedSection />
           <CommunityModelSection />
-          <CallBoxesSection />
           {podcast && <PodcastHomeSection podcast={podcast} />}
           <ClubWallPreview club={club} />
           <CreatorCommunitiesBand />
