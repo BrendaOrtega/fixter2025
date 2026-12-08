@@ -15,7 +15,7 @@ export function YouTubeLockup({ className = "" }: { className?: string }) {
   return (
     <p className={`flex items-center text-sm font-medium text-[#B7B9BA] ${className}`}>
       Transmite en vivo a
-      <img src="/en-vivo/youtube-logo.png" alt="YouTube" width={1705} height={573} className="h-14 w-auto" />
+      <img src="/youtube-logo.png" alt="YouTube" width={1705} height={573} className="h-14 w-auto" />
     </p>
   );
 }

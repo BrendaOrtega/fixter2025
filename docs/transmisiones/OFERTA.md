@@ -25,7 +25,7 @@
 - Caja ocupada: si un cliente no puede salir porque la caja graba otra sala, llega correo a brenda@fixter.org.
 - Grabaciones: se listan y se ven en `/en-vivo/empezar`; ya no se manda al panel de comunidad.
 - Home: las cajas Taller y Evento mandan a `/en-vivo#precios`; Asesoría sigue por correo.
-- Logo oficial de YouTube del kit de `brand.youtube` en `public/en-vivo/youtube-logo.png`, sin alterar.
+- Logo oficial de YouTube del kit de `brand.youtube` en `public/youtube-logo.png`, sin alterar.
 - En local, levantar con `DISABLE_CRON=true` para no correr los procesos programados contra la base.
 
 ### En el home (8-dic, decisión de bliss)
