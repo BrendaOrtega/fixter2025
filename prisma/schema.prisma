@@ -1497,6 +1497,8 @@ model CommunityRecording {
   boxFile      String?
   /// Transmisor (otra caja) que tiene el archivo y la grabación. Sin valor: la caja de salas.
   boxUrl       String?
+  /// El transmisor sube la grabación directo a Tigris mientras graba (sin MP4 en ninguna caja).
+  selfUpload   Boolean?
   bytes        Float?
   startedAt    DateTime?
   endedAt      DateTime  @default(now())

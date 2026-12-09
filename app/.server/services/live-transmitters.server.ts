@@ -8,9 +8,10 @@
 //   LIVE_TX_BOXES  JSON `[{ "url": "https://…", "token": "<ADMIN_TOKEN>", "secret": "<EVENT_TICKET_SECRET>", "trialOnly": true? }]`
 //                  `trialOnly`: reservado para pruebas gratis (una prueba es decisión de compra y no espera).
 //
-// Sólo los usan los planes que no guardan grabación (prueba, por llamada, Indi): el transmisor no
-// convierte ni sube nada, tira el MP4 al parar. Los planes con grabación siguen en la caja de salas.
-// Sin `LIVE_TX_BOXES`, o sin transmisor libre, todo sale por la caja de salas como antes.
+// Planes sin grabación (prueba, por llamada, Indi): el transmisor sólo transmite y tira el MP4 al parar.
+// Con `upload` (9-dic-2026, «en parejas + S3»): el transmisor además sube la grabación por segmentos
+// directo a Tigris en `upload.prefix` y al parar publica el master; no deja MP4 en ninguna caja.
+// Sin `LIVE_TX_BOXES`, o sin transmisor libre, los planes sin grabación salen por la caja de salas.
 import { boxPost } from "~/.server/services/club-call-box.server";
 import { signLiveEnvelope } from "~/.server/services/club-live.server";
 
@@ -85,7 +86,7 @@ export type TxStart =
  * ya la transmite uno, contesta ése sin arrancar otro.
  */
 export async function startOnTransmitter(
-  req: { room: string; title: string; urls: string[]; height?: 720 | 1080; maxMinutes?: number; lang?: "en"; trial?: boolean },
+  req: { room: string; title: string; urls: string[]; height?: 720 | 1080; maxMinutes?: number; lang?: "en"; trial?: boolean; upload?: { prefix: string } },
   list = transmitters()
 ): Promise<TxStart> {
   if (!list.length) return { ok: false, reason: "none" };
@@ -104,9 +105,23 @@ export async function startOnTransmitter(
   let lastError = "";
   for (const tx of free) {
     // El sobre es de un solo uso y va firmado con el secreto de ESE transmisor: uno por intento.
-    const liveEnvelope = signLiveEnvelope({ room: req.room, urls: req.urls, ...(req.height ? { height: req.height } : {}), ...(req.maxMinutes ? { maxMinutes: req.maxMinutes } : {}) }, tx.secret);
-    const r = await call(tx, "/admin/recording/start", { room: req.room, live: true, liveEnvelope, title: req.title.trim().slice(0, 120), ...(req.lang === "en" ? { lang: "en" } : {}), remote: { ws, token } }, START_TIMEOUT_MS);
+    // Sin destinos (sólo grabar) no hay sobre: la caja graba a 1080p sin salir al aire.
+    const live = req.urls.length > 0;
+    const liveEnvelope = live ? signLiveEnvelope({ room: req.room, urls: req.urls, ...(req.height ? { height: req.height } : {}), ...(req.maxMinutes ? { maxMinutes: req.maxMinutes } : {}) }, tx.secret) : undefined;
+    const r = await call(tx, "/admin/recording/start", {
+      room: req.room, live, ...(liveEnvelope ? { liveEnvelope } : {}), title: req.title.trim().slice(0, 120),
+      ...(req.lang === "en" ? { lang: "en" } : {}), ...(req.upload ? { upload: { prefix: req.upload.prefix } } : {}), remote: { ws, token },
+    }, START_TIMEOUT_MS);
     const st = r.json as TxState | null;
+    // Un transmisor viejo ignora `upload` y grabaría un MP4 que nadie sube: si no dice el prefijo, se para y se descarta.
+    const uploadOk = !req.upload || (st as { upload?: { prefix?: string } } | null)?.upload?.prefix === req.upload.prefix;
+    if (r.ok && st?.recording && st.room === req.room && !uploadOk) {
+      await call(tx, "/admin/recording/stop", {}, STOP_TIMEOUT_MS).catch(() => null);
+      const f = fileOf(st.id);
+      if (f) await call(tx, "/admin/recording/delete", { file: f }, 30_000).catch(() => null);
+      lastError = "el transmisor no sabe subir en vivo (falta instalarle la versión nueva)";
+      continue;
+    }
     if (r.ok && st?.recording && st.room === req.room) {
       // La caja de salas anota quién transmite esta sala: así su `/rec/state?room=` contesta por él.
       await boxPost("/admin/recorder/remote", { room: req.room, url: tx.url }, 10_000).catch(() => null);

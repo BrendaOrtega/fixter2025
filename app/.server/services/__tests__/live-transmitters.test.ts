@@ -12,7 +12,7 @@ const B: Transmitter = { url: "https://tx-b.test", token: "tb", secret: "sb" };
 const T: Transmitter = { url: "https://tx-t.test", token: "tt", secret: "st", trialOnly: true };
 
 /** Transmisores falsos: su estado por URL y lo que contestan al arrancar. */
-function fakeBoxes(states: Record<string, { recording: boolean; room?: string; id?: string } | null>, startFails: string[] = []) {
+function fakeBoxes(states: Record<string, { recording: boolean; room?: string; id?: string } | null>, startFails: string[] = [], oldBoxes: string[] = []) {
   const calls: { url: string; body?: Record<string, unknown> }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const u = new URL(url);
@@ -23,7 +23,9 @@ function fakeBoxes(states: Record<string, { recording: boolean; room?: string; i
     if (u.pathname === "/admin/recording/start") {
       if (startFails.includes(u.origin)) return json({ recording: true, room: "fx-otra", id: "x" });
       states[u.origin] = { recording: true, room: body.room, id: "rec1" };
-      return json({ ...states[u.origin], startedAt: "2026-12-08T20:00:00.000Z" });
+      // Un transmisor nuevo repite el prefijo de subida; uno viejo lo ignora.
+      const upload = body.upload && !oldBoxes.includes(u.origin) ? { upload: { prefix: body.upload.prefix, renditions: ["1080p", "480p"] } } : {};
+      return json({ ...states[u.origin], ...upload, startedAt: "2026-12-08T20:00:00.000Z" });
     }
     if (u.pathname === "/admin/recording/stop") { states[u.origin] = { recording: false }; return json({ file: "rec1.mp4" }); }
     return json({ ok: true });
@@ -65,6 +67,23 @@ describe("startOnTransmitter", () => {
     expect(start.body).toMatchObject({ room: "fx-uno", live: true, liveEnvelope: "env:fx-uno:sb", remote: { ws: "wss://salas.test", token: "a.b.c" } });
     expect(vi.mocked(signLiveEnvelope).mock.calls.at(-1)![0]).toMatchObject({ height: 720, maxMinutes: 10 });
     expect(boxPost).toHaveBeenCalledWith("/admin/recorder/remote", { room: "fx-uno", url: B.url }, expect.any(Number));
+  });
+
+  it("con subida: manda el prefijo; sin destinos graba sin sobre ni «En vivo»", async () => {
+    const prefix = "fixtergeek/videos/club/c/r/hls";
+    const calls = fakeBoxes({ [A.url]: { recording: false } });
+    expect(await startOnTransmitter({ room: "fx-uno", title: "Clase", urls: [], upload: { prefix } }, [A])).toMatchObject({ ok: true, url: A.url });
+    const start = calls.find((c) => c.url.endsWith("/admin/recording/start"))!;
+    expect(start.body).toMatchObject({ live: false, upload: { prefix } });
+    expect(start.body).not.toHaveProperty("liveEnvelope");
+  });
+
+  it("un transmisor viejo que ignora la subida se para, se le borra el MP4 y se intenta el siguiente", async () => {
+    const prefix = "fixtergeek/videos/club/c/r/hls";
+    const calls = fakeBoxes({ [A.url]: { recording: false }, [B.url]: { recording: false } }, [], [A.url]);
+    expect(await startOnTransmitter({ ...req, upload: { prefix } }, [A, B])).toMatchObject({ ok: true, url: B.url });
+    expect(calls.some((c) => c.url === `${A.url}/admin/recording/stop`)).toBe(true);
+    expect(calls.find((c) => c.url === `${A.url}/admin/recording/delete`)?.body).toEqual({ file: "rec1.mp4" });
   });
 
   it("si la sala ya la transmite uno, contesta ése y no arranca otro", async () => {

@@ -284,3 +284,51 @@ export const removeClubRecordingFiles = async (communityId: string, recordingId:
     return null;
   }
 };
+
+/** Texto de un archivo de UNA grabación del club (p. ej. `transcript.json`), o null si no está. */
+export const readClubRecordingText = async (communityId: string, recordingId: string, name: "transcript.json"): Promise<string | null> => {
+  const OBJECT_ID = /^[a-f0-9]{24}$/i;
+  const bucket = process.env.BUCKET_NAME;
+  if (!OBJECT_ID.test(communityId) || !OBJECT_ID.test(recordingId) || !bucket) return null;
+  try {
+    const out = await S3.send(new GetObjectCommand({ Bucket: bucket, Key: `fixtergeek/videos/club/${communityId}/${recordingId}/${name}` }));
+    return (await out.Body?.transformToString()) ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Carpetas de grabación de un espacio en Tigris (`fixtergeek/videos/club/<communityId>/<id>/`)
+ * cuyo id ya no tiene fila: residuos de una subida que se quedó sin dueño (la fila se borró, el
+ * arranque falló a medias). Se borran. Devuelve cuántas carpetas se fueron, o null si Tigris falló.
+ */
+export const sweepClubRecordingOrphans = async (communityId: string, loadKeep: () => Promise<Set<string>>): Promise<number | null> => {
+  const OBJECT_ID = /^[a-f0-9]{24}$/i;
+  const bucket = process.env.BUCKET_NAME;
+  if (!OBJECT_ID.test(communityId) || !bucket) return null;
+  const base = `fixtergeek/videos/club/${communityId}/`;
+  const found: string[] = [];
+  let token: string | undefined;
+  try {
+    do {
+      const list = await S3.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: base, Delimiter: "/", ContinuationToken: token, MaxKeys: 1000 }));
+      for (const p of list.CommonPrefixes ?? []) {
+        const id = (p.Prefix ?? "").slice(base.length).replace(/\/$/, "");
+        if (OBJECT_ID.test(id)) found.push(id);
+      }
+      token = list.IsTruncated ? list.NextContinuationToken : undefined;
+    } while (token);
+  } catch (e) {
+    console.error("[tigris] no pude listar", base, e instanceof Error ? e.message : e);
+    return null;
+  }
+  // Las filas se leen DESPUÉS de listar: una grabación que arranca mientras tanto ya tiene su fila
+  // (se crea antes de que el transmisor suba nada) y no se confunde con un residuo.
+  const keep = await loadKeep();
+  const orphans = found.filter((id) => !keep.has(id));
+  let n = 0;
+  for (const id of orphans) if ((await removeClubRecordingFiles(communityId, id)) !== null) n++;
+  if (orphans.length) console.log(`[tigris] residuos de grabación borrados en ${communityId}: ${n}/${orphans.length}`);
+  return n;
+};

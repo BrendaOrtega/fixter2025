@@ -24,8 +24,14 @@
 //                al minuto, no a la hora. El storyboard llega al final.
 //   failed     → 12 h sin llegar; el anfitrión tiene «Reintentar».
 // Sólo a miembros se les entrega la URL del proxy HLS firmada (`~/.server/hls`).
+//
+// En parejas + S3 (9-dic-2026, con `LIVE_TX_UPLOAD=1` y transmisores): todo lo que se guarda graba en
+// un transmisor que sube los segmentos directo a Tigris mientras graba (`selfUpload`). La fila se crea
+// ANTES de arrancar porque su id es la carpeta de subida. Sin residuos: si el arranque falla, la fila y
+// su carpeta se borran; si la publicación no llega en 12 h, la carpeta se borra al marcarla `failed`;
+// y cada 6 h se barren las carpetas del espacio que ya no tienen fila (`sweepClubRecordingOrphans`).
 import { db } from "~/.server/db";
-import { fileExist, removeClubRecordingFiles } from "~/.server/tigrs";
+import { fileExist, removeClubRecordingFiles, sweepClubRecordingOrphans } from "~/.server/tigrs";
 import { buildHlsProxyUrl } from "~/.server/hls";
 import { clubCallRoom } from "~/.server/services/club-call.server";
 import { boxDeleteRecording, recordingCall } from "~/.server/services/club-call-box.server";
@@ -39,6 +45,17 @@ import { livePlanOf, recordingMinutes, storageOf } from "~/lib/live-plans";
 export const UPLOAD_GIVE_UP_MS = 12 * 60 * 60_000;
 /** El stop en la caja tarda hasta ~90 s en cerrar el MP4; gs espera 120 s. */
 const STOP_TIMEOUT_MS = 150_000;
+
+/** Grabar en parejas: los planes que guardan grabación suben directo a Tigris desde un transmisor. */
+export function selfUploadEnabled() {
+  return process.env.LIVE_TX_UPLOAD === "1" && transmitters().length > 0;
+}
+
+/** Borra una fila de subida en vivo y lo que alcanzó a subir: nada queda en Tigris sin dueño. */
+async function discardSelfUpload(row: { id: string; communityId: string }) {
+  await db.communityRecording.delete({ where: { id: row.id } }).catch(() => null);
+  if ((await removeClubRecordingFiles(row.communityId, row.id)) === null) console.error(`[club-recording] residuos en Tigris de la grabación descartada ${row.id}`);
+}
 
 export type RecState = { recording: boolean; busy: boolean; startedAt: string | null; file?: string | null };
 
@@ -68,10 +85,10 @@ export async function recordingState(room = clubCallRoom()): Promise<RecState | 
 export async function storageUsedMinutes(communityId: string): Promise<number> {
   const rows = await db.communityRecording.findMany({
     where: { communityId, status: { in: ["recording", "uploading", "ready"] } },
-    select: { startedAt: true, endedAt: true, status: true, boxUrl: true },
+    select: { startedAt: true, endedAt: true, status: true, boxUrl: true, selfUpload: true },
   });
-  // Lo que sale por un transmisor no se guarda: no ocupa.
-  return rows.filter((r) => !r.boxUrl).reduce((sum, r) => sum + recordingMinutes(r), 0);
+  // Lo que sale por un transmisor sin subida no se guarda: no ocupa. Lo que él sube, sí.
+  return rows.filter((r) => !r.boxUrl || r.selfUpload).reduce((sum, r) => sum + recordingMinutes(r), 0);
 }
 
 /**
@@ -114,6 +131,21 @@ export async function startRecording(
   if (storageFull && !opts.live) {
     return { ok: false as const, error: `Tu almacenamiento de ${plan!.storageHours} h está lleno. Borra grabaciones en tu panel para grabar otra; transmitir a YouTube sigue funcionando.` };
   }
+  // Grabar en parejas: el plan guarda grabación (o es una comunidad sin plan) → transmisor con subida.
+  // La fila va primero: su id es la carpeta en Tigris a la que el transmisor sube desde el segundo 6.
+  const selfUpload = !already && !storageFull && (!plan || plan.keepsRecording) && selfUploadEnabled();
+  const upRow = selfUpload
+    ? await db.communityRecording.create({
+        data: {
+          communityId: community.id, room, title, status: "recording", selfUpload: true, storageKey: "", startedAt: new Date(),
+          ...(opts.event ? { eventId: opts.event.id, occurrenceAt: opts.event.startsAt } : {}),
+        },
+      })
+    : null;
+  const upPrefix = upRow ? hlsPrefixFor(community.id, upRow.id) : null;
+  if (upRow && upPrefix) await db.communityRecording.update({ where: { id: upRow.id }, data: { storageKey: `${upPrefix}/master.m3u8` } });
+  const noTx = (why: string) =>
+    `No hay transmisor libre para grabar ahora mismo (${why}). Intenta en un par de minutos; ya nos avisaron.`;
   if (opts.live && secret && !already) {
     const p = await prepareBroadcasts(community.id, { title, description: opts.description });
     const height = plan?.height;
@@ -121,7 +153,14 @@ export async function startRecording(
     const urls = p.targets.map((t) => t.url);
     // Los planes sin grabación salen por un transmisor: así dos clientes transmiten a la vez. Sin
     // transmisor libre (o sin configurar) sale por el grabador de la caja de salas, como siempre.
-    if (plan && (!plan.keepsRecording || storageFull) && urls.length && transmitters().length) {
+    if (upRow && upPrefix) {
+      const t = await startOnTransmitter({ room, title, urls, height, maxMinutes, trial: plan?.id === "prueba", upload: { prefix: upPrefix }, ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
+      if (!t.ok) {
+        await discardSelfUpload(upRow);
+        return { ok: false as const, error: noTx(t.error ?? t.reason) };
+      }
+      viaTx = t;
+    } else if (plan && (!plan.keepsRecording || storageFull) && urls.length && transmitters().length) {
       const t = await startOnTransmitter({ room, title, urls, height, maxMinutes, trial: plan.id === "prueba", ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
       if (t.ok) viaTx = t;
       else console.error(`[en-vivo] sin transmisor para ${room} (${t.reason}${t.error ? `: ${t.error}` : ""}); sale por la caja de salas`);
@@ -130,11 +169,28 @@ export async function startRecording(
     if (!viaTx && urls.length) liveEnvelope = signLiveEnvelope({ room, urls, ...(height ? { height } : {}), ...(maxMinutes ? { maxMinutes } : {}) }, secret);
     watchUrls = p.watchUrls;
     liveErrors = p.errors;
+  } else if (upRow && upPrefix) {
+    // Sólo grabar (sin «En vivo»): el transmisor graba y sube, sin destinos.
+    const t = await startOnTransmitter({ room, title, urls: [], upload: { prefix: upPrefix }, ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
+    if (!t.ok) {
+      await discardSelfUpload(upRow);
+      return { ok: false as const, error: noTx(t.error ?? t.reason) };
+    }
+    viaTx = t;
   }
   // `lang: "en"`: el grabador pinta la sala en inglés (lo que ve quien mira el en vivo).
   const r = viaTx
     ? { ok: true, status: 200, data: { recording: true, busy: false, startedAt: viaTx.startedAt, file: viaTx.file } as RecState & { error?: string } }
     : await recordingCall<RecState>({ action: "start", room, title, live: !!opts.live, ...(liveEnvelope ? { liveEnvelope } : {}), ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
+  if (upRow && viaTx) {
+    // Fila ya creada: sólo se anota qué transmisor la tiene. Sin MP4 (`boxFile` null): no hay nada que reintentar en una caja.
+    await db.communityRecording.update({ where: { id: upRow.id }, data: { boxUrl: viaTx.url, ...(viaTx.startedAt ? { startedAt: new Date(viaTx.startedAt) } : {}) } });
+    if (trial?.state === "ready") await db.community.update({ where: { id: community.id }, data: { liveTrialUsedAt: new Date() } }).catch(() => null);
+    if (quota?.counts && opts.live) {
+      await db.community.update({ where: { id: community.id }, data: { liveAirDates: { push: new Date() } } }).catch((e) => console.error("[en-vivo] no se anotó la transmisión del mes", e));
+    }
+    return { ok: true as const, watchUrls, liveErrors };
+  }
   if (!r.ok || !r.data) {
     const why = r.data?.error ?? "No se pudo grabar";
     return { ok: false as const, error: opts.live ? [`No se pudo transmitir (${why})`, ...liveErrors, "Para sólo grabar, apaga «En vivo»."].join(". ") : why };
@@ -184,7 +240,14 @@ export function liveCapMinutes(planId: string | null, periodEnd: Date | null, no
 }
 
 /** Pide a la caja el HLS de una fila (parando la grabación si sigue). */
-async function finish(row: { id: string; communityId: string; room: string; boxFile: string | null; boxUrl?: string | null }) {
+async function finish(row: { id: string; communityId: string; room: string; boxFile: string | null; boxUrl?: string | null; selfUpload?: boolean | null }) {
+  // La grabó y la sube un transmisor: se detiene allá y él publica el master al terminar de subir.
+  if (row.boxUrl && row.selfUpload) {
+    const t = await stopOnTransmitter(row.boxUrl, row.room, null);
+    if (!t.ok) return { ok: false as const, error: t.error ?? "No se pudo detener" };
+    await db.communityRecording.update({ where: { id: row.id }, data: { status: "uploading", endedAt: new Date() } });
+    return { ok: true as const };
+  }
   // La transmitió un transmisor: se detiene allá, se tira su MP4 y la fila se va (no hay grabación que guardar).
   if (row.boxUrl) {
     const t = await stopOnTransmitter(row.boxUrl, row.room, row.boxFile);
@@ -268,6 +331,17 @@ export function recordingTopic(r: { topic?: string | null; title: string }) {
   return r.topic?.trim() || r.title.split(" · ")[0].trim() || "Llamadas";
 }
 
+/** Último barrido de residuos por espacio (en memoria: basta con que corra de vez en cuando). */
+const lastSweep = new Map<string, number>();
+const SWEEP_EVERY_MS = 6 * 60 * 60_000;
+function sweepOrphans(communityId: string) {
+  if (!selfUploadEnabled() || Date.now() - (lastSweep.get(communityId) ?? 0) < SWEEP_EVERY_MS) return;
+  lastSweep.set(communityId, Date.now());
+  const loadKeep = async () =>
+    new Set((await db.communityRecording.findMany({ where: { communityId }, select: { id: true } })).map((x) => x.id));
+  void sweepClubRecordingOrphans(communityId, loadKeep).catch(() => null);
+}
+
 /** Grabaciones del club; de paso cierra las abandonadas y confirma las que se estaban subiendo. */
 export async function listRecordings(communityId: string, canMod: boolean) {
   await reconcile(communityId).catch(() => null);
@@ -283,8 +357,11 @@ export async function listRecordings(communityId: string, canMod: boolean) {
     if (status !== r.status) {
       await db.communityRecording.update({ where: { id: r.id }, data: { status } });
       r.status = status;
+      // Subida en vivo que nunca se publicó: lo que alcanzó a subir no se puede reproducir ni reintentar. Fuera.
+      if (status === "failed" && r.selfUpload) await removeClubRecordingFiles(communityId, r.id);
     }
   }
+  sweepOrphans(communityId);
   return rows
     .filter((r) => canMod || r.status === "ready" || r.status === "uploading")
     .map((r) => ({

@@ -77,7 +77,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     if (live && postTitle) title = postTitle;
     const r = await startRecording(community, title, room, { live, event, description, lang: (await resolveLang(request)).lang });
     // Un cliente de `/en-vivo` que no pudo salir porque la caja graba otra sala: nos enteramos en el acto.
-    if (!r.ok && isLiveSlug(slug) && /otra sala/.test(r.error)) {
+    if (!r.ok && isLiveSlug(slug) && /otra sala|transmisor libre/.test(r.error)) {
       sendLiveBusyAlert({ slug, email: user.email, title }).catch((e) => console.error("[en-vivo] aviso de caja ocupada:", e));
     }
     return r.ok ? { intent, recording: true, watchUrls: r.watchUrls, liveErrors: r.liveErrors } : data({ intent, error: r.error }, { status: 502 });

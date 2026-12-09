@@ -3,6 +3,7 @@ import { anthropic } from "@ai-sdk/anthropic";
 import { z } from "zod";
 import { db } from "~/.server/db";
 import { boxGet } from "~/.server/services/club-call-box.server";
+import { readClubRecordingText } from "~/.server/tigrs";
 import type { Segmento } from "./transcript";
 
 /**
@@ -45,8 +46,18 @@ Reglas:
   en español mexicano, sin mayúsculas en cada palabra y sin fórmulas («Momento épico», «Parte 2»).`;
 
 /** El transcript de la fila; si aún no está copiado, lo baja de la caja y lo guarda. */
-export async function loadSegments(row: { id: string; boxFile: string | null; segments: unknown }): Promise<Segmento[]> {
+export async function loadSegments(row: { id: string; communityId?: string; boxFile: string | null; segments: unknown; selfUpload?: boolean | null }): Promise<Segmento[]> {
   if (Array.isArray(row.segments) && row.segments.length) return row.segments as Segmento[];
+  // Subida en vivo: el transmisor deja `transcript.json` junto a `hls/` en Tigris (no hay MP4 en caja).
+  if (row.selfUpload && row.communityId) {
+    const raw = await readClubRecordingText(row.communityId, row.id, "transcript.json");
+    const t = raw ? (JSON.parse(raw) as { status?: string; transcript?: { segments?: Segmento[] } }) : null;
+    if (t?.status !== "ready" || !t.transcript?.segments?.length) {
+      throw new Error("El transcript todavía no está listo (whisper sigue trabajando en el transmisor).");
+    }
+    await db.communityRecording.update({ where: { id: row.id }, data: { segments: t.transcript.segments as object[] } });
+    return t.transcript.segments;
+  }
   if (!row.boxFile) throw new Error("Esta grabación no tiene archivo en la caja: no hay de dónde sacar el transcript.");
   const r = await boxGet(`/admin/recording/transcript-json?file=${encodeURIComponent(row.boxFile)}`);
   if (!r) throw new Error("La caja de llamadas no contestó. Intenta en un momento.");
