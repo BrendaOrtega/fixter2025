@@ -32,7 +32,7 @@ async function load(request: Request, slug: string) {
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const slug = params.slug as string;
-  await load(request, slug);
+  const { canMod } = await load(request, slug);
   // `u` es la URL de la sala con su ticket de un solo uso (120 s) que firmó gs en el action
   // `call` de la página del club. Sólo se acepta https.
   const u = new URL(request.url).searchParams.get("u") ?? "";
@@ -49,7 +49,9 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     withLang.searchParams.set("lang", "en");
     src = withLang.toString();
   }
-  return data({ slug, src }, { headers });
+  // Al colgar: el anfitrión de un espacio de `/en-vivo` vuelve a su panel (la puerta lo metería otra vez a la sala).
+  const leaveTo = isLiveSlug(slug) && canMod ? "/en-vivo/empezar" : homeOf(slug);
+  return data({ slug, src, leaveTo }, { headers });
 };
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
@@ -88,11 +90,11 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 };
 
 export default function ClubCall() {
-  const { slug, src } = useLoaderData<typeof loader>();
+  const { slug, src, leaveTo } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
   return (
     <div className="fixed inset-0 z-[2147483647] flex flex-col bg-[#0E1317]">
-      <CallRoom slug={slug} src={src} onLeave={() => navigate(homeOf(slug))} />
+      <CallRoom slug={slug} src={src} onLeave={() => navigate(leaveTo)} />
     </div>
   );
 }
