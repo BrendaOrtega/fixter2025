@@ -160,11 +160,11 @@ const panel = "rounded-2xl border border-[#232D33] bg-[#141B20] p-5 sm:p-7";
 const input =
   "h-11 w-full rounded-xl border border-[#232D33] bg-background px-4 text-[#F2F5F4] placeholder:text-[#7C8A8E] focus:border-brand-500 focus:outline-none";
 const btn =
-  "inline-flex h-11 items-center justify-center rounded-full bg-brand-500 px-6 text-sm font-semibold text-background transition hover:bg-brand-100 disabled:opacity-60";
+  "inline-flex h-11 items-center justify-center rounded-full bg-brand-500 px-6 text-sm font-semibold text-background transition hover:bg-brand-100 disabled:cursor-not-allowed disabled:bg-[#232D33] disabled:text-[#7C8A8E]";
 const btnGhost =
-  "inline-flex h-11 items-center justify-center rounded-full border border-[#232D33] px-5 text-sm font-semibold text-[#F2F5F4] transition hover:bg-[#1C252B]";
+  "inline-flex h-11 items-center justify-center rounded-full border border-[#232D33] px-5 text-sm font-semibold text-[#F2F5F4] transition hover:bg-[#1C252B] disabled:cursor-not-allowed disabled:text-[#7C8A8E] disabled:hover:bg-transparent";
 
-function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: React.ReactNode }) {
+function Step({ n, title, done, children }: { n: number; title: React.ReactNode; done: boolean; children: React.ReactNode }) {
   return (
     <section className={panel}>
       <div className="flex items-center gap-3">
@@ -173,18 +173,106 @@ function Step({ n, title, done, children }: { n: number; title: string; done: bo
         >
           {done ? "✓" : n}
         </span>
-        <h2 className="text-lg font-semibold text-[#F2F5F4]">{title}</h2>
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-[#F2F5F4]">{title}</h2>
       </div>
       <div className="mt-5">{children}</div>
     </section>
   );
 }
 
+/** Nombre (y color, si el plan lo trae) de la sala. «Guardar» se prende sólo cuando algo cambió. */
+function BrandForm({ name, accent, canBrand, busy }: { name: string; accent: string; canBrand: boolean; busy: boolean }) {
+  const [draft, setDraft] = useState({ name, accent });
+  // Tras guardar, el loader trae los valores nuevos: el borrador se alinea y el botón se apaga.
+  useEffect(() => setDraft({ name, accent }), [name, accent]);
+  const dirty = draft.name.trim() !== name.trim() || (canBrand && draft.accent.toLowerCase() !== accent.toLowerCase());
+  return (
+    <Form method="post" className="grid gap-4">
+      <input type="hidden" name="intent" value="brand" />
+      <label className="grid gap-1.5 text-sm text-[#7C8A8E]">
+        Nombre de tu sala
+        <input name="name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={60} required className={input} />
+      </label>
+      {canBrand && (
+        <label className="grid gap-1.5 text-sm text-[#7C8A8E]">
+          Tu color
+          <input
+            type="color"
+            name="accent"
+            value={draft.accent}
+            onChange={(e) => setDraft({ ...draft, accent: e.target.value })}
+            className="h-11 w-24 cursor-pointer rounded-xl border border-[#232D33] bg-background p-1"
+          />
+        </label>
+      )}
+      <div className="flex items-center gap-3">
+        <button disabled={busy || !dirty || !draft.name.trim()} className={btn}>
+          Guardar
+        </button>
+        {dirty && (
+          <button type="button" onClick={() => setDraft({ name, accent })} className="text-sm text-[#7C8A8E] underline underline-offset-2 hover:text-[#F2F5F4]">
+            Deshacer
+          </button>
+        )}
+      </div>
+    </Form>
+  );
+}
+
+/** Pública u oculta en YouTube. «Guardar» se prende sólo si cambió la opción. */
+function PrivacyForm({ privacy, busy, hidden }: { privacy: string; busy: boolean; hidden: boolean }) {
+  const [value, setValue] = useState(privacy);
+  useEffect(() => setValue(privacy), [privacy]);
+  return (
+    <Form method="post" className={hidden ? "hidden" : "flex flex-wrap items-end gap-3"}>
+      <input type="hidden" name="intent" value="privacy" />
+      <label className="grid gap-1.5 text-sm text-[#7C8A8E]">
+        Tus transmisiones salen como
+        <select name="privacy" value={value} onChange={(e) => setValue(e.target.value)} className={`${input} w-56`}>
+          <option value="public">Públicas</option>
+          <option value="unlisted">Ocultas (sólo con la liga)</option>
+        </select>
+      </label>
+      <button disabled={busy || value === privacy} className={btnGhost}>
+        Guardar
+      </button>
+    </Form>
+  );
+}
+
 function CopyField({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
   return (
     <label className="grid gap-1.5 text-sm text-[#7C8A8E]">
       {label}
-      <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} className={`${input} text-[13px]`} />
+      <span className="relative">
+        <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} className={`${input} pr-12 text-[13px]`} />
+        <button
+          type="button"
+          aria-label={copied ? "Copiada" : "Copiar"}
+          title={copied ? "Copiada" : "Copiar"}
+          onClick={() => {
+            navigator.clipboard?.writeText(value).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1800);
+            });
+          }}
+          className={`absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg transition ${
+            copied ? "text-brand-500" : "text-[#7C8A8E] hover:bg-[#1C252B] hover:text-[#F2F5F4]"
+          }`}
+        >
+          {copied ? (
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="9" y="9" width="11" height="11" rx="2.5" />
+              <path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9" />
+            </svg>
+          )}
+        </button>
+      </span>
     </label>
   );
 }
@@ -371,7 +459,7 @@ function Recordings({ slug, recordings, storage }: { slug: string; recordings: R
       {storage?.full && (
         <p className="mt-3 text-sm text-[#F08A80]">
           Tu almacenamiento está lleno: tus transmisiones salen a YouTube pero ya no se guardan aquí. Borra alguna grabación o{" "}
-          <a href="/en-vivo#precios" className="font-semibold underline">cámbiate al plan Taller</a>.
+          <a target="_blank" rel="noopener" href="/en-vivo#precios" className="font-semibold underline">cámbiate al plan Taller</a>.
         </p>
       )}
       {recordings.length === 0 ? (
@@ -468,7 +556,7 @@ function TrialNotice({ air, roomUntil, active }: { air: "ready" | "running" | "u
           {until && <li>Tu sala de prueba abre hasta el {until}; sin canal conectado también puedes entrar a probar cámara y pantalla.</li>}
         </ul>
       )}
-      <a href="/en-vivo#precios" className={`${btn} mt-4`}>
+      <a target="_blank" rel="noopener" href="/en-vivo#precios" className={`${btn} mt-4`}>
         {done ? "Elegir un plan" : "Ver planes"}
       </a>
     </div>
@@ -492,7 +580,7 @@ export default function LiveStart() {
             {space.airs.left === 0 ? (
               <>
                 Ya usaste tus {space.airs.limit} transmisiones de este mes. Con el plan Pro son ilimitadas:{" "}
-                <a href="/en-vivo#precios" className="font-semibold underline">ver planes</a>.
+                <a target="_blank" rel="noopener" href="/en-vivo#precios" className="font-semibold underline">ver planes</a>.
               </>
             ) : (
               <>
@@ -506,7 +594,7 @@ export default function LiveStart() {
         {!space.active && !space.pass && !space.trial && (
           <p className="rounded-xl border border-[#C4544E]/50 bg-[#C4544E]/10 px-4 py-3 text-sm text-[#F08A80]">
             Tu plan ya no está activo: la sala no abre.{" "}
-            <a href="/en-vivo#precios" className="font-semibold underline">
+            <a target="_blank" rel="noopener" href="/en-vivo#precios" className="font-semibold underline">
               Vuelve a activarlo
             </a>
             .
@@ -515,7 +603,7 @@ export default function LiveStart() {
         {space.pass === "used" && (
           <p className="rounded-xl border border-[#232D33] bg-[#141B20] px-4 py-3 text-sm text-[#D9E0DE]">
             Tu transmisión ya pasó.{" "}
-            <a href="/en-vivo#precios" className="font-semibold text-brand-500 underline">
+            <a target="_blank" rel="noopener" href="/en-vivo#precios" className="font-semibold text-brand-500 underline">
               Compra otra o pásate a un plan mensual
             </a>
             .
@@ -524,7 +612,7 @@ export default function LiveStart() {
         {space.pass === "expired" && (
           <p className="rounded-xl border border-[#232D33] bg-[#141B20] px-4 py-3 text-sm text-[#D9E0DE]">
             Tu pase venció sin programarse: había {PASS_SCHEDULE_DAYS} días para elegir la fecha.{" "}
-            <a href="/en-vivo#precios" className="font-semibold text-brand-500 underline">
+            <a target="_blank" rel="noopener" href="/en-vivo#precios" className="font-semibold text-brand-500 underline">
               Compra otra transmisión o pásate a un plan mensual
             </a>
             .
@@ -548,24 +636,7 @@ export default function LiveStart() {
         {result?.error && <p className="rounded-xl border border-[#C4544E]/50 px-4 py-3 text-sm text-[#F08A80]">{result.error}</p>}
 
         <Step n={1} title={space.canBrand ? "Pon tu marca" : "Ponle nombre a tu sala"} done={space.canBrand ? space.branded : false}>
-          <Form method="post" className="grid gap-4">
-            <input type="hidden" name="intent" value="brand" />
-            <label className="grid gap-1.5 text-sm text-[#7C8A8E]">
-              Nombre de tu sala
-              <input name="name" defaultValue={space.name} maxLength={60} required className={input} />
-            </label>
-            {space.canBrand && (
-              <label className="grid gap-1.5 text-sm text-[#7C8A8E]">
-                Tu color
-                <input type="color" name="accent" defaultValue={space.accent} className="h-11 w-24 cursor-pointer rounded-xl border border-[#232D33] bg-background p-1" />
-              </label>
-            )}
-            <div>
-              <button disabled={busy} className={btn}>
-                Guardar
-              </button>
-            </div>
-          </Form>
+          <BrandForm name={space.name} accent={space.accent} canBrand={space.canBrand} busy={busy} />
           {space.canBrand ? (
             <div className="mt-5 border-t border-[#232D33] pt-5">
               <LogoField slug={space.slug} logo={space.logo} />
@@ -573,22 +644,46 @@ export default function LiveStart() {
           ) : (
             <p className="mt-5 border-t border-[#232D33] pt-5 text-sm text-[#7C8A8E]">
               Tu color y tu logo en la sala vienen desde el plan Pro.{" "}
-              <a href="/en-vivo#precios" className="text-[#D9E0DE] underline underline-offset-2">
+              <a target="_blank" rel="noopener" href="/en-vivo#precios" className="text-[#D9E0DE] underline underline-offset-2">
                 Ver planes
               </a>
             </p>
           )}
         </Step>
 
-        <Step n={2} title="Conecta tu canal de YouTube" done={!!youtube}>
+        <Step
+          n={2}
+          title={
+            <>
+              {youtube ? "Tu canal de" : "Conecta tu canal de"}
+              {/* Logo oficial, sin alterar (kit de marca de YouTube). */}
+              <img src="/youtube-logo.png" alt="YouTube" width={1705} height={573} className="-my-3 h-12 w-auto" />
+            </>
+          }
+          done={!!youtube}
+        >
           {youtube ? (
             <div className="grid gap-4">
-              <p className="text-[15px] text-[#F2F5F4]">
-                Canal conectado:{" "}
-                <a href={youtube.channelUrl} target="_blank" rel="noopener" className="underline">
-                  {youtube.account}
+              <div className="flex items-center gap-3 rounded-xl border border-[#232D33] bg-background p-3 pr-4">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#FF0000] text-lg font-bold text-white" aria-hidden>
+                  {youtube.account.trim().charAt(0).toUpperCase() || "▶"}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-[#F2F5F4]">{youtube.account}</p>
+                  <p className="flex items-center gap-1.5 text-sm text-[#7C8A8E]">
+                    <span className={`h-2 w-2 rounded-full ${youtube.liveReady === false ? "bg-[#C4544E]" : "bg-brand-500"}`} aria-hidden />
+                    {youtube.liveReady === false ? "Conectado · faltan las transmisiones en vivo" : "Conectado y listo para transmitir"}
+                  </p>
+                </div>
+                <a
+                  href={youtube.channelUrl}
+                  target="_blank"
+                  rel="noopener"
+                  className="shrink-0 rounded-full border border-[#232D33] px-3 py-1.5 text-sm font-semibold text-[#F2F5F4] hover:border-[#7C8A8E]"
+                >
+                  Ver canal ↗
                 </a>
-              </p>
+              </div>
               {youtube.liveReady === false && (
                 <p className="rounded-xl border border-[#C4544E]/50 px-4 py-3 text-sm text-[#F08A80]">
                   Tu canal todavía no tiene activadas las transmisiones en vivo.{" "}
@@ -599,19 +694,7 @@ export default function LiveStart() {
                 </p>
               )}
               {space.trial && <p className="text-sm text-[#7C8A8E]">En la prueba tu transmisión sale oculta: sólo la ve quien tenga la liga.</p>}
-              <Form method="post" className={space.trial ? "hidden" : "flex flex-wrap items-end gap-3"}>
-                <input type="hidden" name="intent" value="privacy" />
-                <label className="grid gap-1.5 text-sm text-[#7C8A8E]">
-                  Tus transmisiones salen como
-                  <select name="privacy" defaultValue={youtube.privacy} className={`${input} w-56`}>
-                    <option value="public">Públicas</option>
-                    <option value="unlisted">Ocultas (sólo con la liga)</option>
-                  </select>
-                </label>
-                <button disabled={busy} className={btnGhost}>
-                  Guardar
-                </button>
-              </Form>
+              <PrivacyForm privacy={youtube.privacy} busy={busy} hidden={!!space.trial} />
               <Form method="post">
                 <input type="hidden" name="intent" value="disconnect" />
                 <button className="text-xs text-[#7C8A8E] underline underline-offset-2 hover:text-[#F2F5F4]">Desconectar el canal</button>
@@ -657,7 +740,7 @@ export default function LiveStart() {
             {space.height < 1080 && (
               <p className="rounded-xl border border-[#232D33] bg-background px-4 py-3 text-sm text-[#D9E0DE]">
                 Tu plan transmite en {space.height}p.{" "}
-                <a href="/en-vivo#precios" className="font-semibold text-brand-500 underline underline-offset-2">
+                <a target="_blank" rel="noopener" href="/en-vivo#precios" className="font-semibold text-brand-500 underline underline-offset-2">
                   Pásate a 1080p Full HD
                 </a>
               </p>

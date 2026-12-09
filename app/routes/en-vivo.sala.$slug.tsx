@@ -24,8 +24,26 @@ async function load(request: Request, slug: string) {
   return { user, space, host, speaker: host || isSpeakerKey(slug, url.searchParams.get("k")) };
 }
 
+/** Liga de un solo uso a la sala y redirección a ella; `null` si la caja no la dio. */
+async function enterRoom(user: Awaited<ReturnType<typeof load>>["user"], space: Awaited<ReturnType<typeof load>>["space"], host: boolean, speaker: boolean) {
+  const link = await getCallLink(user, {
+    host,
+    speaker,
+    slug: space.slug,
+    title: `${space.name} · En vivo`,
+    // Sin marca propia en el plan, la sala sale con la de FixterGeek aunque haya un skin guardado.
+    skin: livePlanOf(space.livePlan).brand ? ((space.callSkin as CallSkin | null) ?? null) : null,
+  });
+  return link ? redirect(`/comunidad/${space.slug}/llamada?u=${encodeURIComponent(link)}`) : null;
+}
+
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
-  const { space, host, speaker } = await load(request, params.slug as string);
+  const { user, space, host, speaker } = await load(request, params.slug as string);
+  // El anfitrión no pasa por la puerta: «Abrir mi sala» lo deja adentro. Si la caja falla, ve la puerta con su botón.
+  if (host && isLiveActive(space)) {
+    const go = await enterRoom(user, space, true, true);
+    if (go) throw go;
+  }
   const skin = space.callSkin as { colors?: { accent?: string } } | null;
   const plan = livePlanOf(space.livePlan);
   const pass = passState(space);
@@ -51,16 +69,9 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     const noViewers = !speaker && seatsOf(space.livePlan).viewers === 0;
     return data({ error: noViewers ? "A esta sala se entra con invitación. El evento se ve en YouTube." : "La sala está llena. Puedes ver el evento en YouTube." }, { status: 409 });
   }
-  const link = await getCallLink(user, {
-    host,
-    speaker: role === "speaker",
-    slug: space.slug,
-    title: `${space.name} · En vivo`,
-    // Sin marca propia en el plan, la sala sale con la de FixterGeek aunque haya un skin guardado.
-    skin: livePlanOf(space.livePlan).brand ? ((space.callSkin as CallSkin | null) ?? null) : null,
-  });
-  if (!link) return data({ error: "No pude abrir la sala. Intenta de nuevo en un momento." }, { status: 502 });
-  throw redirect(`/comunidad/${space.slug}/llamada?u=${encodeURIComponent(link)}`);
+  const go = await enterRoom(user, space, host, role === "speaker");
+  if (!go) return data({ error: "No pude abrir la sala. Intenta de nuevo en un momento." }, { status: 502 });
+  throw go;
 };
 
 /** Fecha y hora en el huso de quien mira. En el servidor sale en hora del centro de México. */
