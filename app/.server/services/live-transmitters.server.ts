@@ -180,20 +180,23 @@ export async function startOnTransmitter(
 ): Promise<TxStart> {
   list ??= await loadTransmitters();
   if (!list.length) return { ok: false, reason: "none" };
-  const states = await Promise.all(list.map(async (tx) => ({ tx, state: await stateOf(tx) })));
-  const already = states.find((s) => s.state?.recording && s.state.room === req.room);
-  if (already) return { ok: true, url: already.tx.url, file: fileOf(already.state?.id), startedAt: isoOf(already.state?.startedAt) };
-  const free = candidatesFor(list, !!req.trial).filter((tx) => states.some((s) => s.tx === tx && s.state && !s.state.recording));
-  if (!free.length) return { ok: false, reason: "none" };
-
-  // Pase de grabador de la caja de salas: con él el transmisor entra oculto a la sala.
-  const pass = await boxPost("/admin/recorder/token", { room: req.room }, 10_000);
-  const ws = pass?.ok ? String(pass.json?.ws ?? "") : "";
-  const token = pass?.ok ? String(pass.json?.token ?? "") : "";
-  if (!ws || !token) return { ok: false, reason: "pass" };
-
-  let lastError = "";
-  for (const tx of free) {
+  // EN ORDEN y uno por uno: preguntarle a un transmisor lo despierta. Así los de desborde
+  // (tx-4…) duermen hasta que los primeros estén ocupados, en vez de despertar todos en cada «Grabar».
+  let pass: { ws: string; token: string } | null = null;
+  let lastError = "", sawFree = false;
+  for (const tx of candidatesFor(list, !!req.trial)) {
+    const state = await stateOf(tx);
+    if (state?.recording && state.room === req.room) return { ok: true, url: tx.url, file: fileOf(state.id), startedAt: isoOf(state.startedAt) };
+    if (!state || state.recording) continue;
+    sawFree = true;
+    // Pase de grabador de la caja de salas (se pide una vez): con él el transmisor entra oculto a la sala.
+    if (!pass) {
+      const p = await boxPost("/admin/recorder/token", { room: req.room }, 10_000);
+      const ws = p?.ok ? String(p.json?.ws ?? "") : "", token = p?.ok ? String(p.json?.token ?? "") : "";
+      if (!ws || !token) return { ok: false, reason: "pass" };
+      pass = { ws, token };
+    }
+    const { ws, token } = pass;
     // El sobre es de un solo uso y va firmado con el secreto de ESE transmisor: uno por intento.
     // Sin destinos (sólo grabar) no hay sobre: la caja graba a 1080p sin salir al aire.
     const live = req.urls.length > 0;
@@ -220,7 +223,7 @@ export async function startOnTransmitter(
     // Otro ganó este transmisor entre la consulta y el arranque, o falló: se intenta el siguiente.
     lastError = String(r.json?.error ?? "el transmisor no arrancó");
   }
-  return { ok: false, reason: "start", error: lastError };
+  return sawFree ? { ok: false, reason: "start", error: lastError } : { ok: false, reason: "none" };
 }
 
 /**

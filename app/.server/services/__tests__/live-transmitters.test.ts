@@ -87,6 +87,13 @@ describe("startOnTransmitter", () => {
     expect(calls.find((c) => c.url === `${A.url}/admin/recording/delete`)?.body).toEqual({ file: "rec1.mp4" });
   });
 
+  it("pregunta en orden y se detiene en el primero libre: los de desborde no se despiertan", async () => {
+    const C: Transmitter = { url: "https://tx-c.test", token: "tc", secret: "sc" };
+    const calls = fakeBoxes({ [A.url]: { recording: false }, [B.url]: { recording: false }, [C.url]: { recording: false } });
+    expect(await startOnTransmitter(req, [A, B, C])).toMatchObject({ ok: true, url: A.url });
+    expect(calls.some((c) => c.url.startsWith(B.url) || c.url.startsWith(C.url))).toBe(false);
+  });
+
   it("si la sala ya la transmite uno, contesta ése y no arranca otro", async () => {
     const calls = fakeBoxes({ [A.url]: { recording: true, room: "fx-uno", id: "ya" }, [B.url]: { recording: false } });
     expect(await startOnTransmitter(req, [A, B])).toMatchObject({ ok: true, url: A.url, file: "ya.mp4" });

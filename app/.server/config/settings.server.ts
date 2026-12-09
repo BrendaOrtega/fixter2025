@@ -15,7 +15,8 @@ type Def<S extends z.ZodTypeAny> = {
   schema: S;
   default: z.infer<S>;
   label: string;
-  help: string;
+  /** Lo que pasa hoy, en palabras de quien opera: con el interruptor encendido y apagado. */
+  help: { on: string; off: string };
   legacyEnv?: () => z.infer<S> | undefined;
 };
 const def = <S extends z.ZodTypeAny>(d: Def<S>) => d;
@@ -24,8 +25,11 @@ export const SETTINGS = {
   "live.selfUpload": def({
     schema: z.boolean(),
     default: false,
-    label: "Grabar en parejas (transmisor + Tigris)",
-    help: "Todo «Grabar» toma un transmisor libre que sube la grabación directo a Tigris mientras graba. Apagado: graba la caja de Salas como antes.",
+    label: "Grabar cada llamada en su propio transmisor",
+    help: {
+      on: "Encendido: cada «Grabar» usa un transmisor libre y la grabación se guarda en la nube mientras se graba. Varias llamadas pueden grabarse al mismo tiempo.",
+      off: "Apagado: la caja de Salas graba como antes, una sola llamada a la vez.",
+    },
     legacyEnv: () => (process.env.LIVE_TX_UPLOAD === undefined ? undefined : process.env.LIVE_TX_UPLOAD === "1"),
   }),
 } as const;
