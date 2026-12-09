@@ -1786,8 +1786,11 @@ model CallBoxProvision {
 /// /admin/ajustes y nunca se muestran.
 model VaultSecret {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  key       String   @unique
-  valueEnc  Bytes
-  updatedBy String?
+  key        String   @unique
+  valueEnc   Bytes?
+  /// Sólo de paso: un operador que no tiene la llave maestra lo deja aquí y la app lo cifra en la
+  /// primera lectura y lo borra (`call-boxes.server.ts`).
+  valuePlain String?
+  updatedBy  String?
   updatedAt DateTime @updatedAt
 }

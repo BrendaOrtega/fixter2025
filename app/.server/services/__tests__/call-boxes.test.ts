@@ -25,12 +25,15 @@ describe("clonar el env de una caja", () => {
     "TURN_DOMAIN=llamadas.fixtergeek.com",
     "NODE_PORT=40001",
     "EASYBITS_SANDBOX_ID=sb_x",
+    "TURN_SERVE=1",
+    "TURN_CERT_B64=pem",
+    "TURN_KEY_B64=pem",
   ].join("\n");
 
   it("se queda con el plan y las llaves de subida, nunca con RTMP, dominio, TURN ni secretos de la fuente", () => {
     const out = parseEnv(env);
     expect(out).toEqual({ LK_API_KEY: "fxcall", BOX_PLAN: "evento", BOX_MAX_PARTICIPANTS: "100", BOX_ROOM_PREFIX: "fx-", HLS_BUCKET: "videos", HLS_SECRET_ACCESS_KEY: "k" });
-    for (const k of ["RTMP_TARGETS", "PUBLIC_WS_URL", "TURN_DOMAIN", "LK_API_SECRET", "ADMIN_TOKEN", "EVENT_TICKET_SECRET", "BOX_OWNER_KEY", "NODE_PORT"]) expect(CLONE_ENV.test(k)).toBe(false);
+    for (const k of ["RTMP_TARGETS", "PUBLIC_WS_URL", "TURN_DOMAIN", "LK_API_SECRET", "ADMIN_TOKEN", "EVENT_TICKET_SECRET", "BOX_OWNER_KEY", "NODE_PORT", "TURN_SERVE", "TURN_CERT_B64", "TURN_KEY_B64", "LK_TCP_PORT"]) expect(CLONE_ENV.test(k)).toBe(false);
   });
 
   it("URL pública del 8088", () => {

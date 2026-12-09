@@ -7,7 +7,10 @@
 //
 // Una caja nueva es copia de una que ya funciona (la «fuente» de su tipo): se lee su env, se queda
 // sólo lo de la lista blanca (plan, prefijo, llaves de subida HLS…) y se le generan secretos propios.
-// Nunca hereda las llaves RTMP del club, su dominio propio ni su TURN.
+// Nunca hereda las llaves RTMP del club ni su dominio propio. Conectividad igual que el huddle de
+// Ghosty Teams (`ghosty-studio/app/lib/runtime/huddle-box.server.ts`): UDP + respaldo ICE por TCP
+// (7881, port-preserving) y `PUBLIC_WS_URL` explícito. Sin TURN: el 443 del fierro B es del TURN de
+// Ghosty Vision y el del A es de Caddy (`~/ghosty-vision/docs/livekit.md` §2).
 //
 // Mismos pasos que `sandbox-host/scripts/create_fixter_call_box.sh`, sin SSH:
 //   create → esperar running → expose-raw 7882/udp (NODE_PORT) → expose 8088 y 7880 → agent/start → /health.
@@ -41,6 +44,18 @@ export async function setVaultSecret(key: string, value: string, by: string) {
 async function vaultSecret(key: string): Promise<string | null> {
   const row = await db.vaultSecret.findUnique({ where: { key } }).catch(() => null);
   if (!row) return null;
+  // Dejado en claro por un operador (sin la llave maestra a mano): se cifra ya y se borra el claro.
+  if (row.valuePlain) {
+    const plain = row.valuePlain;
+    if (vaultIsConfigured()) {
+      await db.vaultSecret
+        .update({ where: { key }, data: { valueEnc: new Uint8Array(encryptSecret(plain)), valuePlain: null } })
+        .then(() => console.log(`[cajas] ${key} quedó cifrado en la bóveda`))
+        .catch((e) => console.error(`[cajas] no pude cifrar ${key}:`, e instanceof Error ? e.message : e));
+    }
+    return plain;
+  }
+  if (!row.valueEnc) return null;
   try {
     return decryptSecret(row.valueEnc);
   } catch {
@@ -155,10 +170,16 @@ export async function createCallBox(kind: BoxKind): Promise<{ ok: true; box: New
   const raw = await api(token, "POST", `/v1/sandbox/${sid}/expose-raw`, { port: 7882, protocol: "udp" });
   const nodePort = raw.json?.hostPort;
   if (!nodePort) return fail("no se abrió el puerto de medios (udp)");
+  // Respaldo ICE por TCP (quien tiene UDP bloqueado): port-preserving como el UDP.
+  const tcp = await api(token, "POST", `/v1/sandbox/${sid}/expose-raw`, { port: 7881, protocol: "tcp" });
+  const tcpPort = tcp.json?.hostPort;
+  if (!tcpPort) return fail("no se abrió el puerto de respaldo (tcp)");
   for (const port of [8088, 7880]) await api(token, "POST", `/v1/sandbox/${sid}/expose`, { port });
 
   const adminToken = rand(), ticketSecret = rand();
-  const env = { ...base, LK_API_SECRET: rand(), ADMIN_TOKEN: adminToken, EVENT_TICKET_SECRET: ticketSecret, BOX_OWNER_KEY: rand(), NODE_PORT: String(nodePort) };
+  const env = { ...base, LK_API_SECRET: rand(), ADMIN_TOKEN: adminToken, EVENT_TICKET_SECRET: ticketSecret, BOX_OWNER_KEY: rand(), NODE_PORT: String(nodePort), LK_TCP_PORT: String(tcpPort),
+    // La URL del SFU la dice el servidor (ver `server.mjs`): explícita, no adivinada desde el host.
+    PUBLIC_WS_URL: `wss://sb-${sid.replace(/^sb_/, "")}-7880.sandboxes.easybits.cloud` };
   await api(token, "POST", `/v1/sandbox/${sid}/agent/start`, { unit: "livekit-runtime", envFile: "/etc/livekit-runtime/.env", port: 8088, healthPath: "/health", timeoutSeconds: 60, env }, 90_000);
 
   let healthy = false;
