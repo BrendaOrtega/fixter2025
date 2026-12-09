@@ -94,9 +94,7 @@ export default function AdminAjustes() {
               <input type="hidden" name="id" value={t.id} />
               <div className="flex items-center justify-between gap-3">
                 <input name="name" defaultValue={t.name} className={`${input} font-medium max-w-xs`} />
-                <span className={`text-xs rounded-full px-2 py-0.5 ${t.state === null ? "bg-zinc-100 text-zinc-500" : t.state.recording ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
-                  {t.state === null ? "sin respuesta" : t.state.recording ? `grabando ${t.state.room ?? ""}` : "libre"}
-                </span>
+                <span className="text-xs text-zinc-400">{t.enabled ? "encendido" : "apagado"} · {fmt(t.updatedAt)}</span>
               </div>
               <input name="url" defaultValue={t.url} className={input} />
               <div className="grid grid-cols-2 gap-3">

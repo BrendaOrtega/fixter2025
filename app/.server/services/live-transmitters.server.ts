@@ -116,11 +116,14 @@ export async function saveTransmitter(input: { id?: string; name: string; url: s
   return { ok: true as const };
 }
 
-/** Para el admin: sin secretos. */
+/**
+ * Para el admin: sin secretos y SIN preguntarle nada a las cajas. Preguntar por su URL pública
+ * despierta a una caja dormida y le reinicia el reloj de 5 min: abrir el admin las tenía prendidas.
+ * El estado en vivo está en la tarjeta «FixterGeek en vivo» de ghosty.studio/admin/cajas.
+ */
 export async function listTransmittersForAdmin() {
   await importLegacy().catch(() => null);
-  const rows = await db.liveTransmitter.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, url: true, trialOnly: true, enabled: true, updatedAt: true } });
-  return Promise.all(rows.map(async (r) => ({ ...r, state: await stateOf({ url: r.url, token: "", secret: "" }) })));
+  return db.liveTransmitter.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, url: true, trialOnly: true, enabled: true, updatedAt: true } });
 }
 
 /** Sólo pruebas. */
