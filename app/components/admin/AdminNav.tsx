@@ -9,6 +9,7 @@ const links = [
   { href: "/admin/ratings", label: "Ratings" },
   { href: "/admin/sequences", label: "Sequences" },
   { href: "/admin/motor", label: "Motor" },
+  { href: "/admin/ajustes", label: "Ajustes" },
   { href: "/admin/productos", label: "Productos" },
   { href: "/admin/magnetos", label: "Magnetos" },
   { href: "/admin/suscriptores", label: "Suscriptores" },

@@ -25,7 +25,7 @@
 //   failed     → 12 h sin llegar; el anfitrión tiene «Reintentar».
 // Sólo a miembros se les entrega la URL del proxy HLS firmada (`~/.server/hls`).
 //
-// En parejas + S3 (9-dic-2026, con `LIVE_TX_UPLOAD=1` y transmisores): todo lo que se guarda graba en
+// En parejas + S3 (9-dic-2026, ajuste `live.selfUpload` en /admin/ajustes y transmisores encendidos): todo lo que se guarda graba en
 // un transmisor que sube los segmentos directo a Tigris mientras graba (`selfUpload`). La fila se crea
 // ANTES de arrancar porque su id es la carpeta de subida. Sin residuos: si el arranque falla, la fila y
 // su carpeta se borran; si la publicación no llega en 12 h, la carpeta se borra al marcarla `failed`;
@@ -36,7 +36,8 @@ import { buildHlsProxyUrl } from "~/.server/hls";
 import { clubCallRoom } from "~/.server/services/club-call.server";
 import { boxDeleteRecording, recordingCall } from "~/.server/services/club-call-box.server";
 import { endFacebookLive, prepareBroadcasts, signLiveEnvelope } from "~/.server/services/club-live.server";
-import { startOnTransmitter, stopOnTransmitter, transmitters } from "~/.server/services/live-transmitters.server";
+import { loadTransmitters, startOnTransmitter, stopOnTransmitter } from "~/.server/services/live-transmitters.server";
+import { getSetting } from "~/.server/config/settings.server";
 import { airQuota, isRecordingShareKey, trialAir } from "~/.server/services/live-plan.server";
 import { signedStoryboardVtt, storyboardResponse } from "~/.server/storyboard";
 import { livePlanOf, recordingMinutes, storageOf } from "~/lib/live-plans";
@@ -47,8 +48,8 @@ export const UPLOAD_GIVE_UP_MS = 12 * 60 * 60_000;
 const STOP_TIMEOUT_MS = 150_000;
 
 /** Grabar en parejas: los planes que guardan grabación suben directo a Tigris desde un transmisor. */
-export function selfUploadEnabled() {
-  return process.env.LIVE_TX_UPLOAD === "1" && transmitters().length > 0;
+export async function selfUploadEnabled() {
+  return (await getSetting("live.selfUpload")) && (await loadTransmitters()).length > 0;
 }
 
 /** Borra una fila de subida en vivo y lo que alcanzó a subir: nada queda en Tigris sin dueño. */
@@ -133,7 +134,7 @@ export async function startRecording(
   }
   // Grabar en parejas: el plan guarda grabación (o es una comunidad sin plan) → transmisor con subida.
   // La fila va primero: su id es la carpeta en Tigris a la que el transmisor sube desde el segundo 6.
-  const selfUpload = !already && !storageFull && (!plan || plan.keepsRecording) && selfUploadEnabled();
+  const selfUpload = !already && !storageFull && (!plan || plan.keepsRecording) && (await selfUploadEnabled());
   const upRow = selfUpload
     ? await db.communityRecording.create({
         data: {
@@ -160,7 +161,7 @@ export async function startRecording(
         return { ok: false as const, error: noTx(t.error ?? t.reason) };
       }
       viaTx = t;
-    } else if (plan && (!plan.keepsRecording || storageFull) && urls.length && transmitters().length) {
+    } else if (plan && (!plan.keepsRecording || storageFull) && urls.length && (await loadTransmitters()).length) {
       const t = await startOnTransmitter({ room, title, urls, height, maxMinutes, trial: plan.id === "prueba", ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
       if (t.ok) viaTx = t;
       else console.error(`[en-vivo] sin transmisor para ${room} (${t.reason}${t.error ? `: ${t.error}` : ""}); sale por la caja de salas`);
@@ -334,8 +335,8 @@ export function recordingTopic(r: { topic?: string | null; title: string }) {
 /** Último barrido de residuos por espacio (en memoria: basta con que corra de vez en cuando). */
 const lastSweep = new Map<string, number>();
 const SWEEP_EVERY_MS = 6 * 60 * 60_000;
-function sweepOrphans(communityId: string) {
-  if (!selfUploadEnabled() || Date.now() - (lastSweep.get(communityId) ?? 0) < SWEEP_EVERY_MS) return;
+async function sweepOrphans(communityId: string) {
+  if (Date.now() - (lastSweep.get(communityId) ?? 0) < SWEEP_EVERY_MS || !(await selfUploadEnabled())) return;
   lastSweep.set(communityId, Date.now());
   const loadKeep = async () =>
     new Set((await db.communityRecording.findMany({ where: { communityId }, select: { id: true } })).map((x) => x.id));
@@ -361,7 +362,7 @@ export async function listRecordings(communityId: string, canMod: boolean) {
       if (status === "failed" && r.selfUpload) await removeClubRecordingFiles(communityId, r.id);
     }
   }
-  sweepOrphans(communityId);
+  void sweepOrphans(communityId).catch(() => null);
   return rows
     .filter((r) => canMod || r.status === "ready" || r.status === "uploading")
     .map((r) => ({

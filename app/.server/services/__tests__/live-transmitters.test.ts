@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("~/.server/db", () => ({ db: {} }));
 vi.mock("~/.server/services/club-call-box.server", () => ({ boxPost: vi.fn() }));
 vi.mock("~/.server/services/club-live.server", () => ({ signLiveEnvelope: vi.fn((c: { room: string }, secret: string) => `env:${c.room}:${secret}`) }));
 
 import { boxPost } from "~/.server/services/club-call-box.server";
 import { signLiveEnvelope } from "~/.server/services/club-live.server";
-import { candidatesFor, startOnTransmitter, stopOnTransmitter, transmitters, type Transmitter } from "../live-transmitters.server";
+import { candidatesFor, parseLegacyTransmitters, startOnTransmitter, stopOnTransmitter, type Transmitter } from "../live-transmitters.server";
 
 const A: Transmitter = { url: "https://tx-a.test", token: "ta", secret: "sa" };
 const B: Transmitter = { url: "https://tx-b.test", token: "tb", secret: "sb" };
@@ -40,12 +41,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("transmitters", () => {
+describe("parseLegacyTransmitters", () => {
   it("lee la lista y descarta las entradas mal formadas", () => {
     const raw = JSON.stringify([{ url: "https://tx-a.test/", token: "ta", secret: "sa" }, { url: "http://sin-tls.test", token: "x", secret: "y" }, { url: "https://sin-secreto.test", token: "x" }, { ...T }]);
-    expect(transmitters(raw)).toEqual([A, T]);
-    expect(transmitters("no es json")).toEqual([]);
-    expect(transmitters("")).toEqual([]);
+    expect(parseLegacyTransmitters(raw)).toEqual([A, T]);
+    expect(parseLegacyTransmitters("no es json")).toEqual([]);
+    expect(parseLegacyTransmitters("")).toEqual([]);
   });
 });
 

@@ -1710,3 +1710,31 @@ model PodcastDownload {
   @@unique([episodeId, day, ipHash])
   @@index([episodeId, createdAt])
 }
+
+/// Ajustes operativos editables en caliente desde /admin/ajustes (registro tipado con valores por
+/// defecto y validación en `app/.server/config/settings.server.ts`). Nada de secretos aquí.
+model AppSetting {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  key       String   @unique
+  value     Json
+  /// Quién lo cambió por última vez (correo del admin, o «migración env»).
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Cajas transmisoras de /en-vivo (`live-transmitters.server.ts`). El ADMIN_TOKEN y el
+/// EVENT_TICKET_SECRET de cada caja van cifrados con la bóveda (`STREAM_KEYS_MASTER`).
+model LiveTransmitter {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  url       String   @unique
+  tokenEnc  Bytes
+  secretEnc Bytes
+  /// Reservado para pruebas gratis.
+  trialOnly Boolean  @default(false)
+  /// Apagado: no toma transmisiones nuevas (las que ya tiene se pueden parar).
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

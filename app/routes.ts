@@ -150,6 +150,7 @@ export default [
     route("webinar", "routes/admin/webinar.tsx"), // → /admin/suscriptores
     route("sequences", "routes/admin/sequences.tsx"),
     route("motor", "routes/admin/motor.tsx"), // corridas del cron y envíos fallidos
+    route("ajustes", "routes/admin/ajustes.tsx"), // interruptores en la DB y transmisores de /en-vivo
     route("productos", "routes/admin/productos.tsx"),
     route("magnetos", "routes/admin/magnetos.tsx"),
     route("libros", "routes/admin/libros.tsx"),

@@ -5,13 +5,18 @@
 // sala de la caja de salas como grabador oculto (con un pase que ella emite), componen el video y
 // lo mandan a YouTube. Uno por transmisión; duermen cuando no transmiten.
 //
-//   LIVE_TX_BOXES  JSON `[{ "url": "https://…", "token": "<ADMIN_TOKEN>", "secret": "<EVENT_TICKET_SECRET>", "trialOnly": true? }]`
-//                  `trialOnly`: reservado para pruebas gratis (una prueba es decisión de compra y no espera).
+// Registro (9-dic-2026): los transmisores viven en la DB (`LiveTransmitter`), se dan de alta y se
+// apagan desde /admin/ajustes. Su ADMIN_TOKEN y EVENT_TICKET_SECRET van cifrados con la bóveda
+// (AES-256-GCM, `STREAM_KEYS_MASTER`): la única env que queda es la llave maestra.
+// `trialOnly`: reservado para pruebas gratis (una prueba es decisión de compra y no espera).
+// Migración: si la tabla está vacía y existe la env vieja `LIVE_TX_BOXES`, se importa una vez.
 //
 // Planes sin grabación (prueba, por llamada, Indi): el transmisor sólo transmite y tira el MP4 al parar.
 // Con `upload` (9-dic-2026, «en parejas + S3»): el transmisor además sube la grabación por segmentos
 // directo a Tigris en `upload.prefix` y al parar publica el master; no deja MP4 en ninguna caja.
 // Sin `LIVE_TX_BOXES`, o sin transmisor libre, los planes sin grabación salen por la caja de salas.
+import { db } from "~/.server/db";
+import { decryptSecret, encryptSecret, vaultIsConfigured } from "~/.server/live/secret-vault.server";
 import { boxPost } from "~/.server/services/club-call-box.server";
 import { signLiveEnvelope } from "~/.server/services/club-live.server";
 
@@ -24,8 +29,8 @@ const STATE_TIMEOUT_MS = 6_000;
 const START_TIMEOUT_MS = 45_000;
 const STOP_TIMEOUT_MS = 120_000;
 
-/** Transmisores configurados; una entrada mal formada se ignora. */
-export function transmitters(raw = process.env.LIVE_TX_BOXES): Transmitter[] {
+/** Formato de la env vieja `LIVE_TX_BOXES` (sólo para importarla); una entrada mal formada se ignora. */
+export function parseLegacyTransmitters(raw = process.env.LIVE_TX_BOXES): Transmitter[] {
   if (!raw?.trim()) return [];
   let list: unknown;
   try {
@@ -40,6 +45,87 @@ export function transmitters(raw = process.env.LIVE_TX_BOXES): Transmitter[] {
     if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(url) || typeof t.token !== "string" || typeof t.secret !== "string" || !t.token || !t.secret) return [];
     return [{ url, token: t.token, secret: t.secret, ...(t.trialOnly ? { trialOnly: true } : {}) }];
   });
+}
+
+/** Prisma `Bytes` pide un Uint8Array propio. */
+const enc = (plain: string) => new Uint8Array(encryptSecret(plain));
+
+export const TX_URL_RE = /^https:\/\/[a-z0-9.-]+(:\d+)?$/i;
+const TTL_MS = 15_000;
+let cached: { at: number; all: (Transmitter & { enabled: boolean })[] } | null = null;
+
+/** Si la tabla está vacía y queda la env vieja, la importa cifrada (una vez). */
+async function importLegacy() {
+  const legacy = parseLegacyTransmitters();
+  if (!legacy.length || !vaultIsConfigured() || (await db.liveTransmitter.count()) > 0) return;
+  for (const [i, t] of legacy.entries()) {
+    await db.liveTransmitter
+      .create({ data: { name: `Transmisor ${i + 1}`, url: t.url, tokenEnc: enc(t.token), secretEnc: enc(t.secret), trialOnly: !!t.trialOnly } })
+      .catch((e) => console.error("[en-vivo] no importé el transmisor", t.url, e instanceof Error ? e.message : e));
+  }
+  console.log(`[en-vivo] importados ${legacy.length} transmisores de LIVE_TX_BOXES a la DB; ya se puede borrar la env`);
+}
+
+/**
+ * Transmisores de la DB, descifrados y en caché corta. Por defecto sólo los encendidos (los que
+ * toman transmisiones nuevas); `all` incluye los apagados, para poder parar lo que tengan.
+ */
+export async function loadTransmitters(opts: { all?: boolean } = {}): Promise<Transmitter[]> {
+  if (!cached || Date.now() - cached.at > TTL_MS) {
+    try {
+      await importLegacy();
+      const rows = await db.liveTransmitter.findMany({ orderBy: { name: "asc" } });
+      cached = {
+        at: Date.now(),
+        all: rows.flatMap((r) => {
+          try {
+            return [{ url: r.url, token: decryptSecret(r.tokenEnc), secret: decryptSecret(r.secretEnc), enabled: r.enabled, ...(r.trialOnly ? { trialOnly: true } : {}) }];
+          } catch (e) {
+            console.error(`[en-vivo] no pude descifrar el transmisor ${r.name}:`, e instanceof Error ? e.message : e);
+            return [];
+          }
+        }),
+      };
+    } catch (e) {
+      console.error("[en-vivo] no pude leer los transmisores:", e instanceof Error ? e.message : e);
+      if (!cached) return [];
+    }
+  }
+  return cached.all.filter((t) => opts.all || t.enabled).map(({ enabled: _e, ...t }) => t);
+}
+
+/** Alta o actualización de un transmisor desde el admin. Los secretos sólo se escriben, nunca se leen de vuelta. */
+export async function saveTransmitter(input: { id?: string; name: string; url: string; token?: string; secret?: string; trialOnly: boolean; enabled: boolean }) {
+  const url = input.url.trim().replace(/\/+$/, "");
+  const name = input.name.trim().slice(0, 60);
+  if (!name) return { ok: false as const, error: "Falta el nombre" };
+  if (!TX_URL_RE.test(url)) return { ok: false as const, error: "La URL debe ser https://host (sin ruta)" };
+  if (!vaultIsConfigured()) return { ok: false as const, error: "Falta STREAM_KEYS_MASTER: no hay con qué cifrar" };
+  const secrets = {
+    ...(input.token?.trim() ? { tokenEnc: enc(input.token.trim()) } : {}),
+    ...(input.secret?.trim() ? { secretEnc: enc(input.secret.trim()) } : {}),
+  };
+  if (input.id) {
+    await db.liveTransmitter.update({ where: { id: input.id }, data: { name, url, trialOnly: input.trialOnly, enabled: input.enabled, ...secrets } });
+  } else {
+    if (!secrets.tokenEnc || !secrets.secretEnc) return { ok: false as const, error: "Un transmisor nuevo necesita su ADMIN_TOKEN y su EVENT_TICKET_SECRET" };
+    if (await db.liveTransmitter.findFirst({ where: { url } })) return { ok: false as const, error: "Ya hay un transmisor con esa URL" };
+    await db.liveTransmitter.create({ data: { name, url, trialOnly: input.trialOnly, enabled: input.enabled, tokenEnc: secrets.tokenEnc, secretEnc: secrets.secretEnc } });
+  }
+  cached = null;
+  return { ok: true as const };
+}
+
+/** Para el admin: sin secretos. */
+export async function listTransmittersForAdmin() {
+  await importLegacy().catch(() => null);
+  const rows = await db.liveTransmitter.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, url: true, trialOnly: true, enabled: true, updatedAt: true } });
+  return Promise.all(rows.map(async (r) => ({ ...r, state: await stateOf({ url: r.url, token: "", secret: "" }) })));
+}
+
+/** Sólo pruebas. */
+export function clearTransmittersCache() {
+  cached = null;
 }
 
 /** Una llamada a un transmisor. `json: null` = no contestó. */
@@ -87,8 +173,9 @@ export type TxStart =
  */
 export async function startOnTransmitter(
   req: { room: string; title: string; urls: string[]; height?: 720 | 1080; maxMinutes?: number; lang?: "en"; trial?: boolean; upload?: { prefix: string } },
-  list = transmitters()
+  list?: Transmitter[]
 ): Promise<TxStart> {
+  list ??= await loadTransmitters();
   if (!list.length) return { ok: false, reason: "none" };
   const states = await Promise.all(list.map(async (tx) => ({ tx, state: await stateOf(tx) })));
   const already = states.find((s) => s.state?.recording && s.state.room === req.room);
@@ -137,7 +224,9 @@ export async function startOnTransmitter(
  * Detiene la transmisión de `room` en el transmisor `url` y borra su MP4 (estos planes no guardan
  * grabación). Si el transmisor ya había parado solo (tope de minutos, sala vacía), sólo limpia.
  */
-export async function stopOnTransmitter(url: string, room: string, file: string | null, list = transmitters()): Promise<{ ok: boolean; error?: string }> {
+export async function stopOnTransmitter(url: string, room: string, file: string | null, list?: Transmitter[]): Promise<{ ok: boolean; error?: string }> {
+  // Incluye los apagados: apagar uno no debe dejar una transmisión suya sin poder pararse.
+  list ??= await loadTransmitters({ all: true });
   await boxPost("/admin/recorder/remote", { room, url: null }, 10_000).catch(() => null);
   const tx = list.find((t) => t.url === url.replace(/\/+$/, ""));
   if (!tx) return { ok: true }; // el transmisor ya no existe: no hay nada que parar
