@@ -20,8 +20,14 @@ import { decryptSecret, encryptSecret, vaultIsConfigured } from "~/.server/live/
 
 export type BoxKind = "tx" | "rooms";
 
-/** Router de sandbox-host por el bridge del fierro A (donde corre la app). */
-const ROUTER_URL = (process.env.SANDBOX_ROUTER_URL || "http://172.20.0.1:8079").replace(/\/$/, "");
+/**
+ * API pública del router (Caddy del fierro A → :8079). La caja de la app no puede usar el bridge
+ * (`172.20.0.1:8079`): el firewall de las cajas sólo les deja el 80/443 y el mesh.
+ */
+const ROUTER_URL = (process.env.SANDBOX_ROUTER_URL || "https://ns3140187.ip-54-38-94.eu").replace(/\/$/, "");
+
+/** Último motivo por el que no nació una caja, por tipo (para el admin). */
+export const lastBoxError = new Map<BoxKind, { at: Date; error: string }>();
 const OWNER = "fixter-calls";
 /** Nombre de la caja cuyo env se copia, por tipo. */
 const SOURCE: Record<BoxKind, string> = { tx: "call-tx-1", rooms: "call-espera-prueba" };
@@ -125,9 +131,18 @@ export type NewBox = { sandboxId: string; url: string; adminToken: string; ticke
  * tira (no deja cajas a medias) y contesta el motivo.
  */
 export async function createCallBox(kind: BoxKind): Promise<{ ok: true; box: NewBox } | { ok: false; error: string }> {
+  const r = await createCallBoxOnce(kind);
+  if (r.ok) lastBoxError.delete(kind);
+  else lastBoxError.set(kind, { at: new Date(), error: r.error });
+  return r;
+}
+
+async function createCallBoxOnce(kind: BoxKind): Promise<{ ok: true; box: NewBox } | { ok: false; error: string }> {
   const token = await vaultSecret(TENANT_TOKEN_KEY);
   if (!token) return { ok: false, error: "falta el token de cajas en /admin/ajustes" };
 
+  const listed = await api(token, "GET", "/v1/sandbox");
+  if (!listed.ok) return { ok: false, error: `el router no contestó (${listed.status}: ${String(listed.json?.error ?? "")})` };
   const source = (await listBoxes(token)).find((b) => b.name === SOURCE[kind]);
   if (!source) return { ok: false, error: `no encontré la caja fuente ${SOURCE[kind]}` };
   // Duerme casi siempre: se despierta para leerle el env (~0.2 s; si ya estaba despierta no pasa nada).

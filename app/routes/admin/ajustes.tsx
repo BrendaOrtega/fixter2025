@@ -3,7 +3,7 @@ import { Form, data, useActionData, useLoaderData, useNavigation } from "react-r
 import { getAdminOrRedirect } from "~/.server/dbGetters";
 import { isSettingKey, listSettings, setSetting } from "~/.server/config/settings.server";
 import { keepSpareTransmitter, listTransmittersForAdmin, saveTransmitter } from "~/.server/services/live-transmitters.server";
-import { provisioning, setVaultSecret, TENANT_TOKEN_KEY, tenantConfigured } from "~/.server/services/call-boxes.server";
+import { lastBoxError, provisioning, setVaultSecret, TENANT_TOKEN_KEY, tenantConfigured } from "~/.server/services/call-boxes.server";
 import { listRoomBoxesForAdmin, provisionRoomBox } from "~/.server/services/call-room-boxes.server";
 import { AdminNav } from "~/components/admin/AdminNav";
 
@@ -15,7 +15,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const [settings, transmitters, roomBoxes, tenant, txBirth, roomBirth] = await Promise.all([
     listSettings(), listTransmittersForAdmin(), listRoomBoxesForAdmin(), tenantConfigured(), provisioning("tx"), provisioning("rooms"),
   ]);
-  return { settings, transmitters, roomBoxes, tenant, txBirth, roomBirth };
+  const errors = Object.fromEntries([...lastBoxError].map(([k, v]) => [k, `${v.error} (${v.at.toISOString()})`]));
+  return { settings, transmitters, roomBoxes, tenant, txBirth, roomBirth, errors };
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -63,7 +64,7 @@ const fmt = (d: Date | string | null) =>
   d ? new Date(d).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" }) : "—";
 
 export default function AdminAjustes() {
-  const { settings, transmitters, roomBoxes, tenant, txBirth, roomBirth } = useLoaderData<typeof loader>();
+  const { settings, transmitters, roomBoxes, tenant, txBirth, roomBirth, errors } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
   const input = "w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-400";
@@ -135,6 +136,7 @@ export default function AdminAjustes() {
                 {roomBirth ? "Naciendo una caja de salas…" : "Levantar una ahora"}
               </button>
             </Form>
+            {errors.rooms && <p className="mt-2 text-xs text-red-700">La última no nació: {errors.rooms}</p>}
           </div>
           {roomBoxes.map((b) => (
             <div key={b.id} className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm text-sm">
@@ -159,6 +161,7 @@ export default function AdminAjustes() {
                 {txBirth ? "Naciendo un transmisor…" : "Levantar uno ahora"}
               </button>
             </Form>
+            {errors.tx && <p className="mt-2 text-xs text-red-700">El último no nació: {errors.tx}</p>}
           </div>
           {transmitters.map((t) => (
             <div key={t.id} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
