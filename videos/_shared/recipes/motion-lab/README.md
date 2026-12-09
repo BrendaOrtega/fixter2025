@@ -47,6 +47,7 @@ El contrato de una receta está en `MOLDE.md`. Hoja de contactos: `GALERIA.png`.
 | `blueprint-route` | ida y vuelta con parada fallida y respuesta tecleada; Ghosty carga el dato (canvas 2D) | "dns lookup" de cute.mp4 (24 sep) |
 | `sketch-layers` | página que se inclina y se separa en hojas, piel de boceto técnico con rough.js | "layers" de cute.mp4 (24 sep) |
 | `glass-pill` | pastilla de vidrio tipo Apple Liquid Glass (refracción en el filo, blur saturado) con ícono que se dibuja; 1080×1920 | aviso «steps in the caption» de un short (22 oct) |
+| `glass-folder` | ícono de vidrio esmerilado en 3D falso: tapa que se abate sobre su bisagra (CSS `rotateX` + `backdrop-filter`) y deja ver lo de adentro; 720×720 | réplica de un loop de Blender en LinkedIn (9 dic), SSIM 0.98 |
 | `beat-scenes` | cinco escenas que tocan con la música medida: metrónomo (`beats`), batería (`audio --band`), split-flap (`sections`), sello (`downbeats`) y vúmetro (`loudness,envelope`); `score-tracks.mjs` elige la pista; 1080×1920 | demo de `beats`/`audio` de HyperFrames 0.8.212 (28 oct) |
 | `echo-smear` | estela automática que escala con la velocidad (Echo de AE, operador Maximum) pegada a cualquier tween con una línea; 1080×1920 | componente del registro HyperFrames 0.8.212 (28 oct) |
 | `filmed-screen` | captura real de la UI en perspectiva de monitor, con órbita y cámara que persigue lo que se teclea; parche con `glow`, `grain` y `bg` como opciones; 1080×1920 | componente del registro HyperFrames 0.8.212 + parche (28 oct) |

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Materiales del taller · FixterGeek</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root { --bg:#0E1317; --panel:#151c21; --line:#222d33; --mint:#85DDCB; --green:#8DCF6E; --ink:#F2F5F4; --muted:#7C8A8E; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Inter, system-ui, sans-serif; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:18px 20px; border-bottom:1px solid var(--line); }
+  header img { height:30px; filter: drop-shadow(0 0 6px rgba(133,221,203,.25)); }
+  header a { color:var(--mint); font-size:14px; text-decoration:none; }
+  main { max-width:980px; margin:0 auto; padding:28px 20px 60px; }
+  .eyebrow { color:var(--mint); font-size:13px; font-weight:600; letter-spacing:.04em; }
+  h1 { font-size:26px; line-height:1.2; margin:6px 0 8px; }
+  .sub { color:var(--muted); margin:0 0 26px; font-size:15px; }
+
+  .grid { display:grid; grid-template-columns:1fr; gap:16px; }
+  @media (min-width:640px){ .grid { grid-template-columns:repeat(3,1fr); } h1{font-size:34px;} }
+
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:22px 18px 18px;
+    text-decoration:none; color:inherit; display:flex; flex-direction:column; align-items:center; gap:14px;
+    transition:border-color .3s, transform .3s; cursor:pointer; }
+  .card:hover, .card.open { border-color:rgba(133,221,203,.45); transform:translateY(-2px); }
+  .card h3 { margin:0; font-size:16px; } .card p { margin:2px 0 0; color:var(--muted); font-size:13px; text-align:center; }
+  .meta { display:flex; gap:8px; } .pill { font-size:12px; padding:4px 10px; border-radius:999px; background:rgba(133,221,203,.1); color:var(--mint); }
+
+  /* ---- carpeta de vidrio (patrón glass-folder) ---- */
+  .folder { position:relative; width:180px; height:140px; }
+  .folder .plate { position:absolute; inset:0; }
+  .folder .inside { position:absolute; left:22px; right:22px; top:34px; height:66px; border-radius:10px;
+    display:grid; place-items:center; opacity:0; transform:translateY(22px);
+    transition:opacity .9s cubic-bezier(.22,1,.36,1), transform 1s cubic-bezier(.22,1,.36,1); }
+  .folder .stage { position:absolute; inset:0; perspective:700px; }
+  .folder .flap { position:absolute; left:-6px; right:-6px; top:30px; bottom:4px; border-radius:16px;
+    transform-origin:50% 100%;
+    backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px);
+    background:rgba(133,221,203,.55);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 0 4px 1px rgba(40,90,80,.2);
+    transition: transform 1.6s cubic-bezier(.16,1,.3,1), background 1.2s, box-shadow 1.2s, backdrop-filter 1.2s; }
+  .folder .shadow { position:absolute; left:10px; right:10px; bottom:-14px; height:26px; border-radius:50%;
+    background:#000; filter:blur(12px); opacity:.55; }
+  /* abierto: la tapa se abate hacia el frente, se aclara y engrosa el canto */
+  .card:hover .flap, .card.open .flap, .drop.open .flap { transform:rotateX(-32deg); background:rgba(133,221,203,.14);
+    backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.8), inset 0 0 18px 6px rgba(70,140,125,.65); }
+  .card:hover .inside, .card.open .inside, .drop.open .inside { opacity:1; transform:translateY(-14px); }
+  /* al cerrar va más rápido, como en el original (1.0 s contra 1.6 s) */
+  .card:not(:hover):not(.open) .flap, .drop:not(.open) .flap { transition-duration:1s; transition-timing-function:cubic-bezier(.65,0,.35,1); }
+
+  /* ---- zona para subir la tarea ---- */
+  .drop { margin-top:28px; border:1.5px dashed var(--line); border-radius:20px; padding:26px 18px;
+    display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center; transition:border-color .3s, background .3s; }
+  .drop.over { border-color:var(--mint); background:rgba(133,221,203,.05); }
+  .drop h3 { margin:0; font-size:17px; } .drop p { margin:0; color:var(--muted); font-size:14px; }
+  .btn { background:var(--mint); color:var(--bg); font-weight:600; border:0; border-radius:12px; padding:12px 18px; font-size:15px; cursor:pointer; }
+  .status { font-size:14px; color:var(--green); min-height:20px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://www.fixtergeek.com/logo.png" alt="FixterGeek" />
+  <a href="https://www.fixtergeek.com" target="_blank" rel="noopener">Mis cursos</a>
+</header>
+
+<main>
+  <div class="eyebrow">TALLER · SISTEMAS AGÉNTICOS</div>
+  <h1>Materiales de la sesión 3</h1>
+  <p class="sub">Pasa el cursor sobre cada carpeta para ver lo que trae (en el teléfono, tócala).</p>
+
+  <div class="grid">
+    <a class="card" data-folder>
+      <div class="folder">
+        <div class="shadow"></div>
+        <svg class="plate" viewBox="0 0 180 140"><path d="M8 26 Q8 16 18 16 H66 Q72 16 75 20 L84 30 H162 Q172 30 172 40 V132 H8 Z" fill="#5fb9a6"/></svg>
+        <!-- lámina de diapositiva -->
+        <div class="inside"><svg width="96" height="48" viewBox="0 0 96 48"><rect x="2" y="2" width="92" height="44" rx="6" fill="#0E1317" stroke="#85DDCB" stroke-width="2"/><rect x="12" y="12" width="40" height="6" rx="3" fill="#85DDCB"/><rect x="12" y="24" width="60" height="4" rx="2" fill="#7C8A8E"/><rect x="12" y="32" width="48" height="4" rx="2" fill="#7C8A8E"/><circle cx="78" cy="16" r="6" fill="#8DCF6E"/></svg></div>
+        <div class="stage"><div class="flap"></div></div>
+      </div>
+      <div><h3>Diapositivas</h3><p>El deck completo de la sesión</p></div>
+      <div class="meta"><span class="pill">42 láminas</span><span class="pill">PDF</span></div>
+    </a>
+
+    <a class="card" data-folder>
+      <div class="folder">
+        <div class="shadow"></div>
+        <svg class="plate" viewBox="0 0 180 140"><path d="M8 26 Q8 16 18 16 H66 Q72 16 75 20 L84 30 H162 Q172 30 172 40 V132 H8 Z" fill="#5fb9a6"/></svg>
+        <!-- editor con código -->
+        <div class="inside"><svg width="96" height="48" viewBox="0 0 96 48"><rect x="2" y="2" width="92" height="44" rx="6" fill="#0E1317" stroke="#85DDCB" stroke-width="2"/><circle cx="10" cy="9" r="2" fill="#7C8A8E"/><circle cx="17" cy="9" r="2" fill="#7C8A8E"/><rect x="10" y="17" width="26" height="4" rx="2" fill="#85DDCB"/><rect x="40" y="17" width="34" height="4" rx="2" fill="#F2F5F4"/><rect x="18" y="26" width="40" height="4" rx="2" fill="#8DCF6E"/><rect x="18" y="35" width="28" height="4" rx="2" fill="#7C8A8E"/></svg></div>
+        <div class="stage"><div class="flap"></div></div>
+      </div>
+      <div><h3>Código</h3><p>El repo del agente que armamos en vivo</p></div>
+      <div class="meta"><span class="pill">12 archivos</span><span class="pill">TypeScript</span></div>
+    </a>
+
+    <a class="card" data-folder>
+      <div class="folder">
+        <div class="shadow"></div>
+        <svg class="plate" viewBox="0 0 180 140"><path d="M8 26 Q8 16 18 16 H66 Q72 16 75 20 L84 30 H162 Q172 30 172 40 V132 H8 Z" fill="#5fb9a6"/></svg>
+        <!-- reproductor -->
+        <div class="inside"><svg width="96" height="48" viewBox="0 0 96 48"><rect x="2" y="2" width="92" height="44" rx="6" fill="#0E1317" stroke="#85DDCB" stroke-width="2"/><circle cx="48" cy="21" r="11" fill="#85DDCB"/><path d="M45 15 L54 21 L45 27 Z" fill="#0E1317"/><rect x="10" y="38" width="76" height="3" rx="1.5" fill="#22302f"/><rect x="10" y="38" width="30" height="3" rx="1.5" fill="#8DCF6E"/></svg></div>
+        <div class="stage"><div class="flap"></div></div>
+      </div>
+      <div><h3>Grabación</h3><p>La sesión completa con capítulos</p></div>
+      <div class="meta"><span class="pill">1 h 48 min</span><span class="pill">HD</span></div>
+    </a>
+  </div>
+
+  <div class="drop" id="drop">
+    <div class="folder" id="dropFolder">
+      <div class="shadow"></div>
+      <svg class="plate" viewBox="0 0 180 140"><path d="M8 26 Q8 16 18 16 H66 Q72 16 75 20 L84 30 H162 Q172 30 172 40 V132 H8 Z" fill="#5fb9a6"/></svg>
+      <!-- hoja con palomita: la tarea entregada -->
+      <div class="inside"><svg width="96" height="48" viewBox="0 0 96 48"><rect x="30" y="2" width="36" height="44" rx="5" fill="#0E1317" stroke="#85DDCB" stroke-width="2"/><path d="M39 25 L46 32 L58 17" stroke="#8DCF6E" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="stage"><div class="flap"></div></div>
+    </div>
+    <h3>Entrega tu tarea</h3>
+    <p>Arrastra tu archivo aquí o elígelo desde tu compu.</p>
+    <button class="btn" id="pick">Elegir archivo</button>
+    <input type="file" id="file" hidden />
+    <div class="status" id="status"></div>
+  </div>
+</main>
+
+<script>
+  // en el teléfono no hay hover: tocar abre y cierra la carpeta
+  document.querySelectorAll("[data-folder]").forEach((c) =>
+    c.addEventListener("click", () => c.classList.toggle("open")));
+
+  // la carpeta de la tarea se abre al arrastrar encima y se queda abierta al recibir el archivo
+  const drop = document.getElementById("drop"), status = document.getElementById("status");
+  const wrap = (on) => { drop.classList.toggle("over", on); drop.classList.toggle("open", on); };
+  const done = (name) => { drop.classList.add("open"); drop.classList.remove("over"); status.textContent = "✓ Recibimos " + name; };
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); wrap(true); });
+  drop.addEventListener("dragleave", () => { if (!status.textContent) wrap(false); });
+  drop.addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) done(f.name); });
+  document.getElementById("pick").addEventListener("click", () => document.getElementById("file").click());
+  document.getElementById("file").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) done(f.name); });
+</script>
+</body>
+</html>

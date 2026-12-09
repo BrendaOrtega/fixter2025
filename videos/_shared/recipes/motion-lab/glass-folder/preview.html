@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=720, height=720" />
+    <title>glass-folder</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      body { margin: 0; background: var(--bg); }
+      #root { position: relative; width: 720px; height: 720px; overflow: hidden; background: var(--bg); }
+      .layer { position: absolute; inset: 0; }
+
+      /* sombra de contacto: mancha suave bajo la carpeta (es lo que da el «flotar» de Blender) */
+      #shadow {
+        position: absolute; left: 190px; top: 400px; width: 340px; height: 110px; border-radius: 50%;
+        background: var(--shadow); filter: blur(34px); opacity: 0.8;
+      }
+
+      /* lámina trasera con pestaña (SVG nítido: queda arriba del vidrio) */
+      #back { position: absolute; left: 0; top: 0; width: 720px; height: 720px; }
+
+      /* hoja interior: sólo se ve a través del vidrio */
+      #paper {
+        position: absolute; left: 238px; top: 318px; width: 244px; height: 110px; border-radius: 18px;
+        background: var(--paper);
+      }
+
+      /* escena 3D: la tapa gira sobre su canto inferior (bisagra) hacia la cámara */
+      #stage { position: absolute; inset: 0; perspective: 1500px; perspective-origin: 360px 300px; }
+      #flap {
+        position: absolute; box-sizing: border-box; border-radius: 26px;
+        transform-origin: 50% 100%;
+        /* vidrio esmerilado: desenfoca lo que hay detrás (Chromium = motor del render) */
+        backdrop-filter: blur(var(--frost)); -webkit-backdrop-filter: blur(var(--frost));
+        background: rgba(var(--glass-rgb), var(--tint));
+        /* canto grueso del vidrio: anillo gris que crece al abrir */
+        box-shadow:
+          inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+          inset 0 0 var(--rim) calc(var(--rim) * 0.35) rgba(var(--rim-rgb), var(--rim-a));
+        /* desenfoque de profundidad en el canto inferior, como el DOF del render original */
+        -webkit-mask-image: linear-gradient(to bottom, #000 52%, rgba(0, 0, 0, 0) 100%);
+        mask-image: linear-gradient(to bottom, #000 52%, rgba(0, 0, 0, 0) 100%);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-width="720" data-height="720" data-duration="3.2">
+      <div class="layer">
+        <div id="shadow"></div>
+        <svg id="back" viewBox="0 0 720 720">
+          <defs>
+            <linearGradient id="plateShade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="var(--plate-top)" />
+              <stop offset="0.35" stop-color="var(--plate)" />
+              <stop offset="0.75" stop-color="var(--plate-deep)" />
+              <stop offset="1" stop-color="var(--plate-deep)" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <path id="plate" fill="url(#plateShade)" />
+        </svg>
+        <div id="paper"></div>
+        <div id="stage"><div id="flap"></div></div>
+      </div>
+    </div>
+    <script>
+      // Parámetros: todo lo que cambia entre usos vive aquí
+      const PARAMS = {
+        palette: "fixtergeek",         // "original" (gris Apple del video) | "fixtergeek" | "easybits"
+        // geometría en px del lienzo 720×720 (medida sobre el original)
+        plate: { x: 207, y: 262, w: 298, h: 150, r: 14, tabW: 118, tabH: 27, tabSlope: 36 },
+        flap: { x: 198, y: 270, w: 324, h: 212 },
+        openAngle: -30,               // grados de rotateX; negativo = el canto superior viene hacia la cámara
+        frost: 16,                    // px de desenfoque del vidrio
+        // ciclo medido: abre 1.6 s (desacelera), pausa, cierra 1.0 s (acelera y frena), pausa
+        cycle: { open: 1.6, holdOpen: 0.3, close: 1.0, holdClosed: 0.3 },
+        openEase: "power3.out",
+        closeEase: "power2.inOut",
+        loops: 1,                     // bucle finito: nunca repeat -1
+      };
+      const PALETTES = {
+        original:   { bg: "#f6f6f7", shadow: "#9a9aa4", paper: "#f4f4f7", plateTop: "#d9d9de", plate: "#a3a3aa", plateDeep: "#8e8e96", glass: "196,196,204", rim: "128,128,138" },
+        fixtergeek: { bg: "#0E1317", shadow: "#000000", paper: "#F2F5F4", plateTop: "#b7efe3", plate: "#85DDCB", plateDeep: "#5fb9a6", glass: "133,221,203", rim: "60,120,108" },
+        easybits:   { bg: "#0b0b0f", shadow: "#000000", paper: "#ffffff", plateTop: "#a78bfa", plate: "#7c3aed", plateDeep: "#5b21b6", glass: "124,58,237", rim: "251,191,36" },
+      };
+
+      const P = PALETTES[PARAMS.palette];
+      const root = document.getElementById("root");
+      const css = { "--bg": P.bg, "--shadow": P.shadow, "--paper": P.paper, "--plate-top": P.plateTop, "--plate": P.plate,
+        "--plate-deep": P.plateDeep, "--glass-rgb": P.glass, "--rim-rgb": P.rim, "--frost": PARAMS.frost + "px" };
+      for (const k in css) root.style.setProperty(k, css[k]);
+
+      // lámina trasera: rectángulo redondeado con pestaña a la izquierda y rampa
+      const { x, y, w, h, r, tabW, tabH, tabSlope } = PARAMS.plate;
+      const ty = y - tabH;
+      document.getElementById("plate").setAttribute("d", [
+        `M ${x} ${ty + r}`, `Q ${x} ${ty} ${x + r} ${ty}`,
+        `L ${x + tabW - 6} ${ty}`, `Q ${x + tabW} ${ty} ${x + tabW + 5} ${ty + 4}`,
+        `L ${x + tabW + tabSlope - 5} ${y - 4}`, `Q ${x + tabW + tabSlope} ${y} ${x + tabW + tabSlope + 6} ${y}`,
+        `L ${x + w - r} ${y}`, `Q ${x + w} ${y} ${x + w} ${y + r}`,
+        `L ${x + w} ${y + h}`, `L ${x} ${y + h}`, "Z",
+      ].join(" "));
+
+      const flap = document.getElementById("flap");
+      Object.assign(flap.style, { left: PARAMS.flap.x + "px", top: PARAMS.flap.y + "px",
+        width: PARAMS.flap.w + "px", height: PARAMS.flap.h + "px" });
+
+      // estado del vidrio: cerrado = gris casi opaco; abierto = transparente con canto grueso
+      const closed = { rotationX: 0, "--tint": 0.82, "--rim": "6px", "--rim-a": 0.25 };
+      const open = { rotationX: PARAMS.openAngle, "--tint": 0.28, "--rim": "34px", "--rim-a": 0.75 };
+
+      const tl = gsap.timeline({ paused: true });
+      tl.set(flap, { ...closed, transformPerspective: 0 }, 0);
+      tl.set("#paper", { opacity: 0.0 }, 0);
+      const c = PARAMS.cycle;
+      const period = c.open + c.holdOpen + c.close + c.holdClosed;
+      for (let i = 0; i < PARAMS.loops; i++) {
+        const t0 = i * period;
+        tl.to(flap, { ...open, duration: c.open, ease: PARAMS.openEase }, t0);
+        tl.to("#paper", { opacity: 1, duration: c.open * 0.6, ease: "power2.out" }, t0);
+        tl.to(flap, { ...closed, duration: c.close, ease: PARAMS.closeEase }, t0 + c.open + c.holdOpen);
+        tl.to("#paper", { opacity: 0, duration: c.close, ease: "power2.in" }, t0 + c.open + c.holdOpen);
+      }
+      tl.set({}, {}, PARAMS.loops * period);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

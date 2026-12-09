@@ -2,13 +2,14 @@ import { Suspense, useState } from "react";
 import { Await, useSearchParams } from "react-router";
 import { ClubVideo } from "../ClubVideo";
 import { PlayIcon } from "./icons";
+import { GlassFolder } from "./GlassFolder";
 import { EmptyNote, SectionHead, Tag, Wrap, btnGhost, card, shortDate } from "./ui";
 import type { ClubData, ClubRecording } from "./types";
 import { ClubPodcasts } from "~/components/podcast/PodcastUi";
 
 // Grabaciones: la más reciente destacada y el resto en cuadrícula con póster y duración. Al dar clic
 // se abre arriba el reproductor oficial (ClubVideo pide las URLs firmadas sólo cuando se monta).
-// Clasificación (3-dic-2026): chips de tema arriba (como los espacios de Circle o los módulos de Skool)
+// Clasificación (3-dic-2026; carpetas de vidrio desde el 9-dic): temas arriba (como los espacios de Circle o los módulos de Skool)
 // y la lista partida por mes, de lo más nuevo a lo más viejo (como el historial de YouTube).
 
 const grid = "grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3";
@@ -80,26 +81,42 @@ function topicsOf(list: ClubRecording[]) {
   return [...counts].map(([name, count]) => ({ name, count }));
 }
 
-function TopicChips({ topics, total, active, onPick }: {
+/** Póster de la grabación más reciente de un tema (o de todas): lo que asoma de su carpeta. */
+function topicPoster(list: ClubRecording[], topic: string | null) {
+  return list.find((r) => r.poster && (!topic || r.topic === topic))?.poster ?? null;
+}
+
+// Temas como carpetas de vidrio (9-dic-2026): al pasar el cursor asoma el póster de su grabación más
+// reciente; la elegida se queda abierta. En el teléfono la fila se desliza de lado.
+function TopicFolders({ topics, recordings, active, onPick }: {
   topics: { name: string; count: number }[];
-  total: number;
+  recordings: ClubRecording[];
   active: string | null;
   onPick: (topic: string | null) => void;
 }) {
-  const chip = (on: boolean) =>
-    `shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-      on ? "border-[#F2F5F4] bg-[#F2F5F4] text-background" : "border-[#232D33] bg-[#141B20] text-[#9AA7AA] hover:bg-[#1C252B] hover:text-[#F2F5F4]"
-    }`;
+  const items = [{ name: null as string | null, label: "Todas", count: recordings.length }, ...topics.map((t) => ({ name: t.name, label: t.name, count: t.count }))];
   return (
-    <nav aria-label="Temas" className="-mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1">
-      <button type="button" aria-pressed={!active} onClick={() => onPick(null)} className={chip(!active)}>
-        Todas <span className="opacity-60">{total}</span>
-      </button>
-      {topics.map((t) => (
-        <button key={t.name} type="button" aria-pressed={active === t.name} onClick={() => onPick(t.name)} className={chip(active === t.name)}>
-          {t.name} <span className="opacity-60">{t.count}</span>
-        </button>
-      ))}
+    <nav aria-label="Temas" className="-mx-1 mb-6 flex gap-2 overflow-x-auto px-1 pb-2 pt-3">
+      {items.map((t) => {
+        const on = active === t.name;
+        const poster = topicPoster(recordings, t.name);
+        return (
+          <button
+            key={t.label}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onPick(t.name)}
+            className="group/folder flex w-[124px] shrink-0 flex-col items-center gap-2 rounded-[10px] px-1.5 pb-2 pt-3 transition-colors hover:bg-[#141B20] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
+          >
+            <GlassFolder open={on} width={104}>
+              {poster ? <img src={poster} alt="" loading="lazy" className="h-full w-full object-cover" /> : <PlayIcon className="m-auto mt-[22%] h-3.5 w-3.5 text-brand-500" />}
+            </GlassFolder>
+            <span className={`line-clamp-2 text-center text-xs font-medium leading-tight ${on ? "text-[#F2F5F4]" : "text-[#9AA7AA]"}`}>
+              {t.label} <span className="opacity-60">{t.count}</span>
+            </span>
+          </button>
+        );
+      })}
     </nav>
   );
 }
@@ -203,7 +220,7 @@ function RecordingsGrid({ slug, recordings }: { slug: string; recordings: ClubRe
       )}
       {playing && rest.length > 0 && <h3 className="mb-2.5 text-sm font-semibold text-[#7C8A8E]">Más grabaciones</h3>}
       {/* Con un solo tema los chips no aportan nada. */}
-      {topics.length > 1 && <TopicChips topics={topics} total={recordings.length} active={activeTopic} onPick={setTopic} />}
+      {topics.length > 1 && <TopicFolders topics={topics} recordings={recordings} active={activeTopic} onPick={setTopic} />}
       <div className="grid gap-8">
         {months.map((m) => (
           <section key={m.label} aria-label={m.label}>
