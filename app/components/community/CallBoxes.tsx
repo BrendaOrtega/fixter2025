@@ -12,14 +12,14 @@ export const callBoxes = [
   {
     id: "asesoria",
     name: "Caja Asesoría",
-    priceMxn: 199,
+    priceMxn: 249,
     forWho: "Para asesorías y clases chicas",
     limits: ["10 personas conectadas", "1 sala a la vez", "Grabación de hasta 60 min", "Pantalla compartida y chat"],
   },
   {
     id: "taller",
     name: "Caja Taller",
-    priceMxn: 449,
+    priceMxn: 599,
     forWho: "Para talleres y clases en grupo",
     limits: [
       "30 personas conectadas",

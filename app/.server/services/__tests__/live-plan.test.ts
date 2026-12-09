@@ -86,8 +86,8 @@ describe("planes", () => {
     expect(livePlans.map((p) => [p.id, p.priceMxn, p.billing, p.height, p.speakers, p.viewers])).toEqual([
       ["pase", 49, "once", 1080, 4, 0],
       ["solo", 99, "month", 720, 6, 0],
-      ["basico", 199, "month", 1080, 10, 30],
-      ["taller", 449, "month", 1080, 30, 70],
+      ["basico", 249, "month", 1080, 10, 30],
+      ["taller", 599, "month", 1080, 30, 70],
     ]);
     // Marca propia y grabación en el panel llegan desde Pro.
     expect(livePlans.map((p) => [p.brand, p.keepsRecording])).toEqual([[false, false], [false, false], [true, true], [true, true]]);
@@ -198,7 +198,7 @@ describe("prueba gratis", () => {
   it("precios en USD y formato", async () => {
     const { priceIn, formatPrice, livePlanById, isLiveCurrency } = await import("~/lib/live-plans");
     expect(priceIn(livePlanById("basico"), "mxn")).toBe(livePlanById("basico").priceMxn);
-    expect(priceIn(livePlanById("basico"), "usd")).toBe(10.99);
+    expect(priceIn(livePlanById("basico"), "usd")).toBe(14.99);
     expect(formatPrice(199)).toBe("$199");
     expect(formatPrice(5.99)).toBe("$5.99");
     expect(isLiveCurrency("usd")).toBe(true);

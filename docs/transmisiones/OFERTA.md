@@ -7,8 +7,8 @@
   - **Por llamada $49** (pago único): 1080p, 4 participantes. Quien compra elige día y hora en su panel; la sala
     abre 60 min antes y cierra 3 h después. Se puede mover mientras no haya abierto.
   - **Solo $99/mes**: 720p, 6 participantes.
-  - **Básico $199/mes**: 1080p, 10 participantes + 30 espectadores con liga, marca propia, grabación en el panel.
-  - **Taller $449/mes**: 1080p, 30 participantes + 70 espectadores, marca propia, grabación en el panel.
+  - **Pro $249/mes** (antes $199; 9-dic-2026): 1080p, 10 participantes + 30 espectadores con liga, marca propia, grabación en el panel.
+  - **Taller $599/mes** (antes $449): 1080p, 30 participantes + 70 espectadores, marca propia, grabación en el panel.
   - En $49 y $99 no hay liga de público, la sala sale con marca FixterGeek y la grabación queda sólo en el canal
     de YouTube del cliente. Desde el 8-dic la caja no publica en HLS lo grabado a 720p y borra ese MP4 al empezar la
     siguiente grabación. El pase de $49 (1080p) sí se sigue subiendo a Tigris; sólo no se lista.

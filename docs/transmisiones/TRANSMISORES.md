@@ -100,7 +100,7 @@ graba una pantalla con «could not establish pc connection».
 
 ## Moneda, liga pública y reproductor para insertar (8-dic-2026)
 
-- Tarjetas con switch MXN/USD (`priceUsd` en `app/lib/live-plans.ts`: 2.99 / 5.99 / 10.99 / 24.99). El form manda
+- Tarjetas con switch MXN/USD (`priceUsd` en `app/lib/live-plans.ts`: 2.99 / 5.99 / 14.99 / 34.99; Pro $249 y Taller $599 MXN desde el 9-dic-2026, junto con las cajas de comunidades). El form manda
   `currency` y `createLivePlanCheckout` cobra en esa moneda (también tras el login, `?currency=`).
 - Cada grabación lista tiene liga pública `/en-vivo/v/:id/:key` y reproductor para iframe `/en-vivo/embed/:id/:key`
   (`frame-ancestors *`, sin navbar). La llave es HMAC del id (`recordingShareKey`), no se guarda. Deja de abrir si
