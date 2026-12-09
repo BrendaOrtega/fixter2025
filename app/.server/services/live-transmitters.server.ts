@@ -19,6 +19,7 @@ import { db } from "~/.server/db";
 import { decryptSecret, encryptSecret, vaultIsConfigured } from "~/.server/live/secret-vault.server";
 import { boxPost } from "~/.server/services/club-call-box.server";
 import { signLiveEnvelope } from "~/.server/services/club-live.server";
+import { createCallBox, destroyCallBox, encSecret, withProvisionLock, waitProvision } from "~/.server/services/call-boxes.server";
 
 export type Transmitter = { url: string; token: string; secret: string; trialOnly?: boolean };
 
@@ -123,7 +124,7 @@ export async function saveTransmitter(input: { id?: string; name: string; url: s
  */
 export async function listTransmittersForAdmin() {
   await importLegacy().catch(() => null);
-  return db.liveTransmitter.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, url: true, trialOnly: true, enabled: true, updatedAt: true } });
+  return db.liveTransmitter.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, url: true, trialOnly: true, enabled: true, auto: true, updatedAt: true } });
 }
 
 /** Sólo pruebas. */
@@ -174,10 +175,28 @@ export type TxStart =
  * Arranca la transmisión de `room` (sala de la caja de salas) en un transmisor libre. Si la sala
  * ya la transmite uno, contesta ése sin arrancar otro.
  */
-export async function startOnTransmitter(
-  req: { room: string; title: string; urls: string[]; height?: 720 | 1080; maxMinutes?: number; lang?: "en"; trial?: boolean; upload?: { prefix: string } },
-  list?: Transmitter[]
-): Promise<TxStart> {
+type TxRequest = { room: string; title: string; urls: string[]; height?: 720 | 1080; maxMinutes?: number; lang?: "en"; trial?: boolean; upload?: { prefix: string } };
+
+/**
+ * Arranca en un transmisor libre; si no hay ninguno, levanta otro (bajo demanda) y espera a que
+ * nazca (~1–2 min) para arrancar ahí. Tras arrancar, deja otro libre dormido para el siguiente.
+ */
+export async function startOnTransmitter(req: TxRequest, list?: Transmitter[]): Promise<TxStart> {
+  const first = await startOnce(req, list);
+  if (first.ok) {
+    void keepSpareTransmitter();
+    return first;
+  }
+  if (first.reason === "pass" || list) return first; // la caja de salas falló, o es una prueba con lista fija
+  console.log(`[en-vivo] sin transmisor libre para ${req.room}: levanto otro`);
+  await keepSpareTransmitter({ force: true });
+  await waitProvision("tx", 180_000);
+  const second = await startOnce(req);
+  if (second.ok) void keepSpareTransmitter();
+  return second;
+}
+
+async function startOnce(req: TxRequest, list?: Transmitter[]): Promise<TxStart> {
   list ??= await loadTransmitters();
   if (!list.length) return { ok: false, reason: "none" };
   // EN ORDEN y uno por uno: preguntarle a un transmisor lo despierta. Así los de desborde
@@ -191,7 +210,7 @@ export async function startOnTransmitter(
     sawFree = true;
     // Pase de grabador de la caja de salas (se pide una vez): con él el transmisor entra oculto a la sala.
     if (!pass) {
-      const p = await boxPost("/admin/recorder/token", { room: req.room }, 10_000);
+      const p = await boxPost("/admin/recorder/token", { room: req.room }, 10_000, req.room);
       const ws = p?.ok ? String(p.json?.ws ?? "") : "", token = p?.ok ? String(p.json?.token ?? "") : "";
       if (!ws || !token) return { ok: false, reason: "pass" };
       pass = { ws, token };
@@ -217,7 +236,7 @@ export async function startOnTransmitter(
     }
     if (r.ok && st?.recording && st.room === req.room) {
       // La caja de salas anota quién transmite esta sala: así su `/rec/state?room=` contesta por él.
-      await boxPost("/admin/recorder/remote", { room: req.room, url: tx.url }, 10_000).catch(() => null);
+      await boxPost("/admin/recorder/remote", { room: req.room, url: tx.url }, 10_000, req.room).catch(() => null);
       return { ok: true, url: tx.url, file: fileOf(st.id), startedAt: isoOf(st.startedAt) };
     }
     // Otro ganó este transmisor entre la consulta y el arranque, o falló: se intenta el siguiente.
@@ -233,7 +252,7 @@ export async function startOnTransmitter(
 export async function stopOnTransmitter(url: string, room: string, file: string | null, list?: Transmitter[]): Promise<{ ok: boolean; error?: string }> {
   // Incluye los apagados: apagar uno no debe dejar una transmisión suya sin poder pararse.
   list ??= await loadTransmitters({ all: true });
-  await boxPost("/admin/recorder/remote", { room, url: null }, 10_000).catch(() => null);
+  await boxPost("/admin/recorder/remote", { room, url: null }, 10_000, room).catch(() => null);
   const tx = list.find((t) => t.url === url.replace(/\/+$/, ""));
   if (!tx) return { ok: true }; // el transmisor ya no existe: no hay nada que parar
   const state = await stateOf(tx);
@@ -246,4 +265,92 @@ export async function stopOnTransmitter(url: string, room: string, file: string 
   }
   if (stopped && /^[\w.-]+\.mp4$/.test(stopped)) await call(tx, "/admin/recording/delete", { file: stopped }, 30_000).catch(() => null);
   return { ok: true };
+}
+
+// ── Bajo demanda (9-dic-2026) ─────────────────────────────────────────────────
+// Ocupado = tiene una grabación en curso en la DB (no se le pregunta a la caja: preguntar la despierta).
+const BUSY_WINDOW_MS = 12 * 60 * 60_000;
+/** Un transmisor automático sin uso en este tiempo se tira (si queda otro libre). */
+const IDLE_REAP_MS = 24 * 60 * 60_000;
+
+/** URLs de transmisores con una grabación en curso según la DB. */
+export async function busyTransmitterUrls(now = Date.now()): Promise<Set<string>> {
+  const rows = await db.communityRecording.findMany({
+    where: { status: "recording", boxUrl: { not: null }, createdAt: { gt: new Date(now - BUSY_WINDOW_MS) } },
+    select: { boxUrl: true },
+  });
+  return new Set(rows.map((r) => String(r.boxUrl).replace(/\/+$/, "")));
+}
+
+/** Transmisores de pago libres (encendidos, no reservados a pruebas, sin grabación en curso). */
+export function freePaid(list: Pick<Transmitter, "url" | "trialOnly">[], busy: Set<string>): number {
+  return list.filter((t) => !t.trialOnly && !busy.has(t.url)).length;
+}
+
+/**
+ * Deja al menos un transmisor de pago libre: si están todos ocupados (o `force`), levanta otro en
+ * segundo plano. Nace dormido y sólo cuesta disco hasta que se usa.
+ */
+export async function keepSpareTransmitter(opts: { force?: boolean } = {}): Promise<void> {
+  try {
+    if (!opts.force) {
+      const [list, busy] = await Promise.all([loadTransmitters(), busyTransmitterUrls()]);
+      if (freePaid(list, busy) > 0) return;
+    }
+    await withProvisionLock("tx", async () => {
+      const made = await createCallBox("tx");
+      if (!made.ok) {
+        console.error(`[en-vivo] no pude levantar un transmisor: ${made.error}`);
+        return;
+      }
+      const n = (await db.liveTransmitter.count()) + 1;
+      await db.liveTransmitter.create({
+        data: { name: `Transmisor ${n} (auto)`, url: made.box.url, tokenEnc: encSecret(made.box.adminToken), secretEnc: encSecret(made.box.ticketSecret), sandboxId: made.box.sandboxId, auto: true },
+      });
+      cached = null;
+    });
+  } catch (e) {
+    console.error("[en-vivo] keepSpareTransmitter:", e instanceof Error ? e.message : e);
+  }
+}
+
+/** Cuáles transmisores automáticos sobran: sin uso en `IDLE_REAP_MS`, dejando siempre uno libre. */
+export function reapable(
+  rows: { id: string; url: string; auto: boolean; trialOnly: boolean; enabled: boolean; createdAt: Date; lastUsed: Date | null }[],
+  busy: Set<string>,
+  now = Date.now()
+): string[] {
+  const freePaidRows = rows.filter((r) => r.enabled && !r.trialOnly && !busy.has(r.url));
+  let spare = freePaidRows.length;
+  const out: string[] = [];
+  for (const r of freePaidRows.filter((r) => r.auto).sort((a, b) => (a.lastUsed?.getTime() ?? 0) - (b.lastUsed?.getTime() ?? 0))) {
+    const idleSince = Math.max(r.createdAt.getTime(), r.lastUsed?.getTime() ?? 0);
+    if (spare <= 1 || now - idleSince < IDLE_REAP_MS) continue;
+    out.push(r.id);
+    spare--;
+  }
+  return out;
+}
+
+/** Tira los transmisores automáticos que sobran (caja y registro). */
+export async function reapIdleTransmitters(now = Date.now()): Promise<number> {
+  const rows = await db.liveTransmitter.findMany({ select: { id: true, url: true, auto: true, trialOnly: true, enabled: true, createdAt: true, sandboxId: true } });
+  if (!rows.some((r) => r.auto)) return 0;
+  const busy = await busyTransmitterUrls(now);
+  const last = await Promise.all(
+    rows.map((r) => db.communityRecording.findFirst({ where: { boxUrl: r.url }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }))
+  );
+  const ids = reapable(rows.map((r, i) => ({ ...r, lastUsed: last[i]?.createdAt ?? null })), busy, now);
+  let n = 0;
+  for (const id of ids) {
+    const row = rows.find((r) => r.id === id)!;
+    if (row.sandboxId && !(await destroyCallBox(row.sandboxId))) continue;
+    await db.liveTransmitter.delete({ where: { id } });
+    n++;
+  }
+  if (n) {
+    cached = null;
+    console.log(`[en-vivo] tiré ${n} transmisor(es) automático(s) sin uso`);
+  }
+  return n;
 }

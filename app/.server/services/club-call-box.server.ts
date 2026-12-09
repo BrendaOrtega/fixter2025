@@ -25,6 +25,7 @@
 //   CLUB_CALL_BOX_URL          https://… de la caja de llamadas de fixter (la misma del ticket)
 //   CLUB_CALL_BOX_ADMIN_TOKEN  el ADMIN_TOKEN de ESA caja (nunca sale del servidor ni se imprime)
 import { partnerPost } from "~/.server/services/club-call.server";
+import { boxForRoom, mainRoomBox } from "~/.server/services/call-room-boxes.server";
 
 const PARTNER_PATH = "/api/v2/partner/event-box/recording";
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -49,10 +50,18 @@ export type BoxRecState = {
   lastStop?: { room: string; reason: string; minutes?: number | null; at: number } | null;
 };
 
+/** La caja principal (envs de siempre). Para una sala concreta, `roomBoxConfig(room)`. */
 export function boxConfig(): { baseUrl: string; token: string } | null {
   const baseUrl = process.env.CLUB_CALL_BOX_URL?.trim().replace(/\/$/, "");
   const token = process.env.CLUB_CALL_BOX_ADMIN_TOKEN?.trim();
   return baseUrl && token ? { baseUrl, token } : null;
+}
+
+/** La caja donde vive `room` (hay varias desde el 9-dic-2026; ver `call-room-boxes.server.ts`). */
+export async function roomBoxConfig(room: string): Promise<{ baseUrl: string; token: string } | null> {
+  if (!mainRoomBox()) return boxConfig();
+  const b = await boxForRoom(room);
+  return b ? { baseUrl: b.baseUrl, token: b.token } : boxConfig();
 }
 
 /**
@@ -96,16 +105,19 @@ async function box(
   }
 }
 
-/** GET de solo lectura a la caja (transcript, estado). `null` sin configuración o sin respuesta. */
-export async function boxGet(path: string, timeoutMs = 30_000) {
-  const cfg = boxConfig();
+/**
+ * GET de solo lectura a la caja (transcript, estado). `null` sin configuración o sin respuesta.
+ * `room`: la caja de esa sala; sin sala, la principal.
+ */
+export async function boxGet(path: string, timeoutMs = 30_000, room?: string) {
+  const cfg = room ? await roomBoxConfig(room) : boxConfig();
   if (!cfg) return null;
   return box(cfg, path, undefined, timeoutMs);
 }
 
-/** POST con el ADMIN_TOKEN a la caja de salas. `null` sin configuración. */
-export async function boxPost(path: string, payload: unknown, timeoutMs = DEFAULT_TIMEOUT_MS) {
-  const cfg = boxConfig();
+/** POST con el ADMIN_TOKEN a la caja de salas. `null` sin configuración. `room`: la caja de esa sala. */
+export async function boxPost(path: string, payload: unknown, timeoutMs = DEFAULT_TIMEOUT_MS, room?: string) {
+  const cfg = room ? await roomBoxConfig(room) : boxConfig();
   if (!cfg) return null;
   return box(cfg, path, payload, timeoutMs);
 }
@@ -195,10 +207,10 @@ export async function boxRecording<T = Record<string, unknown>>(
 }
 
 /** Grabación de una sala: directo a la caja si está configurada; si no, por gs como siempre. */
-export function recordingCall<T = Record<string, unknown>>(
+export async function recordingCall<T = Record<string, unknown>>(
   req: RecordingPayload,
   opts: { timeoutMs?: number } = {}
 ): Promise<Result<T>> {
-  const cfg = boxConfig();
+  const cfg = await roomBoxConfig(req.room);
   return cfg ? boxRecording<T>(cfg, req, opts) : partnerPost<T>(PARTNER_PATH, req, opts);
 }

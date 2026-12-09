@@ -67,7 +67,7 @@ describe("startOnTransmitter", () => {
     const start = calls.find((c) => c.url === `${B.url}/admin/recording/start`)!;
     expect(start.body).toMatchObject({ room: "fx-uno", live: true, liveEnvelope: "env:fx-uno:sb", remote: { ws: "wss://salas.test", token: "a.b.c" } });
     expect(vi.mocked(signLiveEnvelope).mock.calls.at(-1)![0]).toMatchObject({ height: 720, maxMinutes: 10 });
-    expect(boxPost).toHaveBeenCalledWith("/admin/recorder/remote", { room: "fx-uno", url: B.url }, expect.any(Number));
+    expect(boxPost).toHaveBeenCalledWith("/admin/recorder/remote", { room: "fx-uno", url: B.url }, expect.any(Number), "fx-uno");
   });
 
   it("con subida: manda el prefijo; sin destinos graba sin sobre ni «En vivo»", async () => {
@@ -129,7 +129,7 @@ describe("stopOnTransmitter", () => {
     const calls = fakeBoxes({ [A.url]: { recording: true, room: "fx-uno", id: "rec1" } });
     expect(await stopOnTransmitter(A.url, "fx-uno", "rec1.mp4", [A])).toEqual({ ok: true });
     expect(calls.map((c) => new URL(c.url).pathname)).toEqual(["/rec/state", "/admin/recording/stop", "/admin/recording/delete"]);
-    expect(boxPost).toHaveBeenCalledWith("/admin/recorder/remote", { room: "fx-uno", url: null }, expect.any(Number));
+    expect(boxPost).toHaveBeenCalledWith("/admin/recorder/remote", { room: "fx-uno", url: null }, expect.any(Number), "fx-uno");
   });
 
   it("si ya había parado solo, sólo limpia; y no toca la grabación de otra sala", async () => {

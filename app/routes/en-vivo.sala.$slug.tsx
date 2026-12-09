@@ -33,6 +33,8 @@ async function enterRoom(user: Awaited<ReturnType<typeof load>>["user"], space: 
     title: `${space.name} · En vivo`,
     // Sin marca propia en el plan, la sala sale con la de FixterGeek aunque haya un skin guardado.
     skin: livePlanOf(space.livePlan).brand ? ((space.callSkin as CallSkin | null) ?? null) : null,
+    // La sala aparta el cupo de su plan al elegir caja: un Taller lleno no cabe junto a otro.
+    need: livePlanOf(space.livePlan).speakers + livePlanOf(space.livePlan).viewers,
   });
   return link ? redirect(`/comunidad/${space.slug}/llamada?u=${encodeURIComponent(link)}`) : null;
 }

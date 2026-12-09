@@ -1735,6 +1735,59 @@ model LiveTransmitter {
   trialOnly Boolean  @default(false)
   /// Apagado: no toma transmisiones nuevas (las que ya tiene se pueden parar).
   enabled   Boolean  @default(true)
+  /// Caja de sandbox-host (`sb_…`). La tienen las que nacieron solas; las de antes, si se anotó.
+  sandboxId String?
+  /// Nació sola por demanda (`call-boxes.server.ts`): se borra sola cuando sobra.
+  auto      Boolean  @default(false)
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Cajas de salas extra (9-dic-2026). La principal sigue siendo la de `CLUB_CALL_BOX_URL`; éstas
+/// nacen solas cuando la principal no tiene lugar para una sala nueva y se borran cuando sobran.
+/// Secretos cifrados con la bóveda, igual que los transmisores.
+model CallRoomBox {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  name       String
+  url        String    @unique
+  sandboxId  String?
+  tokenEnc   Bytes
+  secretEnc  Bytes
+  auto       Boolean   @default(true)
+  enabled    Boolean   @default(true)
+  /// Última vez que se le asignó una sala: con esto se decide si sobra.
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+/// En qué caja vive cada sala (`fx-<slug>-<día>`). Se decide al primer ticket y no cambia: toda la
+/// gente de una sala entra a la misma caja. `boxId` null = la caja principal.
+model CallRoomAssignment {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  room      String   @unique
+  boxId     String?  @db.ObjectId
+  /// Lugares que se le apartaron al asignarla (cupo del plan; 30 en una comunidad).
+  need      Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([boxId])
+}
+
+/// Candado de «estoy levantando una caja de este tipo» para que dos peticiones no levanten dos.
+model CallBoxProvision {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  kind      String   @unique
+  startedAt DateTime @default(now())
+  error     String?
+}
+
+/// Secretos operativos sueltos, cifrados con la bóveda (`STREAM_KEYS_MASTER`). Se escriben desde
+/// /admin/ajustes y nunca se muestran.
+model VaultSecret {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  key       String   @unique
+  valueEnc  Bytes
+  updatedBy String?
   updatedAt DateTime @updatedAt
 }

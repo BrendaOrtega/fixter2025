@@ -20,6 +20,7 @@
 // variables el ticket se firma AQUÍ y gs ya no participa. Sin ellas, todo sigue por gs como antes.
 //   CLUB_CALL_BOX_URL          https://… de la caja de llamadas de fixter
 //   CLUB_CALL_TICKET_SECRET    el EVENT_TICKET_SECRET de ESA caja (nunca sale del servidor)
+import { assignRoom, COMMUNITY_ROOM_NEED, mainRoomBox } from "~/.server/services/call-room-boxes.server";
 import crypto from "node:crypto";
 
 const DEFAULT_API = "https://www.ghosty.studio";
@@ -134,7 +135,8 @@ export async function partnerPost<T = Record<string, unknown>>(
  */
 export async function getCallLink(
   user: CallUser,
-  opts: { host?: boolean; speaker?: boolean; skin?: CallSkin | null; slug?: string; title?: string } = {}
+  // `need`: lugares que aparta la sala al asignarle caja (cupo del plan en En vivo; 30 en una comunidad).
+  opts: { host?: boolean; speaker?: boolean; skin?: CallSkin | null; slug?: string; title?: string; need?: number } = {}
 ): Promise<string | null> {
   const room = clubCallRoom(new Date(), opts.slug);
   const title = opts.title?.trim().slice(0, 80) || TITLE;
@@ -144,9 +146,12 @@ export async function getCallLink(
   const role = host ? "host" : opts.speaker ? "speaker" : "viewer";
   const mode = process.env.CLUB_CALL_MODE === "taller" ? "taller" : "webinar";
   // Caja propia: fixter firma el ticket y manda el skin (el de la comunidad o el de la casa).
-  const boxUrl = process.env.CLUB_CALL_BOX_URL, secret = process.env.CLUB_CALL_TICKET_SECRET;
-  if (boxUrl && secret) {
-    return signCallTicket({ room, name, role, mode, title, skin: opts.skin ?? FIXTER_SKIN }, { secret, baseUrl: boxUrl });
+  // Hay varias cajas de salas (9-dic-2026): la sala se queda en la que le tocó con su primer ticket;
+  // si no cabe en ninguna, nace otra (ver `call-room-boxes.server.ts`).
+  if (mainRoomBox()) {
+    const box = await assignRoom(room, opts.need ?? COMMUNITY_ROOM_NEED);
+    if (!box) return null;
+    return signCallTicket({ room, name, role, mode, title, skin: opts.skin ?? FIXTER_SKIN }, { secret: box.secret, baseUrl: box.baseUrl });
   }
   const r = await partnerPost<{ url?: string }>("/api/v2/partner/event-box/ticket", {
     room,

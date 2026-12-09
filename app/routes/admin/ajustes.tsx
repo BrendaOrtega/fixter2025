@@ -2,7 +2,9 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, data, useActionData, useLoaderData, useNavigation } from "react-router";
 import { getAdminOrRedirect } from "~/.server/dbGetters";
 import { isSettingKey, listSettings, setSetting } from "~/.server/config/settings.server";
-import { listTransmittersForAdmin, saveTransmitter } from "~/.server/services/live-transmitters.server";
+import { keepSpareTransmitter, listTransmittersForAdmin, saveTransmitter } from "~/.server/services/live-transmitters.server";
+import { provisioning, setVaultSecret, TENANT_TOKEN_KEY, tenantConfigured } from "~/.server/services/call-boxes.server";
+import { listRoomBoxesForAdmin, provisionRoomBox } from "~/.server/services/call-room-boxes.server";
 import { AdminNav } from "~/components/admin/AdminNav";
 
 /// Ajustes operativos en caliente (9-dic-2026): interruptores de la DB y el registro de
@@ -10,8 +12,10 @@ import { AdminNav } from "~/components/admin/AdminNav";
 /// cifrados y aquí sólo se escriben (rotar), nunca se muestran.
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   await getAdminOrRedirect(request);
-  const [settings, transmitters] = await Promise.all([listSettings(), listTransmittersForAdmin()]);
-  return { settings, transmitters };
+  const [settings, transmitters, roomBoxes, tenant, txBirth, roomBirth] = await Promise.all([
+    listSettings(), listTransmittersForAdmin(), listRoomBoxesForAdmin(), tenantConfigured(), provisioning("tx"), provisioning("rooms"),
+  ]);
+  return { settings, transmitters, roomBoxes, tenant, txBirth, roomBirth };
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -37,6 +41,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
     return r.ok ? { ok: "Transmisor guardado" } : data({ error: r.error }, { status: 400 });
   }
+  if (intent === "tenant-token") {
+    const token = String(form.get("token") ?? "").trim();
+    if (token.length < 32) return data({ error: "Ese token es demasiado corto" }, { status: 400 });
+    const r = await setVaultSecret(TENANT_TOKEN_KEY, token, admin.email);
+    return r.ok ? { ok: "Token de cajas guardado" } : data({ error: r.error }, { status: 400 });
+  }
+  // Levantar a mano (para probar o adelantarse a un evento grande). Corre en segundo plano: ~1–2 min.
+  if (intent === "spawn-tx") {
+    void keepSpareTransmitter({ force: true });
+    return { ok: "Levantando un transmisor nuevo; aparece aquí en 1–2 minutos." };
+  }
+  if (intent === "spawn-rooms") {
+    void provisionRoomBox();
+    return { ok: "Levantando una caja de salas nueva; aparece aquí en 1–2 minutos." };
+  }
   return data({ error: "Acción desconocida" }, { status: 400 });
 };
 
@@ -44,7 +63,7 @@ const fmt = (d: Date | string | null) =>
   d ? new Date(d).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" }) : "—";
 
 export default function AdminAjustes() {
-  const { settings, transmitters } = useLoaderData<typeof loader>();
+  const { settings, transmitters, roomBoxes, tenant, txBirth, roomBirth } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
   const input = "w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-400";
@@ -86,20 +105,66 @@ export default function AdminAjustes() {
           </section>
         ))}
 
+        <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <p className="font-semibold text-zinc-900">Cajas bajo demanda</p>
+          <p className="text-sm text-zinc-600 mt-1">
+            {tenant.configured
+              ? `Encendido: cuando no hay lugar, la caja que hace falta nace sola. Token guardado por ${tenant.updatedBy ?? "—"}, ${fmt(tenant.updatedAt)}.`
+              : "Apagado: falta el token de cajas. Sin él, cuando no hay lugar la llamada no arranca."}
+          </p>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-xs text-zinc-400 hover:text-zinc-600">{tenant.configured ? "Cambiar el token (técnico)" : "Pegar el token (técnico)"}</summary>
+            <Form method="post" className="mt-3 flex gap-3">
+              <input type="hidden" name="intent" value="tenant-token" />
+              <input name="token" type="password" autoComplete="off" placeholder="Token de inquilino de sandbox-host" className={input} required />
+              <button disabled={busy} className="rounded-lg bg-zinc-900 text-white px-4 py-1.5 text-sm font-medium">Guardar</button>
+            </Form>
+          </details>
+        </section>
+
+        <section className="space-y-3">
+          <div>
+            <h2 className="font-semibold text-zinc-900">Cajas de salas</h2>
+            <p className="text-sm text-zinc-600 mt-1">
+              La principal (llamadas.fixtergeek.com) recibe hasta 100 personas en 5 salas. Si una sala nueva no cabe, nace otra caja
+              y la sala se queda ahí todo el día. Las que nacieron solas se borran tras 24 h sin salas.
+            </p>
+            <Form method="post" className="mt-2">
+              <input type="hidden" name="intent" value="spawn-rooms" />
+              <button disabled={busy || roomBirth || !tenant.configured} className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-700 disabled:opacity-50">
+                {roomBirth ? "Naciendo una caja de salas…" : "Levantar una ahora"}
+              </button>
+            </Form>
+          </div>
+          {roomBoxes.map((b) => (
+            <div key={b.id} className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm text-sm">
+              <p className="font-semibold text-zinc-900">{b.name}{b.auto && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-normal text-sky-700">nació sola</span>}</p>
+              <p className="text-zinc-600">Última sala: {fmt(b.lastUsedAt)}</p>
+            </div>
+          ))}
+        </section>
+
         <section className="space-y-3">
           <div>
             <h2 className="font-semibold text-zinc-900">Transmisores</h2>
             <p className="text-sm text-zinc-600 mt-1">
               Cada transmisor graba (y manda a YouTube) <b>una llamada a la vez</b>. Hoy pueden grabar al mismo tiempo{" "}
               <b>{paid} {paid === 1 ? "llamada" : "llamadas"} de clientes que pagan</b>
-              {trial ? ` y ${trial} ${trial === 1 ? "prueba gratis" : "pruebas gratis"}` : ""}. El estado en vivo está en ghosty.studio/admin/cajas.
+              {trial ? ` y ${trial} ${trial === 1 ? "prueba gratis" : "pruebas gratis"}` : ""}. Si se ocupan todos, nace otro solo
+              (1–2 min) y siempre queda uno libre; los que nacieron solos se borran tras 24 h sin uso.
             </p>
+            <Form method="post" className="mt-2 flex items-center gap-3">
+              <input type="hidden" name="intent" value="spawn-tx" />
+              <button disabled={busy || txBirth || !tenant.configured} className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-700 disabled:opacity-50">
+                {txBirth ? "Naciendo un transmisor…" : "Levantar uno ahora"}
+              </button>
+            </Form>
           </div>
           {transmitters.map((t) => (
             <div key={t.id} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="font-semibold text-zinc-900">{t.name}</p>
+                  <p className="font-semibold text-zinc-900">{t.name}{t.auto && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-normal text-sky-700">nació solo</span>}</p>
                   <p className="text-sm text-zinc-600">
                     {!t.enabled ? "En pausa: no toma llamadas nuevas." : t.trialOnly ? "Sólo para pruebas gratis: así una prueba nunca le quita lugar a un cliente." : "Para clientes que pagan y el club."}
                   </p>

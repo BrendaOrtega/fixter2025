@@ -35,6 +35,7 @@ import { fileExist, removeClubRecordingFiles, sweepClubRecordingOrphans } from "
 import { buildHlsProxyUrl } from "~/.server/hls";
 import { clubCallRoom } from "~/.server/services/club-call.server";
 import { boxDeleteRecording, recordingCall } from "~/.server/services/club-call-box.server";
+import { boxForRoom } from "~/.server/services/call-room-boxes.server";
 import { endFacebookLive, prepareBroadcasts, signLiveEnvelope } from "~/.server/services/club-live.server";
 import { loadTransmitters, startOnTransmitter, stopOnTransmitter } from "~/.server/services/live-transmitters.server";
 import { getSetting } from "~/.server/config/settings.server";
@@ -111,7 +112,8 @@ export async function startRecording(
   let liveErrors: string[] = [];
   // Transmisor (otra caja) que tomó esta transmisión, si la tomó uno.
   let viaTx: { url: string; file: string | null; startedAt: string | null } | null = null;
-  const secret = process.env.CLUB_CALL_TICKET_SECRET;
+  // El sobre lo verifica la caja de ESTA sala: se firma con su secreto (hay varias desde el 9-dic-2026).
+  const secret = (await boxForRoom(room))?.secret ?? process.env.CLUB_CALL_TICKET_SECRET;
   // Un espacio de `/en-vivo` transmite a la calidad de su plan; una comunidad normal, a 1080p.
   const space = await db.community.findUnique({ where: { id: community.id }, select: { livePlan: true, livePeriodEnd: true, liveTrialUsedAt: true, liveAirDates: true } });
   const plan = space?.livePlan ? livePlanOf(space.livePlan) : null;

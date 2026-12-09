@@ -364,7 +364,7 @@ export function doorRole(count: RoomCount | null, plan: string | null, wantsSpea
 
 /** Quién está en la sala según la caja, por papel; `null` si no contestó. */
 export async function roomCount(room: string): Promise<RoomCount | null> {
-  const r = await boxGet(`/admin/room/roster?room=${encodeURIComponent(room)}`, 4_000).catch(() => null);
+  const r = await boxGet(`/admin/room/roster?room=${encodeURIComponent(room)}`, 4_000, room).catch(() => null);
   const list = r?.ok ? (r.json as { participants?: unknown } | null)?.participants : null;
   if (!Array.isArray(list)) return null;
   // `canPublish` es el permiso real en la sala: lo tienen anfitrión y ponentes, y a quien el anfitrión le dio la palabra.
