@@ -1,11 +1,7 @@
 // Planes de `/en-vivo`. Un solo destino (YouTube) en todos; cambian en cuánta gente cabe, la calidad
 // y si la sala lleva la marca del cliente. Participantes: hablan y comparten pantalla (anfitrión
-// incluido). Espectadores: entran con la liga, ven y escriben en el chat. El precio de los que
-// vienen de `callBoxes` se lee de ahí para que la landing, el home y el cobro digan lo mismo.
-import { callBoxes } from "~/components/community/CallBoxes";
-
-type BoxId = (typeof callBoxes)[number]["id"];
-const priceOf = (id: BoxId) => callBoxes.find((b) => b.id === id)!.priceMxn;
+// incluido). Espectadores: entran con la liga, ven y escriben en el chat. Es la ÚNICA fuente de
+// precios y cupos: la landing, el home, el banner de las comunidades y el cobro leen de aquí.
 
 export type LivePlan = {
   id: string;
@@ -37,12 +33,12 @@ export const liveFeatures = ["Público abierto en YouTube, sin tope", "Pantalla 
 const catalog = [
   { id: "pase", name: "Por llamada", priceMxn: 49, priceUsd: 2.99, billing: "once", height: 1080, speakers: 4, viewers: 0, brand: false, keepsRecording: false, monthlyAirs: null, storageHours: 0, forWho: "Una transmisión; tienes 30 días para programarla", onSale: true },
   { id: "solo", name: "Indi", priceMxn: 99, priceUsd: 5.99, billing: "month", height: 720, speakers: 6, viewers: 0, brand: false, keepsRecording: false, monthlyAirs: 4, storageHours: 0, forWho: "Para transmitir seguido con tus invitados", onSale: true },
-  { id: "basico", name: "Pro", priceMxn: priceOf("asesoria"), priceUsd: 14.99, billing: "month", height: 1080, speakers: 10, viewers: 30, brand: true, keepsRecording: true, monthlyAirs: null, storageHours: 10, forWho: "Para clases y entrevistas con tu marca", onSale: true },
-  { id: "taller", name: "Taller", priceMxn: priceOf("taller"), priceUsd: 34.99, billing: "month", height: 1080, speakers: 30, viewers: 70, brand: true, keepsRecording: true, monthlyAirs: null, storageHours: 40, forWho: "Para talleres y webinars con público en la sala", onSale: true },
+  { id: "basico", name: "Pro", priceMxn: 249, priceUsd: 14.99, billing: "month", height: 1080, speakers: 10, viewers: 30, brand: true, keepsRecording: true, monthlyAirs: null, storageHours: 10, forWho: "Para clases y entrevistas con tu marca", onSale: true },
+  { id: "taller", name: "Taller", priceMxn: 599, priceUsd: 34.99, billing: "month", height: 1080, speakers: 30, viewers: 70, brand: true, keepsRecording: true, monthlyAirs: null, storageHours: 40, forWho: "Para talleres y webinars con público en la sala", onSale: true },
   // Prueba gratis de 10 minutos, una por cuenta (`/en-vivo/probar`). No es tarjeta de precio.
   { id: "prueba", name: "Prueba", priceMxn: 0, priceUsd: 0, billing: "once", height: 720, speakers: 4, viewers: 0, brand: false, keepsRecording: false, monthlyAirs: null, storageHours: 0, forWho: "10 minutos para probar tu transmisión", onSale: false },
   // Sin venta hasta que haya más destinos que YouTube. Se conserva para que una suscripción con este plan siga abriendo su sala.
-  { id: "evento", name: "Evento", priceMxn: priceOf("evento"), priceUsd: 54.99, billing: "month", height: 1080, speakers: 30, viewers: 100, brand: true, keepsRecording: true, monthlyAirs: null, storageHours: 100, forWho: "Para lanzamientos y webinars grandes", onSale: false },
+  { id: "evento", name: "Evento", priceMxn: 990, priceUsd: 54.99, billing: "month", height: 1080, speakers: 30, viewers: 100, brand: true, keepsRecording: true, monthlyAirs: null, storageHours: 100, forWho: "Para lanzamientos y webinars grandes", onSale: false },
 ] as const satisfies readonly LivePlan[];
 
 export type LivePlanId = (typeof catalog)[number]["id"];
