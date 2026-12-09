@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Laptop de vidrio · FixterGeek</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root { --bg:#0E1317; --panel:#141B20; --line:#232D33; --mint:#85DDCB; --green:#8DCF6E; --ink:#F2F5F4; --muted:#7C8A8E; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Inter, system-ui, sans-serif; }
+  main { max-width:980px; margin:0 auto; padding:32px 20px 60px; }
+  .eyebrow { color:var(--mint); font-size:13px; font-weight:600; letter-spacing:.04em; }
+  h1 { font-size:26px; margin:6px 0 8px; } .sub { color:var(--muted); margin:0 0 26px; font-size:15px; }
+  .grid { display:grid; gap:16px; } @media (min-width:640px){ .grid{grid-template-columns:repeat(3,1fr);} h1{font-size:34px;} }
+  .plan { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:26px 18px 20px; display:flex; flex-direction:column; align-items:center; gap:14px; cursor:pointer; transition:border-color .3s; }
+  .plan:hover, .plan.open { border-color:rgba(133,221,203,.45); }
+  .plan h3 { margin:0; font-size:17px; } .plan p { margin:0; color:var(--muted); font-size:13px; text-align:center; }
+  .pill { font-size:12px; padding:4px 10px; border-radius:999px; background:rgba(133,221,203,.1); color:var(--mint); }
+
+  /* ---- laptop de vidrio: la pantalla es la tapa (bisagra abajo), misma física que glass-folder ---- */
+  .laptop { position:relative; width:190px; height:140px; }
+  .laptop .shadow { position:absolute; left:16px; right:16px; bottom:4px; height:20px; border-radius:50%; background:#000; filter:blur(10px); opacity:.55; }
+  /* base con teclado: se ve desde arriba, por eso es un trapecio aplanado */
+  .laptop .base { position:absolute; left:10px; right:10px; bottom:12px; height:11px; border-radius:3px 3px 9px 9px;
+    background:#5fb9a6; box-shadow: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -4px 0 #4a9f8d; }
+  .laptop .base::after { content:""; position:absolute; left:50%; top:0; width:34px; height:4px; margin-left:-17px; border-radius:0 0 4px 4px; background:#4a9f8d; }
+  .laptop .stage { position:absolute; inset:0; perspective:900px; perspective-origin:50% 20%; }
+  /* pantalla: cerrada viene doblada sobre el teclado; abre girando hacia atrás sobre su canto inferior */
+  .laptop .screen { position:absolute; left:24px; right:24px; bottom:22px; height:96px; transform-origin:50% 100%;
+    border-radius:10px 10px 4px 4px; padding:7px;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); background:rgba(133,221,203,.55);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 0 4px 1px rgba(40,90,80,.2);
+    transform: rotateX(-48deg);
+    transition: transform 1s cubic-bezier(.65,0,.35,1), background 1s, box-shadow 1s; }
+  /* el display: la videollamada se enciende al abrir */
+  .laptop .display { width:100%; height:100%; border-radius:5px; background:var(--bg); display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:5px;
+    opacity:0; transition:opacity .6s ease .0s; }
+  .laptop .display span { border-radius:4px; background:#1C252B; position:relative; overflow:hidden; }
+  .laptop .display svg { width:100%; height:100%; display:block; }
+  /* punto rojo de «en vivo» */
+  .laptop .display i { position:absolute; right:12px; top:12px; width:7px; height:7px; border-radius:50%; background:#F08A80; }
+
+  .plan:hover .screen, .plan.open .screen { transform: rotateX(4deg); transition-duration:1.6s; transition-timing-function:cubic-bezier(.16,1,.3,1);
+    background:rgba(133,221,203,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.8), inset 0 0 10px 3px rgba(70,140,125,.6); }
+  .plan:hover .display, .plan.open .display { opacity:1; transition:opacity .7s ease .7s; }
+  @media (prefers-reduced-motion: reduce){ .laptop * { transition:none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">CAJAS · SALAS DE LLAMADA</div>
+  <h1>Renta una sala para tus clases en vivo</h1>
+  <p class="sub">Pasa el cursor sobre cada laptop (en el teléfono, tócala).</p>
+  <div class="grid">
+    <div class="plan" data-laptop>
+      <div class="laptop"><div class="shadow"></div><div class="base"></div><div class="stage"><div class="screen"><div class="display"><span><svg viewBox="0 0 40 44" preserveAspectRatio="xMidYMax meet"><circle cx="20" cy="17" r="7.5" fill="#85DDCB"/><path d="M6 44 Q6 28 20 28 Q34 28 34 44 Z" fill="#85DDCB"/></svg></span><span><svg viewBox="0 0 40 44" preserveAspectRatio="xMidYMax meet"><circle cx="20" cy="17" r="7.5" fill="#8DCF6E"/><path d="M6 44 Q6 28 20 28 Q34 28 34 44 Z" fill="#8DCF6E"/></svg></span><i></i></div></div></div></div>
+      <h3>Caja Asesoría</h3><span class="pill">10 personas conectadas</span>
+    </div>
+    <div class="plan open" data-laptop>
+      <div class="laptop"><div class="shadow"></div><div class="base"></div><div class="stage"><div class="screen"><div class="display"><span><svg viewBox="0 0 40 44" preserveAspectRatio="xMidYMax meet"><circle cx="20" cy="17" r="7.5" fill="#85DDCB"/><path d="M6 44 Q6 28 20 28 Q34 28 34 44 Z" fill="#85DDCB"/></svg></span><span><svg viewBox="0 0 40 44" preserveAspectRatio="xMidYMax meet"><circle cx="20" cy="17" r="7.5" fill="#8DCF6E"/><path d="M6 44 Q6 28 20 28 Q34 28 34 44 Z" fill="#8DCF6E"/></svg></span><i></i></div></div></div></div>
+      <h3>Caja Taller</h3><span class="pill">30 personas conectadas</span>
+    </div>
+    <div class="plan" data-laptop>
+      <div class="laptop"><div class="shadow"></div><div class="base"></div><div class="stage"><div class="screen"><div class="display"><span><svg viewBox="0 0 40 44" preserveAspectRatio="xMidYMax meet"><circle cx="20" cy="17" r="7.5" fill="#85DDCB"/><path d="M6 44 Q6 28 20 28 Q34 28 34 44 Z" fill="#85DDCB"/></svg></span><span><svg viewBox="0 0 40 44" preserveAspectRatio="xMidYMax meet"><circle cx="20" cy="17" r="7.5" fill="#8DCF6E"/><path d="M6 44 Q6 28 20 28 Q34 28 34 44 Z" fill="#8DCF6E"/></svg></span><i></i></div></div></div></div>
+      <h3>Caja Evento</h3><span class="pill">100 personas en la sala</span>
+    </div>
+  </div>
+</main>
+<script>
+  document.querySelectorAll("[data-laptop]").forEach((c) => c.addEventListener("click", () => c.classList.toggle("open")));
+</script>
+</body>
+</html>

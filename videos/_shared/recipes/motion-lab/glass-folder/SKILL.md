@@ -55,6 +55,10 @@ desenfoque de profundidad real (DOF), y aquí se aproxima con un `mask-image` qu
 - **Dónde se usa:** Grabaciones del club (`RecordingsView.tsx`, `TopicFolders`). Cada tema es una carpeta que deja asomar el póster
   de su grabación más reciente, y la del tema elegido se queda abierta.
 - **Demo suelta:** `ui-fixter.html` (materiales del taller y zona para entregar la tarea).
+- **Segunda variante: laptop** (`ui-laptop.html`, aprobada el 9-dic). La pantalla es la tapa de vidrio: en reposo está entreabierta
+  (`rotateX(-48deg)`), se endereza al pasar el cursor y prende una videollamada. Para las salas en vivo (cajas).
+  Ojo: con `perspective-origin` muy arriba la tapa sale como trapecio. Usar `perspective:900px` y `50% 20%`. Las personas van en SVG
+  (cabeza y hombros), no con pseudo-elementos recortados. La caja con tapa se descartó porque se veía fea.
 
 ### Lineamientos para crear más
 1. **Una sola fila o grupo de carpetas por pantalla.** Sirven para agrupar contenido, como temas, materiales o entregas. No van en botones ni en cada tarjeta de una lista larga.
