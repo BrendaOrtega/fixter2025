@@ -34,10 +34,12 @@ export const MainLayout = ({ children }: { children: ReactNode }) => {
   // Landing de una sola pantalla: el promo flotante la taparía
   // /software-factory y /anti-factory son la misma landing: el botón flotante tapaba su CTA.
   const isFactoryRoute = location.pathname.startsWith('/software-factory') || location.pathname.startsWith('/anti-factory');
+  // Reproductor para insertar en otro sitio (iframe): sólo el video.
+  const isEmbedRoute = location.pathname.startsWith('/en-vivo/embed/');
 
   return (
     <>
-      {!isBookRoute && !isAdminRoute && !isExcalidrawDemo && <NavBar user={user} />}
+      {!isBookRoute && !isAdminRoute && !isExcalidrawDemo && !isEmbedRoute && <NavBar user={user} />}
       {children}
       {/* FloatingPromo (Software Factory, «Próximamente») apagado el 7-dic-2026: la promo caducó. */}
       {/* <WebinarBanner /> */}

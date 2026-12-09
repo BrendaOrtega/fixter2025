@@ -194,4 +194,26 @@ describe("prueba gratis", () => {
     expect(recordingMinutes({ startedAt: new Date(t - 30 * 60_000), endedAt: new Date(t - 60 * 60_000), status: "recording" }, t)).toBe(30);
     expect(recordingMinutes({ startedAt: null, endedAt: new Date(t), status: "ready" }, t)).toBe(0);
   });
+
+  it("precios en USD y formato", async () => {
+    const { priceIn, formatPrice, livePlanById, isLiveCurrency } = await import("~/lib/live-plans");
+    expect(priceIn(livePlanById("basico"), "mxn")).toBe(livePlanById("basico").priceMxn);
+    expect(priceIn(livePlanById("basico"), "usd")).toBe(10.99);
+    expect(formatPrice(199)).toBe("$199");
+    expect(formatPrice(5.99)).toBe("$5.99");
+    expect(isLiveCurrency("usd")).toBe(true);
+    expect(isLiveCurrency("eur")).toBe(false);
+  });
+
+  it("liga pública: la llave sólo abre su grabación", async () => {
+    const { recordingShareKey, isRecordingShareKey } = await import("~/.server/services/live-plan.server");
+    const key = Buffer.from("k".repeat(32));
+    const a = "64b7f0c2a1b2c3d4e5f60718";
+    const b = "64b7f0c2a1b2c3d4e5f60719";
+    const k = recordingShareKey(a, key);
+    expect(isRecordingShareKey(a, k, key)).toBe(true);
+    expect(isRecordingShareKey(b, k, key)).toBe(false);
+    expect(isRecordingShareKey(a, k.slice(0, -1) + (k.endsWith("A") ? "B" : "A"), key)).toBe(false);
+    expect(isRecordingShareKey(a, null, key)).toBe(false);
+  });
 });

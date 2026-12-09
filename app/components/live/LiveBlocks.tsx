@@ -2,8 +2,9 @@
 // `/en-vivo` y la sección del home; los botones de plan siempre mandan el cobro a `/en-vivo`.
 //
 // ⚠️ Nada con `opacity: 0` inicial (misma regla que `home/club-sections.tsx`).
+import { useState } from "react";
 import { Form } from "react-router";
-import { airsLabel, liveFeatures, livePlans, TRIAL_MINUTES } from "~/lib/live-plans";
+import { airsLabel, formatPrice, liveFeatures, livePlans, priceIn, TRIAL_MINUTES, type LiveCurrency } from "~/lib/live-plans";
 
 export const liveCta =
   "inline-flex h-12 items-center justify-center rounded-full bg-brand-500 px-7 text-[15px] font-semibold text-background transition hover:-translate-y-0.5 hover:bg-brand-100";
@@ -71,7 +72,7 @@ const ctaQuiet =
 /** El plan que se destaca en las tarjetas. */
 const FEATURED_PLAN = "basico";
 
-function PlanButton({ plan, label, hasSpace, quiet = false }: { plan: string; label: string; hasSpace: boolean; quiet?: boolean }) {
+function PlanButton({ plan, label, hasSpace, currency, quiet = false }: { plan: string; label: string; hasSpace: boolean; currency: LiveCurrency; quiet?: boolean }) {
   const btn = quiet ? ctaQuiet : cta;
   if (hasSpace) {
     return (
@@ -83,6 +84,7 @@ function PlanButton({ plan, label, hasSpace, quiet = false }: { plan: string; la
   return (
     <Form method="post" action="/en-vivo">
       <input type="hidden" name="plan" value={plan} />
+      <input type="hidden" name="currency" value={currency} />
       <button className={`${btn} w-full !px-3 text-center`}>{label}</button>
     </Form>
   );
@@ -101,9 +103,33 @@ function PlanLine({ on = true, children }: { on?: boolean; children: React.React
 }
 
 /** Lo que traen todos los planes, una sola vez, y debajo una tarjeta por plan con su botón de cobro. */
+/** Switch de moneda de las tarjetas: pesos por defecto; en dólares Stripe cobra en USD. */
+function CurrencySwitch({ value, onChange }: { value: LiveCurrency; onChange: (c: LiveCurrency) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Moneda" className="inline-flex rounded-full border border-[#232D33] bg-[#141B20] p-1 text-sm font-semibold">
+      {(["mxn", "usd"] as const).map((c) => (
+        <button
+          key={c}
+          type="button"
+          role="radio"
+          aria-checked={value === c}
+          onClick={() => onChange(c)}
+          className={`rounded-full px-4 py-1.5 transition ${value === c ? "bg-brand-500 text-[#0E1317]" : "text-[#7C8A8E] hover:text-[#F2F5F4]"}`}
+        >
+          {c.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function LivePlanCards({ hasSpace }: { hasSpace: boolean }) {
+  const [currency, setCurrency] = useState<LiveCurrency>("mxn");
   return (
     <div className="mt-8">
+      <div className="mb-6 flex justify-end">
+        <CurrencySwitch value={currency} onChange={setCurrency} />
+      </div>
       <ul className="grid gap-x-6 gap-y-2.5 text-[15px] text-[#D9E0DE] sm:grid-cols-3">
         {liveFeatures.map((f) => (
           <PlanLine key={f}>{f}</PlanLine>
@@ -124,8 +150,10 @@ export function LivePlanCards({ hasSpace }: { hasSpace: boolean }) {
             )}
             <h3 className="text-xl font-semibold text-[#F2F5F4]">{p.name}</h3>
             <p className="mt-1 min-h-10 text-sm text-[#7C8A8E]">{p.forWho}</p>
-            <p className="mt-4 text-4xl font-bold text-[#F2F5F4]">${p.priceMxn}</p>
-            <p className="text-sm text-[#7C8A8E]">MXN {p.billing === "once" ? "por transmisión" : "al mes"}</p>
+            <p className="mt-4 text-4xl font-bold text-[#F2F5F4]">{formatPrice(priceIn(p, currency))}</p>
+            <p className="text-sm text-[#7C8A8E]">
+              {currency.toUpperCase()} {p.billing === "once" ? "por transmisión" : "al mes"}
+            </p>
             <p className="mt-3 text-lg font-semibold text-brand-500">{p.height === 1080 ? "1080p Full HD" : "720p HD"}</p>
             <ul className="mb-7 mt-3 grid gap-2 text-[15px] text-[#D9E0DE]">
               <PlanLine>{airsLabel(p)}</PlanLine>
@@ -133,9 +161,11 @@ export function LivePlanCards({ hasSpace }: { hasSpace: boolean }) {
               <PlanLine on={p.viewers > 0}>{p.viewers > 0 ? `${p.viewers} espectadores con tu liga y chat` : "Espectadores con tu liga"}</PlanLine>
               <PlanLine on={p.brand}>Tu color y tu logo en la sala</PlanLine>
               <PlanLine on={p.keepsRecording}>{p.keepsRecording ? `${p.storageHours} h de grabaciones en tu panel` : "Grabaciones en tu panel"}</PlanLine>
+              <PlanLine on={p.keepsRecording}>Reproductor con subtítulos para insertar en tu sitio</PlanLine>
+              <PlanLine on={p.keepsRecording}>Liga para compartir cada grabación</PlanLine>
             </ul>
             <div className="mt-auto">
-              <PlanButton plan={p.id} label={p.billing === "once" ? "Comprar transmisión" : `Empezar con ${p.name}`} hasSpace={hasSpace} quiet={p.id !== FEATURED_PLAN} />
+              <PlanButton plan={p.id} label={p.billing === "once" ? "Comprar transmisión" : `Empezar con ${p.name}`} hasSpace={hasSpace} currency={currency} quiet={p.id !== FEATURED_PLAN} />
             </div>
           </div>
         ))}
@@ -181,7 +211,7 @@ export function LiveHomeSection({ hasSpace = false, lead = false }: { hasSpace?:
           <LivePlanCards hasSpace={hasSpace} />
         </div>
         <p className="mt-5 text-sm text-colorCaption">
-          Pago con tarjeta, en pesos. Los planes mensuales se cancelan cuando quieras; en todos, el video queda en tu canal de YouTube.
+          Pago con tarjeta, en pesos o dólares. Los planes mensuales se cancelan cuando quieras; en todos, el video queda en tu canal de YouTube.
         </p>
       </div>
     </section>

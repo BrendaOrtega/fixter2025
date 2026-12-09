@@ -107,6 +107,8 @@ export default [
   route("en-vivo/empezar", "routes/en-vivo.empezar.tsx"),
   route("en-vivo/probar", "routes/en-vivo.probar.ts"), // prueba gratis de 10 minutos
   route("en-vivo/sala/:slug", "routes/en-vivo.sala.$slug.tsx"),
+  route("en-vivo/v/:id/:key", "routes/en-vivo.v.$id.$key.tsx"), // liga pública de una grabación (sin cuenta)
+  route("en-vivo/embed/:id/:key", "routes/en-vivo.embed.$id.$key.tsx"), // la misma, para insertar con iframe
   route("en-vivo/logo/:slug", "routes/en-vivo.logo.$slug.ts"), // logo del espacio: 200 directo + subida del dueño
   route("software-factory", "routes/software-factory.tsx", { id: "software-factory" }), // mismo componente que /anti-factory
   route("seis-piezas", "routes/seis-piezas.tsx"), // regalo del webinar → PDF en EasyBits

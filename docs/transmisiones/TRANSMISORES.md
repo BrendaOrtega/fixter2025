@@ -97,3 +97,13 @@ graba una pantalla con «could not establish pc connection».
 - Sitio: `npx vitest run app/.server` (`live-transmitters.test.ts`, `live-plan.test.ts`).
 - Real, sin YouTube: `tx-test.sh <personas> <720|1080> <segundos>` del scratchpad de la sesión (navegadores falsos en
   una sala `fx-prueba-…` de producción y el transmisor mandando a un receptor RTMP interno).
+
+## Moneda, liga pública y reproductor para insertar (8-dic-2026)
+
+- Tarjetas con switch MXN/USD (`priceUsd` en `app/lib/live-plans.ts`: 2.99 / 5.99 / 10.99 / 24.99). El form manda
+  `currency` y `createLivePlanCheckout` cobra en esa moneda (también tras el login, `?currency=`).
+- Cada grabación lista tiene liga pública `/en-vivo/v/:id/:key` y reproductor para iframe `/en-vivo/embed/:id/:key`
+  (`frame-ancestors *`, sin navbar). La llave es HMAC del id (`recordingShareKey`), no se guarda. Deja de abrir si
+  se borra, se oculta o el plan ya no guarda grabaciones. Lógica en `sharedRecording` (`club-recording.server.ts`).
+- Panel: cuadrícula de miniaturas, «Copiar liga», «Copiar código para insertar», «Borrar».
+- Falta: descargar el MP4 (en Tigris sólo está el HLS; el MP4 vive en la caja).

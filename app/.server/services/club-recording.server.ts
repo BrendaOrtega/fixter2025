@@ -31,7 +31,8 @@ import { clubCallRoom } from "~/.server/services/club-call.server";
 import { boxDeleteRecording, recordingCall } from "~/.server/services/club-call-box.server";
 import { endFacebookLive, prepareBroadcasts, signLiveEnvelope } from "~/.server/services/club-live.server";
 import { startOnTransmitter, stopOnTransmitter, transmitters } from "~/.server/services/live-transmitters.server";
-import { airQuota, trialAir } from "~/.server/services/live-plan.server";
+import { airQuota, isRecordingShareKey, trialAir } from "~/.server/services/live-plan.server";
+import { signedStoryboardVtt, storyboardResponse } from "~/.server/storyboard";
 import { livePlanOf, recordingMinutes, storageOf } from "~/lib/live-plans";
 
 /** Si en 12 h no apareció el HLS, la conversión falló (4 h de llamada tardan en transcodificar). */
@@ -350,4 +351,46 @@ export async function deleteRecording(communityId: string, id: string) {
   const box = row.boxFile ? await boxDeleteRecording(row.boxFile) : true;
   if (files === null || !box) console.error(`[club-recording] borrado con residuos: rec=${row.id} tigris=${files === null ? "falló" : "ok"} caja=${box ? "ok" : `falló (${row.boxFile})`}`);
   return { ok: true as const, files: files ?? 0, storage: files !== null, box };
+}
+
+export type SharedPage = { title: string; space: string; date: string; minutes: number | null; poster: string | null; src: string };
+
+/**
+ * Grabación abierta por su liga pública (`/en-vivo/v/…`) o su reproductor para insertar (`/en-vivo/embed/…`).
+ * Sólo abre con la llave del id, si está lista, no oculta y el plan del espacio todavía guarda grabaciones.
+ * Con `?json=1` contesta las URLs firmadas del reproductor y con `?storyboard=1` el VTT de miniaturas;
+ * si no, regresa los datos de la página.
+ */
+export async function sharedRecording(request: Request, id: string, key: string | undefined): Promise<{ response: Response } | { page: SharedPage } | null> {
+  if (!/^[a-f0-9]{24}$/.test(id) || !isRecordingShareKey(id, key)) return null;
+  const row = await db.communityRecording.findFirst({
+    where: { id, status: "ready" },
+    select: { title: true, startedAt: true, endedAt: true, storageKey: true, hiddenAt: true, community: { select: { id: true, name: true, livePlan: true } } },
+  });
+  if (!row || row.hiddenAt || !row.community.livePlan || !livePlanOf(row.community.livePlan).keepsRecording) return null;
+  const url = new URL(request.url);
+  if (url.searchParams.has("json") || url.searchParams.has("storyboard")) {
+    const assets = await recordingPlayAssets(row.community.id, id);
+    if (!assets) return null;
+    if (url.searchParams.has("storyboard")) {
+      const vtt = await signedStoryboardVtt(assets.storyboardBase);
+      return { response: vtt ? storyboardResponse(vtt) : new Response("Sin storyboard", { status: 404 }) };
+    }
+    return {
+      response: Response.json(
+        { src: assets.src, title: assets.title, captions: assets.captions, storyboard: `${url.pathname}?storyboard=1` },
+        { headers: { "Cache-Control": "no-store" } }
+      ),
+    };
+  }
+  return {
+    page: {
+      title: row.title,
+      space: row.community.name,
+      date: (row.startedAt ?? row.endedAt).toISOString(),
+      minutes: row.startedAt ? Math.max(1, Math.round((row.endedAt.getTime() - row.startedAt.getTime()) / 60_000)) : null,
+      poster: buildHlsProxyUrl(row.storageKey.replace(/master\.m3u8$/, "poster.jpg")),
+      src: `${url.pathname}?json=1`,
+    },
+  };
 }

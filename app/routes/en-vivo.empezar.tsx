@@ -17,6 +17,7 @@ import {
   airQuota,
   passState,
   passWindow,
+  recordingShareKey,
   schedulePass,
   skinFromAccent,
   speakerKey,
@@ -90,7 +91,19 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     },
     youtube: live.youtube,
     storage: storageOf(plan, usedMinutes),
-    recordings: recordings.map((r) => ({ id: r.id, title: r.title, status: r.status, endedAt: r.endedAt, minutes: r.minutes, poster: r.poster })),
+    recordings: recordings.map((r) => {
+      const key = r.status === "ready" ? recordingShareKey(r.id) : null;
+      return {
+        id: r.id,
+        title: r.title,
+        status: r.status,
+        endedAt: r.endedAt,
+        minutes: r.minutes,
+        poster: r.poster,
+        shareUrl: key ? `${origin}/en-vivo/v/${r.id}/${key}` : null,
+        embedUrl: key ? `${origin}/en-vivo/embed/${r.id}/${key}` : null,
+      };
+    }),
     youtubeConfigured: live.configured,
     guestLink: `${origin}/en-vivo/sala/${space.slug}`,
     speakerLink: `${origin}/en-vivo/sala/${space.slug}?k=${speakerKey(space.slug)}`,
@@ -298,12 +311,45 @@ const RECORDING_STATUS: Record<string, string> = {
   failed: "No se pudo procesar: escríbenos",
 };
 
-type RecordingRow = { id: string; title: string; status: string; endedAt: string; minutes: number | null; poster: string | null };
+type RecordingRow = {
+  id: string;
+  title: string;
+  status: string;
+  endedAt: string;
+  minutes: number | null;
+  poster: string | null;
+  shareUrl: string | null;
+  embedUrl: string | null;
+};
+
+/** Código para pegar en otro sitio: el reproductor en un iframe 16:9 que se ajusta al ancho. */
+const embedCode = (url: string, title: string) =>
+  `<div style="position:relative;padding-top:56.25%"><iframe src="${url}" title="${title.replace(/"/g, "&quot;")}" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
+
+/** Botón que copia un texto y confirma por un momento. */
+function CopyButton({ text, label, done }: { text: string; label: string; done: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        navigator.clipboard?.writeText(text).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1800);
+        });
+      }}
+      className="font-semibold text-brand-500 hover:underline"
+    >
+      {copied ? done : label}
+    </button>
+  );
+}
 
 type Storage = { limitHours: number; usedHours: number; full: boolean } | null;
 
 function Recordings({ slug, recordings, storage }: { slug: string; recordings: RecordingRow[]; storage: Storage }) {
   const [open, setOpen] = useState<string | null>(null);
+  const playing = recordings.find((r) => r.id === open && r.status === "ready") ?? null;
   return (
     <section className={panel}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -331,43 +377,72 @@ function Recordings({ slug, recordings, storage }: { slug: string; recordings: R
       {recordings.length === 0 ? (
         <p className="mt-3 text-[15px] text-[#B7B9BA]">Cada vez que das «Grabar» en tu sala, el video aparece aquí al terminar.</p>
       ) : (
-        <ul className="mt-4 grid gap-3">
-          {recordings.map((r) => (
-            <li key={r.id} className="rounded-xl border border-[#232D33] p-4">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="font-medium text-[#F2F5F4]">{r.title}</span>
-                <span className="text-sm text-[#7C8A8E]">
-                  {new Date(r.endedAt).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Mexico_City" })}
-                  {r.minutes ? ` · ${r.minutes} min` : ""}
-                </span>
-                {r.status === "ready" ? (
-                  <button type="button" onClick={() => setOpen(open === r.id ? null : r.id)} className="ml-auto text-sm font-semibold text-brand-500">
-                    {open === r.id ? "Cerrar" : "Ver"}
-                  </button>
-                ) : (
-                  <span className="ml-auto text-sm text-[#7C8A8E]">{RECORDING_STATUS[r.status] ?? r.status}</span>
-                )}
-                {r.status !== "recording" && (
-                  <Form
-                    method="post"
-                    onSubmit={(e) => {
-                      if (!window.confirm(`¿Borrar «${r.title}»? Ya no se podrá recuperar.`)) e.preventDefault();
-                    }}
-                  >
-                    <input type="hidden" name="intent" value="delete-recording" />
-                    <input type="hidden" name="id" value={r.id} />
-                    <button className="text-sm text-[#7C8A8E] hover:text-[#F08A80]">Borrar</button>
-                  </Form>
-                )}
+        <>
+          {playing && (
+            <div className="mt-5">
+              <div className="overflow-hidden rounded-xl border border-[#232D33]">
+                <ClubVideo key={playing.id} srcUrl={`/comunidad/${slug}/grabacion/${playing.id}`} poster={playing.poster} />
               </div>
-              {open === r.id && (
-                <div className="mt-3 overflow-hidden rounded-lg">
-                  <ClubVideo srcUrl={`/comunidad/${slug}/grabacion/${r.id}`} poster={r.poster} />
+              <p className="mt-3 font-medium text-[#F2F5F4]">{playing.title}</p>
+              {playing.shareUrl && playing.embedUrl && (
+                <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                  <CopyButton text={playing.shareUrl} label="Copiar liga" done="Liga copiada" />
+                  <CopyButton text={embedCode(playing.embedUrl, playing.title)} label="Copiar código para insertar" done="Código copiado" />
+                  <a href={playing.shareUrl} target="_blank" rel="noopener" className="text-[#7C8A8E] underline underline-offset-2 hover:text-[#F2F5F4]">
+                    Ver como la ve tu público
+                  </a>
                 </div>
               )}
-            </li>
-          ))}
-        </ul>
+            </div>
+          )}
+          <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+            {recordings.map((r) => (
+              <li key={r.id} className={`overflow-hidden rounded-xl border bg-background ${playing?.id === r.id ? "border-brand-500" : "border-[#232D33]"}`}>
+                <button
+                  type="button"
+                  disabled={r.status !== "ready"}
+                  onClick={() => setOpen(r.id)}
+                  className="group relative block aspect-video w-full bg-[#0A0F12] bg-cover bg-center disabled:cursor-default"
+                  style={r.poster ? { backgroundImage: `url(${r.poster})` } : undefined}
+                  aria-label={`Ver ${r.title}`}
+                >
+                  {r.status === "ready" ? (
+                    <span className="absolute inset-0 grid place-items-center bg-black/20 transition group-hover:bg-black/40">
+                      <span className="grid h-12 w-12 place-items-center rounded-full bg-brand-500 pl-1 text-lg text-[#0E1317] shadow-lg">▶</span>
+                    </span>
+                  ) : (
+                    <span className="absolute inset-0 grid place-items-center text-sm text-[#7C8A8E]">{RECORDING_STATUS[r.status] ?? r.status}</span>
+                  )}
+                  {r.minutes ? <span className="absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-xs font-semibold text-white">{r.minutes} min</span> : null}
+                </button>
+                <div className="p-3">
+                  <p className="truncate font-medium text-[#F2F5F4]" title={r.title}>
+                    {r.title}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <span className="text-[#7C8A8E]">
+                      {new Date(r.endedAt).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Mexico_City" })}
+                    </span>
+                    {r.shareUrl && <CopyButton text={r.shareUrl} label="Copiar liga" done="Liga copiada" />}
+                    {r.status !== "recording" && (
+                      <Form
+                        method="post"
+                        className="ml-auto"
+                        onSubmit={(e) => {
+                          if (!window.confirm(`¿Borrar «${r.title}»? Ya no se podrá recuperar.`)) e.preventDefault();
+                        }}
+                      >
+                        <input type="hidden" name="intent" value="delete-recording" />
+                        <input type="hidden" name="id" value={r.id} />
+                        <button className="text-[#7C8A8E] hover:text-[#F08A80]">Borrar</button>
+                      </Form>
+                    )}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

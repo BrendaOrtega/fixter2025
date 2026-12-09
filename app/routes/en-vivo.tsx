@@ -8,7 +8,7 @@ import { LivePlanCards, RoomPreview, YouTubeLockup, liveCta as cta } from "~/com
 import { Footer } from "~/components/Footer";
 import { getUserOrNull } from "~/.server/dbGetters";
 import { createLivePlanCheckout, hasLivePlan, liveSpaceOf } from "~/.server/services/live-plan.server";
-import { isLivePlanId, livePlans, TRIAL_MINUTES } from "~/lib/live-plans";
+import { isLiveCurrency, isLivePlanId, livePlans, TRIAL_MINUTES } from "~/lib/live-plans";
 import getMetaTags from "~/utils/getMetaTags";
 
 const PAGE_URL = "https://www.fixtergeek.com/en-vivo";
@@ -44,10 +44,12 @@ export const meta = () => [
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const user = await getUserOrNull(request);
-  const plan = new URL(request.url).searchParams.get("plan");
+  const params = new URL(request.url).searchParams;
+  const plan = params.get("plan");
   // Vuelta del login con el plan elegido: directo al cobro, sin otro clic.
   if (user && isLivePlanId(plan)) {
-    const url = await createLivePlanCheckout({ user, plan });
+    const cur = params.get("currency");
+    const url = await createLivePlanCheckout({ user, plan, currency: isLiveCurrency(cur) ? cur : "mxn" });
     if (url) throw redirect(url);
   }
   const space = user ? await liveSpaceOf(user.id) : null;
@@ -56,11 +58,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: LoaderFunctionArgs) => {
-  const plan = (await request.formData()).get("plan");
+  const form = await request.formData();
+  const plan = form.get("plan");
+  const cur = form.get("currency");
+  const currency = isLiveCurrency(cur) ? cur : "mxn";
   if (!isLivePlanId(plan)) return data({ error: "Plan desconocido." }, { status: 400 });
   const user = await getUserOrNull(request);
-  if (!user) throw redirect(`/login?next=${encodeURIComponent(`/en-vivo?plan=${plan}`)}`);
-  const url = await createLivePlanCheckout({ user, plan });
+  if (!user) throw redirect(`/login?next=${encodeURIComponent(`/en-vivo?plan=${plan}&currency=${currency}`)}`);
+  const url = await createLivePlanCheckout({ user, plan, currency });
   if (!url) return data({ error: "No pude abrir el cobro. Intenta de nuevo." }, { status: 502 });
   throw redirect(url);
 };
@@ -100,7 +105,11 @@ const faqs = [
   },
   {
     q: "¿Cuántas grabaciones puedo guardar?",
-    a: "Pro guarda 10 horas de grabaciones en tu panel y Taller 40, con hasta 2 horas por grabación. Si se llena, sigues transmitiendo a YouTube; sólo deja de guardarse aquí hasta que borres alguna. En Por llamada e Indi el video queda en tu canal de YouTube.",
+    a: "Pro guarda 10 horas de grabaciones en tu panel y Taller 40, con hasta 2 horas por grabación. Cada una se ve con subtítulos y miniaturas al pasar por la barra, y se ve fluida con cualquier internet: la calidad se ajusta sola, como en YouTube, pero sin anuncios ni videos de otros canales. Tiene su liga para compartirla con quien no tiene cuenta y su código para insertarla en tu sitio o tu curso. Si se llena, sigues transmitiendo a YouTube; sólo deja de guardarse aquí hasta que borres alguna. En Por llamada e Indi el video queda en tu canal de YouTube.",
+  },
+  {
+    q: "¿Puedo pagar en dólares?",
+    a: "Sí. Arriba de los planes cambia a USD y el cobro sale en dólares con tu tarjeta. En pesos mexicanos cobramos en MXN.",
   },
   {
     q: "¿Puedo cancelar?",
@@ -170,7 +179,7 @@ export default function LiveLanding() {
       {/* ── Precios ── */}
       <section id="precios" className="scroll-mt-20 border-t border-[#232D33] py-16">
         <div className={wrap}>
-          <h2 className={h2}>Paga por transmisión o por mes, en pesos</h2>
+          <h2 className={h2}>Paga por transmisión o por mes, en pesos o dólares</h2>
           <p className="mt-3 max-w-[60ch] text-[#B7B9BA]">
             Todos transmiten a tu canal de YouTube. Eliges por calidad, por cuántos participan en la llamada y por cuántos la ven con tu liga.
           </p>

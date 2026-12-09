@@ -10,7 +10,7 @@ import { db } from "~/.server/db";
 import { signingKey } from "~/.server/live/secret-vault.server";
 import { toMembershipStatus } from "~/.server/services/membership.server";
 import { boxGet } from "~/.server/services/club-call-box.server";
-import { PASS_AFTER_MIN, PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, isKnownLivePlanId, livePlanById, livePlanOf, seatsOf, type LivePlanId, TRIAL_MINUTES, TRIAL_ROOM_DAYS, SAME_AIR_HOURS } from "~/lib/live-plans";
+import { priceIn, type LiveCurrency, PASS_AFTER_MIN, PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, isKnownLivePlanId, livePlanById, livePlanOf, seatsOf, type LivePlanId, TRIAL_MINUTES, TRIAL_ROOM_DAYS, SAME_AIR_HOURS } from "~/lib/live-plans";
 import { LIVE_SLUG_PREFIX } from "~/lib/live-slug";
 
 export const LIVE_PLAN_TYPE = "live-plan";
@@ -142,7 +142,7 @@ export function liveSpaceOf(userId: string) {
 }
 
 /** Sesión de Checkout del plan. Quien ya tiene uno vigente regresa a su panel sin cobrar dos veces. */
-export async function createLivePlanCheckout({ user, plan }: { user: { id: string; email: string }; plan: LivePlanId }) {
+export async function createLivePlanCheckout({ user, plan, currency = "mxn" }: { user: { id: string; email: string }; plan: LivePlanId; currency?: LiveCurrency }) {
   const current = await liveSpaceOf(user.id);
   if (hasLivePlan(current)) return `${baseUrl()}/en-vivo/empezar`;
   const p = livePlanById(plan);
@@ -154,13 +154,13 @@ export async function createLivePlanCheckout({ user, plan }: { user: { id: strin
     line_items: [
       {
         price_data: {
-          currency: "mxn",
+          currency,
           product_data: {
             name: once
               ? `FixterGeek En vivo · una transmisión a YouTube en ${p.height}p, ${p.speakers} participantes`
               : `FixterGeek En vivo · plan ${p.name}: ${p.height}p, ${p.speakers} participantes y ${p.viewers} espectadores (mensual)`,
           },
-          unit_amount: p.priceMxn * 100,
+          unit_amount: Math.round(priceIn(p, currency) * 100),
           ...(once ? {} : { recurring: { interval: "month" as const } }),
         },
         quantity: 1,
@@ -377,6 +377,19 @@ export async function roomCount(room: string): Promise<RoomCount | null> {
 // compartir pantalla. La llave sale del slug: no se guarda y no se puede adivinar.
 export function speakerKey(slug: string, key = signingKey("live-speaker")): string {
   return crypto.createHmac("sha256", key).update(slug).digest("base64url").slice(0, 22);
+}
+
+// ── Liga pública de una grabación ─────────────────────────────────────────────
+// Quien la tiene ve esa grabación sin cuenta. La llave sale del id: no se guarda y no se puede adivinar.
+export function recordingShareKey(id: string, key = signingKey("live-share")): string {
+  return crypto.createHmac("sha256", key).update(id).digest("base64url").slice(0, 22);
+}
+
+export function isRecordingShareKey(id: string, given: string | null | undefined, key = signingKey("live-share")): boolean {
+  if (!given) return false;
+  const want = Buffer.from(recordingShareKey(id, key));
+  const got = Buffer.from(given);
+  return want.length === got.length && crypto.timingSafeEqual(want, got);
 }
 
 export function isSpeakerKey(slug: string, given: string | null, key = signingKey("live-speaker")): boolean {
