@@ -6,6 +6,8 @@ import {
   type ActionFunctionArgs,
 } from "react-router";
 import { motion } from "motion/react";
+import { FiAward, FiCode, FiPackage, FiSmartphone, FiUsers } from "react-icons/fi";
+import { FaWhatsapp } from "react-icons/fa";
 import { db } from "~/.server/db";
 import { checkSignupRequest } from "~/.server/signup-guard";
 import { recordOrigin } from "~/.server/origen";
@@ -93,11 +95,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 const MODULES = [
-  { name: "Agente personal", what: "documentos, recordatorios y tu brief de la mañana desde el celular" },
-  { name: "Ventas", what: "el agente atiende WhatsApp, cotiza con tu catálogo y llena el CRM" },
-  { name: "Teams", what: "tu equipo y el agente en el mismo chat, con tareas y llamadas" },
-  { name: "Factory", what: "la fábrica que escribe código y te pide aprobar cada paso" },
-  { name: "SDK", what: "el agente dentro de tu sitio o tu app, con memoria por cliente" },
+  { name: "Agente personal", Icon: FiSmartphone, what: "documentos, recordatorios y tu brief de la mañana desde el celular" },
+  { name: "Ventas", Icon: FaWhatsapp, what: "el agente atiende WhatsApp, cotiza con tu catálogo y llena el CRM" },
+  { name: "Teams", Icon: FiUsers, what: "tu equipo y el agente en el mismo chat, con tareas y llamadas" },
+  { name: "Factory", Icon: FiCode, what: "la fábrica que escribe código y te pide aprobar cada paso" },
+  { name: "SDK", Icon: FiPackage, what: "el agente dentro de tu sitio o tu app, con memoria por cliente" },
 ];
 
 export default function Route({ loaderData }: Route.ComponentProps) {
@@ -238,16 +240,26 @@ export default function Route({ loaderData }: Route.ComponentProps) {
           </p>
           <ul className="mt-5 grid gap-3 sm:grid-cols-2">
             {MODULES.map((m) => (
-              <li key={m.name} className="rounded-2xl border border-[#F2F5F4]/10 bg-[#F2F5F4]/[0.04] px-5 py-4">
-                <p className="font-bold text-[#85DDCB]">{m.name}</p>
-                <p className="mt-1 text-sm text-[#F2F5F4]/70">{m.what}</p>
+              <li key={m.name} className="flex gap-4 rounded-2xl border border-[#F2F5F4]/10 bg-[#F2F5F4]/[0.04] px-5 py-4">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#85DDCB]/15 text-[#85DDCB]">
+                  <m.Icon className="h-5 w-5" aria-hidden />
+                </span>
+                <div>
+                  <p className="font-bold text-[#85DDCB]">{m.name}</p>
+                  <p className="mt-1 text-sm text-[#F2F5F4]/70">{m.what}</p>
+                </div>
               </li>
             ))}
-            <li className="rounded-2xl border border-[#8DCF6E]/30 bg-[#8DCF6E]/10 px-5 py-4">
-              <p className="font-bold text-[#8DCF6E]">Certificado + partners</p>
-              <p className="mt-1 text-sm text-[#F2F5F4]/70">
-                tu certificado de FixterGeek y la entrada al programa de partners de Ghosty
-              </p>
+            <li className="flex gap-4 rounded-2xl border border-[#8DCF6E]/30 bg-[#8DCF6E]/10 px-5 py-4">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#8DCF6E]/20 text-[#8DCF6E]">
+                <FiAward className="h-5 w-5" aria-hidden />
+              </span>
+              <div>
+                <p className="font-bold text-[#8DCF6E]">Certificado + partners</p>
+                <p className="mt-1 text-sm text-[#F2F5F4]/70">
+                  tu certificado de FixterGeek y la entrada al programa de partners de Ghosty
+                </p>
+              </div>
             </li>
           </ul>
         </div>

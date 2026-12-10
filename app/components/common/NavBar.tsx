@@ -17,6 +17,8 @@ import { FiLogOut } from "react-icons/fi";
 import { IoIosVideocam } from "react-icons/io";
 
 const navigation: { name: string; link: string; highlight?: boolean; external?: boolean }[] = [
+  // Destacado (10-dic-2026): lista de interesados en la certificación de feb-2027.
+  { name: "Certificación Ghosty", link: "/certificacion", highlight: true },
   { name: "Streaming", link: "/en-vivo" },
   { name: "Club de Agentes", link: "/comunidad/club-de-agentes" },
   { name: "Blog", link: "/blog" },
@@ -34,10 +36,7 @@ export const SquigglyUnderline = () => {
           !item.external && location.pathname.includes(item.link);
         const linkClasses = `relative whitespace-nowrap text-sm leading-6 no-underline ${
           item.highlight
-            ? `font-semibold bg-gradient-to-r ${
-                (item as { gradient?: string }).gradient ??
-                "from-[#CA9B77] to-[#845A8F]"
-              } bg-clip-text text-transparent`
+            ? "font-semibold rounded-full bg-[#85DDCB] px-3 py-1 text-[#0E1317] hover:brightness-110"
             : isCurrent || isCurrentRoute
               ? "font-semibold text-white"
               : "text-white"
@@ -46,7 +45,7 @@ export const SquigglyUnderline = () => {
         const content = (
           <>
             {item.name}
-            {isCurrent || isCurrentRoute ? (
+            {!item.highlight && (isCurrent || isCurrentRoute) ? (
               <motion.div className="absolute -bottom-[1px] left-0 right-0 h-[1px]">
                 <svg width="37" height="8" viewBox="0 0 37 8" fill="none">
                   <motion.path
@@ -348,15 +347,16 @@ const MobileMenu = ({
       className="bg-bloob bg-cover px-6 inset-0 w-full h-screen absolute lg:hidden flex items-center justify-center"
     >
       <div className="text-center flex flex-col  !text-white -mt-10 md: ">
-        <NavItem onClick={toggleMenu} as="Link" to="/en-vivo" index={1} isOpen={isOpen} title="Streaming" />
-        <NavItem onClick={toggleMenu} as="Link" to="/comunidad/club-de-agentes" index={2} isOpen={isOpen} title="Club de Agentes" />
-        <NavItem onClick={toggleMenu} as="Link" to="/blog" index={3} isOpen={isOpen} title="Blog" />
+        <NavItem onClick={toggleMenu} as="Link" to="/certificacion" index={1} isOpen={isOpen} title="Certificación Ghosty" />
+        <NavItem onClick={toggleMenu} as="Link" to="/en-vivo" index={2} isOpen={isOpen} title="Streaming" />
+        <NavItem onClick={toggleMenu} as="Link" to="/comunidad/club-de-agentes" index={3} isOpen={isOpen} title="Club de Agentes" />
+        <NavItem onClick={toggleMenu} as="Link" to="/blog" index={4} isOpen={isOpen} title="Blog" />
         {user?.email ? (
           <>
             <NavItem
               as="Link"
               to="/mis-cursos"
-              index={4}
+              index={5}
               isOpen={isOpen}
               title="Mis cursos"
             />
@@ -365,7 +365,7 @@ const MobileMenu = ({
               to="/logout"
               reloadDocument
               as="Link"
-              index={5}
+              index={6}
               isOpen={isOpen}
               title="Cerrar sesión"
             />
@@ -375,7 +375,7 @@ const MobileMenu = ({
             onClick={toggleMenu}
             as="Link"
             to="/login"
-            index={4}
+            index={5}
             isOpen={isOpen}
             title="Iniciar sesión"
             className="text-3xl my-4 font-light "
