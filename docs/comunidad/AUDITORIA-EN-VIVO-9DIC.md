@@ -53,9 +53,11 @@ falló la última.
 
 **Conectividad** (igual que el huddle de Ghosty Teams): UDP port-preserving (`NODE_PORT`) + respaldo ICE por TCP
 (`LK_TCP_PORT`, también port-preserving) + `PUBLIC_WS_URL` explícito. La caja principal ya lo tiene (TCP 49015,
-aplicado el 9-dic 18:30 sin gente dentro). **Sin TURN**: el 443 del fierro B es del TURN de Ghosty Vision y el del A
-es de Caddy. Una red que sólo deja salir por 443 no entra a las salas (igual que en Teams); el arreglo sería una IP
-extra de OVH para un TURN propio.
+aplicado el 9-dic 18:30 sin gente dentro). **TURN/TLS en el 443 del fierro B** (9-dic 20:17, sólo la caja principal):
+`turns:turn.fixtergeek.com:443`, cert de acme.sh en el fierro A que se sube solo a `/api/call-turn`; el job horario
+lo aplica con la caja vacía. Probado con Chrome forzado a relay (relay tls por 443, cuadros enviados) y grabación de
+30 s. Las cajas automáticas de salas siguen sin TURN (sólo una caja por fierro puede tener el 443). Runbook en
+sandbox-host `templates/fixter-call-svc/DEPLOY.md`.
 
 Pendiente: rotar `BOX_OWNER_KEY` de `call-espera-prueba` y `call-tx-1` (se vieron en una terminal local; decisión de
 bliss: no por ahora).
