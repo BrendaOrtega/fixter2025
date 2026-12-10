@@ -341,7 +341,7 @@ export default function AdminAjustes() {
                 </p>
               )}
             </div>
-            <div className="grid gap-4 xl:grid-cols-2">
+            <div className="grid gap-4 2xl:grid-cols-2">
               {transmitters.map((t) => (
                 <div
                   key={t.id}
