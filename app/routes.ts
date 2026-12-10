@@ -102,6 +102,8 @@ export default [
   // /software-factory, donde apunta el anuncio de Meta; canonical en /anti-factory.
   route("anti-factory", "routes/software-factory.tsx", { id: "anti-factory" }),
   route("animaciones-ai", "routes/animaciones-ai.tsx"), // lista de espera del curso
+  // Certificación Ghosty Studio (cohorte en vivo feb-2027): lista de interesados con contador en vivo.
+  route("certificacion", "routes/certificacion.tsx"),
   // Transmisión a YouTube vendida sola (8-dic-2026): landing, panel de quien pagó y puerta de su sala.
   route("en-vivo", "routes/en-vivo.tsx"),
   route("en-vivo/empezar", "routes/en-vivo.empezar.tsx"),
