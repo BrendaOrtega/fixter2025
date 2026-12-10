@@ -15,9 +15,9 @@ import getMetaTags from "~/utils/getMetaTags";
 import type { Route } from "./+types/certificacion";
 
 // ===========================================
-// Lista de interesados: Certificación Ghosty Studio (cohorte en vivo, febrero 2027).
+// Lista de interesados: Certificación Ghosty Studio (entrenamiento en vivo, febrero 2027).
 // Nace el 10-dic-2026 para la transmisión del club: la gente se apunta en vivo y el contador sube.
-// La cohorte enseña a USAR ghosty.studio (no a crear agentes) y la certificación abre la puerta
+// El entrenamiento enseña a USAR ghosty.studio (no a crear agentes) y la certificación abre la puerta
 // al programa de partners de Ghosty.
 // ===========================================
 
@@ -39,7 +39,7 @@ export const meta = () =>
   getMetaTags({
     title: "Certificación Ghosty Studio, en vivo en febrero 2027 | FixterGeek",
     description:
-      "Cohorte en vivo para aprender a usar Ghosty Studio de punta a punta: tu agente personal, Ventas en WhatsApp, Teams, Factory y SDK. Al terminar, tu certificado y la puerta al programa de partners de Ghosty.",
+      "Entrenamiento en vivo con Héctorbliss y Brenda Ortega para aprender a usar Ghosty Studio de punta a punta: tu agente personal, Ventas en WhatsApp, Teams, Factory y SDK. Al terminar, tu certificado y la puerta al programa de partners de Ghosty.",
     url: PAGE_URL,
   });
 
@@ -156,7 +156,7 @@ export default function Route({ loaderData }: Route.ComponentProps) {
           ¿Quieres dominar Ghosty Studio y cobrar por ponerlo a trabajar en negocios?
         </h1>
         <p className="mt-5 max-w-2xl text-base text-[#F2F5F4]/75 sm:text-lg">
-          Una cohorte en vivo con Héctorbliss para aprender a usar Ghosty Studio de punta a punta, con casos
+          Un entrenamiento en vivo con Héctorbliss y Brenda Ortega para aprender a usar Ghosty Studio de punta a punta, con casos
           de negocio reales. Al terminar te llevas tu certificado y la puerta al programa de partners de Ghosty:
           recomiendas Ghosty a tus clientes y ganas una comisión cada mes.
         </p>
@@ -263,7 +263,7 @@ export default function Route({ loaderData }: Route.ComponentProps) {
         >
           Héctorbliss
         </a>{" "}
-        · FixterGeek
+        y Brenda Ortega · FixterGeek
       </footer>
     </main>
   );
