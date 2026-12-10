@@ -9,8 +9,9 @@
 // sólo lo de la lista blanca (plan, prefijo, llaves de subida HLS…) y se le generan secretos propios.
 // Nunca hereda las llaves RTMP del club ni su dominio propio. Conectividad igual que el huddle de
 // Ghosty Teams (`ghosty-studio/app/lib/runtime/huddle-box.server.ts`): UDP + respaldo ICE por TCP
-// (7881, port-preserving) y `PUBLIC_WS_URL` explícito. Sin TURN: el 443 del fierro B es del TURN de
-// Ghosty Vision y el del A es de Caddy (`~/ghosty-vision/docs/livekit.md` §2).
+// (7881, port-preserving) y `PUBLIC_WS_URL` explícito. Las automáticas no llevan TURN: el TURN
+// embebido de LiveKit sólo sirve a su caja y el 443 del fierro B es uno solo. Lo tiene la principal
+// (`call-turn.server.ts`).
 //
 // Mismos pasos que `sandbox-host/scripts/create_fixter_call_box.sh`, sin SSH:
 //   create → esperar running → expose-raw 7882/udp (NODE_PORT) → expose 8088 y 7880 → agent/start → /health.
@@ -42,7 +43,7 @@ const step = (kind: BoxKind, s: string) => {
 };
 const OWNER = "fixter-calls";
 /** Nombre de la caja cuyo env se copia, por tipo. */
-const SOURCE: Record<BoxKind, string> = {
+export const SOURCE: Record<BoxKind, string> = {
   tx: "call-tx-1",
   rooms: "call-espera-prueba",
 };
@@ -71,7 +72,7 @@ export async function setVaultSecret(key: string, value: string, by: string) {
   return { ok: true as const };
 }
 
-async function vaultSecret(key: string): Promise<string | null> {
+export async function vaultSecret(key: string): Promise<string | null> {
   const row = await db.vaultSecret
     .findUnique({ where: { key } })
     .catch(() => null);
@@ -133,7 +134,7 @@ type Api = {
 };
 let lastApiError = "";
 
-async function api(
+export async function api(
   token: string,
   method: string,
   path: string,
@@ -172,7 +173,7 @@ async function api(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function exec(
+export async function exec(
   token: string,
   sid: string,
   command: string,
@@ -213,7 +214,7 @@ type ListedBox = {
   template?: string;
 };
 
-async function listBoxes(token: string): Promise<ListedBox[]> {
+export async function listBoxes(token: string): Promise<ListedBox[]> {
   const r = await api(token, "GET", "/v1/sandbox");
   const arr = Array.isArray(r.json)
     ? r.json

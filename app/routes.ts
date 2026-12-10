@@ -210,6 +210,8 @@ export default [
     route("storyboard/:videoSlug", "routes/api/storyboard.$videoSlug.tsx"),
     // Ghosty Teams publica aquí las grabaciones de sus webinars. Firmado con HMAC.
     route("ingest/recording", "routes/api/ingest.recording.tsx"),
+    // acme.sh del fierro A sube aquí el cert de turn.fixtergeek.com (Bearer propio).
+    route("call-turn", "routes/api/call-turn.ts"),
     route("course-search", "routes/api/course-search.ts"),
     route("book-epub", "routes/api/book-epub.tsx"),
     route("ratings", "routes/api/ratings.ts"),

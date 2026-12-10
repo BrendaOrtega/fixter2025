@@ -297,6 +297,9 @@ getAgenda().define("call_boxes_reap", { lockLifetime: 30 * 60 * 1000 }, async ()
   const { reapIdleRoomBoxes } = await import("./services/call-room-boxes.server");
   await reapIdleTransmitters().catch((e) => console.error("[cajas] reap transmisores:", e));
   await reapIdleRoomBoxes().catch((e) => console.error("[cajas] reap salas:", e));
+  // TURN de la caja principal: aplica un certificado nuevo en cuanto la caja esté vacía.
+  const { applyMainTurn } = await import("./services/call-turn.server");
+  await applyMainTurn().then((s) => console.log("[turn]", s)).catch((e) => console.error("[turn]", e));
 });
 
 // Initialize Agenda with all job definitions
