@@ -100,3 +100,65 @@ export const sendHackatonSponsorLead = async (lead: {
       </div>`,
   });
 };
+
+/** Aviso interno: llegó una solicitud. Trae el «por qué» y la liga para aceptar. */
+export const sendHackatonApplicationNotice = async (app: { email: string; name?: string | null; reason: string }) =>
+  getSesTransport().sendMail({
+    from: getSesRemitent(),
+    to: TEAM_INBOX,
+    replyTo: app.email,
+    subject: `Solicitud al hackatón de videos: ${app.name || app.email}`,
+    html: `
+      <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1d2327;">
+        <h1 style="font-size: 20px; margin: 0 0 12px;">Nueva solicitud al ${HACKATON_VIDEOS_TITLE}</h1>
+        <p style="margin:0 0 6px;"><strong>${escapeHtml(app.name || "Sin nombre")}</strong> · ${escapeHtml(app.email)}</p>
+        <blockquote style="margin:12px 0;padding:12px 16px;border-left:3px solid #85DDCB;background:#f4fbf9;">${escapeHtml(app.reason)}</blockquote>
+        <p><a href="https://www.fixtergeek.com/admin/hackaton">Aceptar o rechazar en el admin →</a></p>
+      </div>`,
+  });
+
+export const hackatonAcceptedHtml = (userName?: string | null) => {
+  const hi = userName ? `Hola, ${escapeHtml(userName.split(" ")[0])}:` : "Hola:";
+  const inner = `
+    <p style="margin:0 0 16px 0;">${hi} ¡quedaste en el <strong>${HACKATON_VIDEOS_TITLE}</strong>!</p>
+    <div style="margin:0 0 16px 0;border:1px solid #85DDCB;border-radius:12px;padding:16px;">
+      <p style="margin:0 0 6px 0;font-size:13px;font-weight:bold;letter-spacing:1px;color:#3F8F7F;">${escapeHtml(
+        `${hackatonWhenText()} · ${hackatonPriceText()}`.toUpperCase(),
+      )}</p>
+      <p style="margin:0;">Ese día entras a la llamada del Club de Agentes desde el navegador, con <strong>este mismo correo</strong>. Ghosty te espera con su compu en la nube: no instalas nada.</p>
+    </div>
+    <div style="text-align:center;margin:0 0 20px 0;">${emailButton("Entrar al Club de Agentes", "https://www.fixtergeek.com/comunidad/club-de-agentes")}</div>
+    <p style="margin:0;">Abrazo. @blissito</p>`;
+  return wrapEmailHtml(inner, {
+    preheader: `Quedaste en el ${HACKATON_VIDEOS_TITLE}.`,
+    promoFooter: false,
+  }).replace(/\{\{unsubscribe\}\}/g, UNSUBSCRIBE);
+};
+
+/** A quien aceptamos: «quedaste» + cómo entrar, con el .ics si ya hay hora de fin. */
+export const sendHackatonAccepted = async ({ to, userName }: { to: string; userName?: string | null }) =>
+  getSesTransport().sendMail({
+    from: FROM,
+    to,
+    subject: `Quedaste en el ${HACKATON_VIDEOS_TITLE}`,
+    html: hackatonAcceptedHtml(userName),
+    attachments:
+      TODO_BLISS.startsAt && TODO_BLISS.endsAt
+        ? [
+            {
+              filename: "hackaton-videos-ia.ics",
+              contentType: "text/calendar; charset=utf-8; method=PUBLISH",
+              content: buildIcs(
+                {
+                  id: "hackaton-videos-ia",
+                  title: HACKATON_VIDEOS_TITLE,
+                  description: "Hackatón en vivo de FixterGeek: haz tu video con Ghosty, un agente de IA en la nube.",
+                  startsAt: new Date(TODO_BLISS.startsAt),
+                  endsAt: new Date(TODO_BLISS.endsAt),
+                },
+                HACKATON_VIDEOS_URL,
+              ),
+            },
+          ]
+        : [],
+  });

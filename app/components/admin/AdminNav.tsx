@@ -19,6 +19,7 @@ const links = [
   { href: "/admin/backups", label: "Backups" },
   { href: "/admin/404s", label: "404s" },
   { href: "/admin/mentoria", label: "MentorIA" },
+  { href: "/admin/hackaton", label: "Hackatón" },
 ];
 
 export const AdminNav = () => {

@@ -166,6 +166,7 @@ export default [
     route("backups", "routes/admin/backups.tsx"),
     route("404s", "routes/admin/404s.tsx"),
     route("mentoria", "routes/admin/mentoria.tsx"),
+    route("hackaton", "routes/admin/hackaton.tsx"), // solicitudes al hackatón de videos: aceptar/rechazar
   ]),
   // Analytics moved to admin section
   // testing WebRTC

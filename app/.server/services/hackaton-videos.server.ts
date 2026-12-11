@@ -7,7 +7,12 @@ import { db } from "~/.server/db";
 import { claimEmailSend } from "~/.server/signup-guard";
 import { upsertInvites } from "~/.server/services/club-invites.server";
 import { hackatonCallDay } from "~/constants/hackaton-videos";
-import { sendHackatonConfirmation, sendHackatonSponsorLead } from "~/mailSenders/sendHackatonVideos";
+import {
+  sendHackatonAccepted,
+  sendHackatonApplicationNotice,
+  sendHackatonConfirmation,
+  sendHackatonSponsorLead,
+} from "~/mailSenders/sendHackatonVideos";
 
 export const HACKATON_REGISTER_TAG = "hackaton-videos-ia-registro";
 export const HACKATON_SPONSOR_TAG = "hackaton-videos-ia-patrocinador";
@@ -84,6 +89,9 @@ export async function registerHackatonParticipant({
     await sendHackatonConfirmation({ to: email, userName: name }).catch((e) =>
       console.error("[hackaton-videos] confirmación:", e),
     );
+    await sendHackatonApplicationNotice({ email, name, reason }).catch((e) =>
+      console.error("[hackaton-videos] aviso de solicitud:", e),
+    );
   }
   return { already };
 }
@@ -107,4 +115,56 @@ export async function registerHackatonSponsor(lead: { email: string; name: strin
     },
   });
   await sendHackatonSponsorLead(lead).catch((e) => console.error("[hackaton-videos] aviso de patrocinio:", e));
+}
+
+export type HackatonApplicationStatus = "pending" | "accepted" | "rejected";
+type Application = { reason?: string; at?: string; status?: HackatonApplicationStatus; decidedAt?: string };
+
+/** Solicitudes para el admin, la más reciente primero. */
+export async function listHackatonApplications() {
+  const subs = await db.subscriber.findMany({
+    where: { tags: { has: HACKATON_REGISTER_TAG } },
+    select: { email: true, name: true, customFields: true, tagDates: true },
+  });
+  return subs
+    .map((s) => {
+      const app = ((s.customFields as Record<string, unknown> | null)?.hackatonApplication ?? {}) as Application;
+      const at = app.at ?? (s.tagDates as Record<string, string> | null)?.[HACKATON_REGISTER_TAG] ?? "";
+      return { email: s.email, name: s.name ?? "", reason: app.reason ?? "", at, status: app.status ?? "pending" };
+    })
+    .sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/**
+ * Acepta o rechaza. Aceptar da el pase a la llamada del día del hackatón y manda «quedaste» una sola
+ * vez; rechazar sólo marca (sin correo). Se puede cambiar de opinión: rechazar después quita el pase.
+ */
+export async function decideHackatonApplication(email: string, status: "accepted" | "rejected", ip: string) {
+  const sub = await db.subscriber.findUnique({ where: { email }, select: { id: true, name: true, customFields: true } });
+  if (!sub) return false;
+  const fields = (sub.customFields as Record<string, unknown> | null) ?? {};
+  const app = (fields.hackatonApplication ?? {}) as Application;
+  await db.subscriber.update({
+    where: { id: sub.id },
+    data: {
+      customFields: { ...fields, hackatonApplication: { ...app, status, decidedAt: new Date().toISOString() } } as never,
+    },
+  });
+  if (status === "accepted") {
+    await grantHackatonCallPass(email);
+    if (await claimEmailSend(email, `${HACKATON_REGISTER_TAG}-aceptado`, ip, "once")) {
+      await sendHackatonAccepted({ to: email, userName: sub.name }).catch((e) =>
+        console.error("[hackaton-videos] correo de aceptado:", e),
+      );
+    }
+  } else {
+    const day = hackatonCallDay();
+    const community = await db.community.findFirst({ where: { slug: CLUB_SLUG }, select: { id: true } });
+    const invite =
+      community && (await db.communityInvite.findUnique({ where: { communityId_email: { communityId: community.id, email } } }));
+    if (invite && day && invite.source === HACKATON_INVITE_SOURCE) {
+      await db.communityInvite.update({ where: { id: invite.id }, data: { callDays: invite.callDays.filter((d) => d !== day) } });
+    }
+  }
+  return true;
 }
