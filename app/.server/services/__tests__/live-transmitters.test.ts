@@ -6,14 +6,14 @@ vi.mock("~/.server/services/club-live.server", () => ({ signLiveEnvelope: vi.fn(
 
 import { boxPost } from "~/.server/services/club-call-box.server";
 import { signLiveEnvelope } from "~/.server/services/club-live.server";
-import { candidatesFor, parseLegacyTransmitters, startOnTransmitter, stopOnTransmitter, type Transmitter } from "../live-transmitters.server";
+import { candidatesFor, parseLegacyTransmitters, startOnTransmitter, stopOnTransmitter, txFits, type Transmitter } from "../live-transmitters.server";
 
 const A: Transmitter = { url: "https://tx-a.test", token: "ta", secret: "sa" };
 const B: Transmitter = { url: "https://tx-b.test", token: "tb", secret: "sb" };
 const T: Transmitter = { url: "https://tx-t.test", token: "tt", secret: "st", trialOnly: true };
 
 /** Transmisores falsos: su estado por URL y lo que contestan al arrancar. */
-function fakeBoxes(states: Record<string, { recording: boolean; room?: string; id?: string } | null>, startFails: string[] = [], oldBoxes: string[] = []) {
+function fakeBoxes(states: Record<string, { recording: boolean; room?: string; id?: string; cpus?: number } | null>, startFails: string[] = [], oldBoxes: string[] = []) {
   const calls: { url: string; body?: Record<string, unknown> }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const u = new URL(url);
@@ -72,7 +72,7 @@ describe("startOnTransmitter", () => {
 
   it("con subida: manda el prefijo; sin destinos graba sin sobre ni «En vivo»", async () => {
     const prefix = "fixtergeek/videos/club/c/r/hls";
-    const calls = fakeBoxes({ [A.url]: { recording: false } });
+    const calls = fakeBoxes({ [A.url]: { recording: false, cpus: 4 } });
     expect(await startOnTransmitter({ room: "fx-uno", title: "Clase", urls: [], upload: { prefix } }, [A])).toMatchObject({ ok: true, url: A.url });
     const start = calls.find((c) => c.url.endsWith("/admin/recording/start"))!;
     expect(start.body).toMatchObject({ live: false, upload: { prefix } });
@@ -114,6 +114,32 @@ describe("startOnTransmitter", () => {
   it("si otro le gana el transmisor, prueba el siguiente", async () => {
     fakeBoxes({ [A.url]: { recording: false }, [B.url]: { recording: false } }, [A.url]);
     expect(await startOnTransmitter(req, [A, B])).toMatchObject({ ok: true, url: B.url });
+  });
+
+  // Vivo del club del 10-dic: 1080p a YouTube + Facebook en un transmisor de 3 vCPU se trabó.
+  it("1080p al aire no va a un transmisor chico (ni a uno que no dice sus núcleos): contesta `capacity` sin arrancar", async () => {
+    const calls = fakeBoxes({ [A.url]: { recording: false, cpus: 3 }, [B.url]: { recording: false } });
+    const big = { room: "fx-uno", title: "Club", urls: ["rtmp://a.rtmp.youtube.com/live2/k", "rtmps://live-api-s.facebook.com:443/rtmp/k"] };
+    expect(await startOnTransmitter(big, [A, B])).toMatchObject({ ok: false, reason: "capacity" });
+    expect(calls.some((c) => c.url.endsWith("/admin/recording/start"))).toBe(false);
+  });
+
+  it("1080p al aire sí va a uno de 8 vCPU; con `allowSmall` toma el chico; 720p cabe en cualquiera", async () => {
+    const big = { room: "fx-uno", title: "Club", urls: ["rtmp://a.rtmp.youtube.com/live2/k"] };
+    fakeBoxes({ [A.url]: { recording: false, cpus: 3 }, [B.url]: { recording: false, cpus: 8 } });
+    expect(await startOnTransmitter(big, [A, B])).toMatchObject({ ok: true, url: B.url });
+    fakeBoxes({ [A.url]: { recording: false, cpus: 3 } });
+    expect(await startOnTransmitter({ ...big, allowSmall: true }, [A])).toMatchObject({ ok: true, url: A.url });
+    fakeBoxes({ [A.url]: { recording: false, cpus: 3 } });
+    expect(await startOnTransmitter({ ...big, height: 720 }, [A])).toMatchObject({ ok: true, url: A.url });
+  });
+
+  it("txFits: sólo grabar 1080p pide 4 vCPU; al aire, 6", () => {
+    expect(txFits({ cpus: 4 }, { urls: [] })).toBe(true);
+    expect(txFits({ cpus: 4 }, { urls: ["rtmp://x/k"] })).toBe(false);
+    expect(txFits({ cpus: 6 }, { urls: ["rtmp://x/k"] })).toBe(true);
+    expect(txFits(null, { urls: [] })).toBe(false);
+    expect(txFits(null, { urls: ["rtmp://x/k"], height: 720 })).toBe(true);
   });
 
   it("sin pase de la caja de salas no arranca nada", async () => {

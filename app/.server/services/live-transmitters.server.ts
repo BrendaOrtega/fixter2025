@@ -23,7 +23,26 @@ import { createCallBox, destroyCallBox, encSecret, withProvisionLock, waitProvis
 
 export type Transmitter = { url: string; token: string; secret: string; trialOnly?: boolean };
 
-type TxState = { recording?: boolean; id?: string | null; room?: string | null; startedAt?: string | number | null; live?: string[] };
+type TxState = { recording?: boolean; id?: string | null; room?: string | null; startedAt?: string | number | null; live?: string[]; cpus?: number };
+
+// ── Capacidad (vivo del club, 10-dic-2026) ────────────────────────────────────
+// Los transmisores de 3 vCPU no aguantaron 1080p con subida en vivo y YouTube + Facebook: carga
+// 3.5, ffmpeg al 133 %, YouTube trabado y Facebook cayéndose cada segundo. Se apagaron a mano y la
+// caja de salas (8 vCPU) lo sacó sin problema. Ahora 1080p sólo va a un transmisor con núcleos de
+// sobra; el que no reporta sus núcleos (`cpus` en `/rec/state`, plantilla anterior al 10-dic) se
+// toma por los 3 vCPU de hoy. 720p cabe en cualquiera.
+/** vCPU mínimos para 1080p al aire (encode principal + 480p + Chromium compone). */
+export const TX_MIN_VCPU_LIVE_1080 = Number(process.env.LIVE_TX_MIN_VCPU_1080) || 6;
+/** vCPU mínimos para 1080p sólo grabando (sin destinos que se traben). */
+export const TX_MIN_VCPU_REC_1080 = Number(process.env.LIVE_TX_MIN_VCPU_REC_1080) || 4;
+const TX_ASSUMED_VCPU = Number(process.env.LIVE_TX_DEFAULT_VCPU) || 3;
+
+/** ¿Este transmisor aguanta la petición? */
+export function txFits(state: Pick<TxState, "cpus"> | null, req: { height?: 720 | 1080; urls: string[] }): boolean {
+  if (req.height === 720) return true;
+  const cpus = typeof state?.cpus === "number" && state.cpus > 0 ? state.cpus : TX_ASSUMED_VCPU;
+  return cpus >= (req.urls.length ? TX_MIN_VCPU_LIVE_1080 : TX_MIN_VCPU_REC_1080);
+}
 type Answer = { ok: boolean; status: number; json: Record<string, unknown> | null };
 
 const STATE_TIMEOUT_MS = 6_000;
@@ -168,14 +187,18 @@ const isoOf = (t: unknown) => (typeof t === "string" || typeof t === "number" ? 
 
 export type TxStart =
   | { ok: true; url: string; file: string | null; startedAt: string | null }
-  /** `none`: no hay transmisor libre (o no hay configurados). `pass`: la caja de salas no dio el pase. */
-  | { ok: false; reason: "none" | "pass" | "start"; error?: string };
+  /**
+   * `none`: no hay transmisor libre (o no hay configurados). `pass`: la caja de salas no dio el pase.
+   * `capacity`: hay libres pero ninguno tiene núcleos para esta calidad (ver `txFits`): quien llama
+   * decide si sale por la caja de salas o repite con `allowSmall`.
+   */
+  | { ok: false; reason: "none" | "pass" | "start" | "capacity"; error?: string };
 
 /**
  * Arranca la transmisión de `room` (sala de la caja de salas) en un transmisor libre. Si la sala
  * ya la transmite uno, contesta ése sin arrancar otro.
  */
-type TxRequest = { room: string; title: string; urls: string[]; height?: 720 | 1080; maxMinutes?: number; lang?: "en"; trial?: boolean; upload?: { prefix: string } };
+type TxRequest = { room: string; title: string; urls: string[]; height?: 720 | 1080; maxMinutes?: number; lang?: "en"; trial?: boolean; upload?: { prefix: string }; allowSmall?: boolean };
 
 /**
  * Arranca en un transmisor libre; si no hay ninguno, levanta otro (bajo demanda) y espera a que
@@ -187,7 +210,9 @@ export async function startOnTransmitter(req: TxRequest, list?: Transmitter[]): 
     void keepSpareTransmitter();
     return first;
   }
-  if (first.reason === "pass" || list) return first; // la caja de salas falló, o es una prueba con lista fija
+  // La caja de salas falló, es una prueba con lista fija, o sobran transmisores pero chicos: levantar
+  // otro igual de chico no arregla nada.
+  if (first.reason === "pass" || first.reason === "capacity" || list) return first;
   console.log(`[en-vivo] sin transmisor libre para ${req.room}: levanto otro`);
   await keepSpareTransmitter({ force: true });
   await waitProvision("tx", 180_000);
@@ -202,11 +227,15 @@ async function startOnce(req: TxRequest, list?: Transmitter[]): Promise<TxStart>
   // EN ORDEN y uno por uno: preguntarle a un transmisor lo despierta. Así los de desborde
   // (tx-4…) duermen hasta que los primeros estén ocupados, en vez de despertar todos en cada «Grabar».
   let pass: { ws: string; token: string } | null = null;
-  let lastError = "", sawFree = false;
+  let lastError = "", sawFree = false, sawSmall = false;
   for (const tx of candidatesFor(list, !!req.trial)) {
     const state = await stateOf(tx);
     if (state?.recording && state.room === req.room) return { ok: true, url: tx.url, file: fileOf(state.id), startedAt: isoOf(state.startedAt) };
     if (!state || state.recording) continue;
+    if (!req.allowSmall && !txFits(state, req)) {
+      sawSmall = true;
+      continue;
+    }
     sawFree = true;
     // Pase de grabador de la caja de salas (se pide una vez): con él el transmisor entra oculto a la sala.
     if (!pass) {
@@ -242,7 +271,8 @@ async function startOnce(req: TxRequest, list?: Transmitter[]): Promise<TxStart>
     // Otro ganó este transmisor entre la consulta y el arranque, o falló: se intenta el siguiente.
     lastError = String(r.json?.error ?? "el transmisor no arrancó");
   }
-  return sawFree ? { ok: false, reason: "start", error: lastError } : { ok: false, reason: "none" };
+  if (sawFree) return { ok: false, reason: "start", error: lastError };
+  return sawSmall ? { ok: false, reason: "capacity", error: "los transmisores libres no tienen núcleos para 1080p" } : { ok: false, reason: "none" };
 }
 
 /**

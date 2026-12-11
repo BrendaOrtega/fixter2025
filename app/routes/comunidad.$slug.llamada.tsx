@@ -43,7 +43,12 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   } catch {}
   if (!src) throw redirect(homeOf(slug));
   // La sala (room.html de la caja) en el idioma del panel: `?lang=en` o la cookie de la última vez.
-  const { lang, headers } = await resolveLang(request);
+  // ⚠️ La cookie sólo vale en los espacios de `/en-vivo` (la pidió el App Review de Meta). En el club
+  // se colaba: la del 5-dic dejó en inglés la sala de bliss y el aviso de pantalla cortada del vivo
+  // del 10-dic. En el club sólo un `?lang=en` explícito la cambia.
+  const resolved = await resolveLang(request);
+  const lang = isLiveSlug(slug) || new URL(request.url).searchParams.get("lang") === "en" ? resolved.lang : "es";
+  const headers = resolved.headers;
   if (lang === "en") {
     const withLang = new URL(src);
     withLang.searchParams.set("lang", "en");
@@ -75,7 +80,8 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     const postTitle = String(form.get("title") ?? "").trim().slice(0, 250);
     const description = String(form.get("description") ?? "").trim().slice(0, 5000);
     if (live && postTitle) title = postTitle;
-    const r = await startRecording(community, title, room, { live, event, description, lang: (await resolveLang(request)).lang });
+    // El grabador (lo que sale en YouTube) en el idioma de la sala: la cookie sólo cuenta en `/en-vivo` (ver el loader).
+    const r = await startRecording(community, title, room, { live, event, description, lang: isLiveSlug(slug) ? (await resolveLang(request)).lang : "es" });
     // Un cliente de `/en-vivo` que no pudo salir porque la caja graba otra sala: nos enteramos en el acto.
     if (!r.ok && isLiveSlug(slug) && /otra sala|transmisor libre/.test(r.error)) {
       sendLiveBusyAlert({ slug, email: user.email, title }).catch((e) => console.error("[en-vivo] aviso de caja ocupada:", e));

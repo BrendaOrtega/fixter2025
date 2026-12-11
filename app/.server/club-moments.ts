@@ -45,15 +45,50 @@ Reglas:
 - Los títulos dicen qué pasa con nombre propio cuando lo hay («Mariana publica su app de boletos»),
   en español mexicano, sin mayúsculas en cada palabra y sin fórmulas («Momento épico», «Parte 2»).`;
 
+/**
+ * whisper `small` en la caja tarda ~0.7 min por minuto de llamada con 4 hilos (vivo del 10-dic:
+ * 89 min de llamada, más de una hora de whisper). Desde la plantilla del 10-dic usa todos los
+ * núcleos y reporta su avance; esto es la estimación para cuando no lo reporta.
+ */
+const WHISPER_MIN_PER_MIN = 0.7;
+
+type BoxTranscriptStatus = { status?: string; progress?: number | null; etaSec?: number | null; elapsedSec?: number | null; audioSec?: number | null; error?: string | null };
+
+/**
+ * Qué decirle al anfitrión mientras el transcript no está: cuánto lleva y cuánto falta, en vez de
+ * un «todavía no está listo» que no dice si avanza (10-dic-2026, una hora sin poder generar Momentos).
+ */
+export function transcriptPendingMessage(
+  rec: { startedAt: Date | null; endedAt: Date },
+  box: BoxTranscriptStatus | null,
+  now = Date.now()
+): string {
+  if (box?.status === "failed") return `La transcripción falló en la caja${box.error ? ` (${box.error.slice(0, 120)})` : ""}. Avísale a soporte para relanzarla.`;
+  const callMin = rec.startedAt ? Math.max(1, Math.round((rec.endedAt.getTime() - rec.startedAt.getTime()) / 60_000)) : null;
+  if (box?.status === "transcribing" && typeof box.progress === "number" && box.progress > 0) {
+    const eta = typeof box.etaSec === "number" ? Math.max(1, Math.round(box.etaSec / 60)) : null;
+    return `La transcripción va en ${box.progress} %${eta ? `; faltan ~${eta} min` : ""}. Los Momentos se pueden generar en cuanto termine.`;
+  }
+  if (!callMin) return "La transcripción sigue en proceso en la caja. Intenta en unos minutos.";
+  const total = Math.max(2, Math.round(callMin * WHISPER_MIN_PER_MIN));
+  const since = Math.max(0, Math.round((now - rec.endedAt.getTime()) / 60_000));
+  const left = Math.max(1, total - since);
+  return since > total * 2
+    ? `La transcripción de esta llamada de ${callMin} min ya debió terminar (~${total} min) y no aparece. Avísale a soporte.`
+    : `La transcripción sigue en proceso: una llamada de ${callMin} min tarda ~${total} min y lleva ${since}; faltan ~${left} min.`;
+}
+
 /** El transcript de la fila; si aún no está copiado, lo baja de la caja y lo guarda. */
-export async function loadSegments(row: { id: string; communityId?: string; boxFile: string | null; segments: unknown; selfUpload?: boolean | null }): Promise<Segmento[]> {
+export async function loadSegments(row: { id: string; communityId?: string; boxFile: string | null; segments: unknown; selfUpload?: boolean | null; startedAt?: Date | null; endedAt?: Date }): Promise<Segmento[]> {
+  const pending = (box: BoxTranscriptStatus | null) =>
+    new Error(row.endedAt ? transcriptPendingMessage({ startedAt: row.startedAt ?? null, endedAt: row.endedAt }, box) : "El transcript todavía no está listo.");
   if (Array.isArray(row.segments) && row.segments.length) return row.segments as Segmento[];
   // Subida en vivo: el transmisor deja `transcript.json` junto a `hls/` en Tigris (no hay MP4 en caja).
   if (row.selfUpload && row.communityId) {
     const raw = await readClubRecordingText(row.communityId, row.id, "transcript.json");
     const t = raw ? (JSON.parse(raw) as { status?: string; transcript?: { segments?: Segmento[] } }) : null;
     if (t?.status !== "ready" || !t.transcript?.segments?.length) {
-      throw new Error("El transcript todavía no está listo (whisper sigue trabajando en el transmisor).");
+      throw pending(t?.status === "failed" ? (t as BoxTranscriptStatus) : null);
     }
     await db.communityRecording.update({ where: { id: row.id }, data: { segments: t.transcript.segments as object[] } });
     return t.transcript.segments;
@@ -63,7 +98,7 @@ export async function loadSegments(row: { id: string; communityId?: string; boxF
   if (!r) throw new Error("La caja de llamadas no contestó. Intenta en un momento.");
   const t = (r.json?.transcript ?? null) as { segments?: Segmento[] } | null;
   if (r.json?.status !== "ready" || !t?.segments?.length) {
-    throw new Error("El transcript todavía no está listo en la caja (whisper sigue trabajando).");
+    throw pending((r.json ?? null) as BoxTranscriptStatus | null);
   }
   await db.communityRecording.update({ where: { id: row.id }, data: { segments: t.segments as object[] } });
   return t.segments;

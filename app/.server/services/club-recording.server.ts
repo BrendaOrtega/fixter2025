@@ -137,7 +137,7 @@ export async function startRecording(
   // Grabar en parejas: el plan guarda grabación (o es una comunidad sin plan) → transmisor con subida.
   // La fila va primero: su id es la carpeta en Tigris a la que el transmisor sube desde el segundo 6.
   const selfUpload = !already && !storageFull && (!plan || plan.keepsRecording) && (await selfUploadEnabled());
-  const upRow = selfUpload
+  let upRow = selfUpload
     ? await db.communityRecording.create({
         data: {
           communityId: community.id, room, title, status: "recording", selfUpload: true, storageKey: "", startedAt: new Date(),
@@ -146,6 +146,23 @@ export async function startRecording(
       })
     : null;
   const upPrefix = upRow ? hlsPrefixFor(community.id, upRow.id) : null;
+  // Sin transmisor con núcleos para 1080p (`capacity`, vivo del 10-dic): sale por la caja de salas,
+  // que es lo que salvó ese vivo a mano. Si la caja de salas ya graba otra sala, se usa el
+  // transmisor chico de todos modos (con su preset rebajado) en vez de no grabar.
+  const txWithFallback = async (req: Parameters<typeof startOnTransmitter>[0]) => {
+    const t = await startOnTransmitter(req);
+    if (t.ok || t.reason !== "capacity") return t;
+    const main = await recordingState(room);
+    if (main && !main.recording && !main.busy) return t;
+    console.log(`[en-vivo] ${room}: la caja de salas está ocupada; sale por un transmisor chico`);
+    return startOnTransmitter({ ...req, allowSmall: true });
+  };
+  /** Suelta la fila de subida en vivo para grabar en la caja de salas (MP4 + HLS al parar). */
+  const toMainBox = async () => {
+    if (upRow) await discardSelfUpload(upRow);
+    upRow = null;
+    console.log(`[en-vivo] ${room}: ningún transmisor libre aguanta 1080p; sale por la caja de salas`);
+  };
   if (upRow && upPrefix) await db.communityRecording.update({ where: { id: upRow.id }, data: { storageKey: `${upPrefix}/master.m3u8` } });
   const noTx = (why: string) =>
     `No hay transmisor libre para grabar ahora mismo (${why}). Intenta en un par de minutos; ya nos avisaron.`;
@@ -157,14 +174,14 @@ export async function startRecording(
     // Los planes sin grabación salen por un transmisor: así dos clientes transmiten a la vez. Sin
     // transmisor libre (o sin configurar) sale por el grabador de la caja de salas, como siempre.
     if (upRow && upPrefix) {
-      const t = await startOnTransmitter({ room, title, urls, height, maxMinutes, trial: plan?.id === "prueba", upload: { prefix: upPrefix }, ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
-      if (!t.ok) {
+      const t = await txWithFallback({ room, title, urls, height, maxMinutes, trial: plan?.id === "prueba", upload: { prefix: upPrefix }, ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
+      if (!t.ok && t.reason === "capacity") await toMainBox();
+      else if (!t.ok) {
         await discardSelfUpload(upRow);
         return { ok: false as const, error: noTx(t.error ?? t.reason) };
-      }
-      viaTx = t;
+      } else viaTx = t;
     } else if (plan && (!plan.keepsRecording || storageFull) && urls.length && (await loadTransmitters()).length) {
-      const t = await startOnTransmitter({ room, title, urls, height, maxMinutes, trial: plan.id === "prueba", ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
+      const t = await txWithFallback({ room, title, urls, height, maxMinutes, trial: plan.id === "prueba", ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
       if (t.ok) viaTx = t;
       else console.error(`[en-vivo] sin transmisor para ${room} (${t.reason}${t.error ? `: ${t.error}` : ""}); sale por la caja de salas`);
     }
@@ -174,12 +191,12 @@ export async function startRecording(
     liveErrors = p.errors;
   } else if (upRow && upPrefix) {
     // Sólo grabar (sin «En vivo»): el transmisor graba y sube, sin destinos.
-    const t = await startOnTransmitter({ room, title, urls: [], upload: { prefix: upPrefix }, ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
-    if (!t.ok) {
+    const t = await txWithFallback({ room, title, urls: [], height: plan?.height, upload: { prefix: upPrefix }, ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
+    if (!t.ok && t.reason === "capacity") await toMainBox();
+    else if (!t.ok) {
       await discardSelfUpload(upRow);
       return { ok: false as const, error: noTx(t.error ?? t.reason) };
-    }
-    viaTx = t;
+    } else viaTx = t;
   }
   // `lang: "en"`: el grabador pinta la sala en inglés (lo que ve quien mira el en vivo).
   const r = viaTx
