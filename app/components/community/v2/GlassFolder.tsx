@@ -16,8 +16,10 @@ const FLAP_CLOSED =
   "group-hover/folder:[transform:rotateX(-32deg)] group-hover/folder:bg-[rgba(133,221,203,0.14)] group-hover/folder:backdrop-blur-[2px] " +
   "group-hover/folder:duration-[1600ms] group-hover/folder:ease-[cubic-bezier(.16,1,.3,1)] " +
   "group-hover/folder:shadow-[inset_0_1px_0_rgba(255,255,255,.8),inset_0_0_14px_5px_rgba(70,140,125,.65)]";
+// Abierta fija (la carpeta elegida): la tapa NO gira, sólo se aclara, para que mida lo mismo que las demás
+// (con el giro de -32° su borde bajaba ~10 px y se veía más chica). El giro queda para el hover.
 const FLAP_OPEN =
-  "[transform:rotateX(-32deg)] bg-[rgba(133,221,203,0.14)] backdrop-blur-[2px] duration-[1600ms] ease-[cubic-bezier(.16,1,.3,1)] " +
+  "[transform:rotateX(0deg)] bg-[rgba(133,221,203,0.3)] backdrop-blur-[3px] duration-[1600ms] ease-[cubic-bezier(.16,1,.3,1)] " +
   "shadow-[inset_0_1px_0_rgba(255,255,255,.8),inset_0_0_14px_5px_rgba(70,140,125,.65)]";
 
 const INSIDE_BASE =
