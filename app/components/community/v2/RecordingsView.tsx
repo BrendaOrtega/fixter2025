@@ -174,14 +174,15 @@ function TopicFolders({ topics, recordings, active, onPick }: {
             type="button"
             aria-pressed={on}
             onClick={() => onPick(t.name)}
-            className="group/folder flex w-[124px] shrink-0 flex-col items-center gap-2 rounded-[10px] px-1.5 pb-2 pt-3 transition-colors hover:bg-[#141B20] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
+            title={`${t.label} (${t.count})`}
+            className="group/folder flex w-[136px] shrink-0 flex-col items-center gap-2 rounded-[10px] px-1.5 pb-2 pt-3 transition-colors hover:bg-[#141B20] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
           >
             <GlassFolder open={on} width={104}>
               {poster ? <img src={poster} alt="" loading="lazy" className="h-full w-full object-cover" /> : <PlayIcon className="m-auto mt-[22%] h-3.5 w-3.5 text-brand-500" />}
             </GlassFolder>
-            {/* el número va fuera del recorte de 2 renglones: con un tema largo se perdía */}
+            {/* hasta 3 renglones para que se lea el tema completo; el número va fuera del recorte */}
             <span className={`flex max-w-full items-start justify-center gap-1 text-xs font-medium leading-tight ${on ? "text-[#F2F5F4]" : "text-[#9AA7AA]"}`}>
-              <span className="line-clamp-2 min-w-0 text-center">{t.label}</span>
+              <span className="line-clamp-3 min-w-0 text-center">{t.label}</span>
               <span className="shrink-0 opacity-60">{t.count}</span>
             </span>
           </button>
