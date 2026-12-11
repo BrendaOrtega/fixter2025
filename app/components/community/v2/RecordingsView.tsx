@@ -113,31 +113,45 @@ function partsOf(list: ClubRecording[], recording: ClubRecording) {
   return byEvent(list.filter((r) => partKey(r) === partKey(recording)))[0]?.parts ?? [];
 }
 
-/** Fila discreta «Parte 1 · 21 min  Parte 2 · 1 h 29 min»: la que se ve va marcada; las demás se reproducen. */
-function PartsRow({ parts, current, onPlay }: { parts: Part[]; current: string; onPlay: (id: string) => void }) {
+/** Partes como filas de video (▶ miniatura · «Parte 1» · 21 min): se lee de un vistazo que son videos aparte.
+ *  `current` marca la que se está reproduciendo (bajo el reproductor); en la tarjeta no va ninguna marcada. */
+function PartsRow({ parts, current, onPlay }: { parts: Part[]; current?: string; onPlay: (id: string) => void }) {
   if (parts.length < 2) return null;
   return (
-    <div className="flex flex-wrap items-center gap-1.5 pt-1">
-      <span className="text-[11px] text-[#7C8A8E]">{parts.length} partes:</span>
-      {parts.map(({ recording: r, label }) => {
-        const on = r.id === current;
-        const ready = r.status === "ready";
-        return (
-          <button
-            key={r.id}
-            type="button"
-            disabled={!ready}
-            aria-pressed={on}
-            onClick={() => onPlay(r.id)}
-            className={`rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 disabled:cursor-default disabled:opacity-50 ${
-              on ? "border-brand-500/50 bg-brand-500/10 text-brand-500" : "border-[#232D33] text-[#9AA7AA] hover:bg-[#1C252B] hover:text-[#F2F5F4]"
-            }`}
-          >
-            {label}
-            {duration(r.minutes) && <span className="opacity-70"> · {duration(r.minutes)}</span>}
-          </button>
-        );
-      })}
+    <div className="grid gap-1.5 pt-1.5">
+      <span className="text-xs font-medium text-[#9AA7AA]">{parts.length} videos de este evento</span>
+      <ol className="grid gap-1.5">
+        {parts.map(({ recording: r, label }) => {
+          const on = r.id === current;
+          const ready = r.status === "ready";
+          return (
+            <li key={r.id}>
+              <button
+                type="button"
+                disabled={!ready}
+                aria-current={on ? "true" : undefined}
+                aria-label={`Reproducir ${label}`}
+                onClick={() => onPlay(r.id)}
+                className={`group flex w-full items-center gap-2.5 rounded-lg border p-1.5 pr-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 disabled:cursor-default disabled:opacity-50 ${
+                  on ? "border-brand-500/50 bg-brand-500/10" : "border-[#232D33] hover:border-[#33414A] hover:bg-[#1C252B]"
+                }`}
+              >
+                <span className="relative grid aspect-video w-16 shrink-0 place-items-center overflow-hidden rounded-md bg-[#1C252B]">
+                  <Poster src={r.poster} />
+                  <span className="relative grid h-5 w-5 place-items-center rounded-full bg-[#F2F5F4] text-background">
+                    <PlayIcon className="ml-px h-2.5 w-2.5" />
+                  </span>
+                </span>
+                <span className={`min-w-0 flex-1 text-sm font-medium ${on ? "text-brand-500" : "text-[#F2F5F4]"}`}>
+                  {label}
+                  {on && <span className="ml-2 text-[11px] font-normal">Reproduciendo</span>}
+                </span>
+                {duration(r.minutes) && <span className="shrink-0 text-xs text-[#9AA7AA]">{duration(r.minutes)}</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
@@ -200,8 +214,13 @@ function RecordingCard({ recording, onPlay, onPlayPart, parts = [], featured = f
   parts?: Part[];
   featured?: boolean;
 }) {
-  const ready = recording.status === "ready";
-  const status = STATUS_TAG[recording.status];
+  // Con partes, la tarjeta es el evento completo: el póster arranca en la primera parte lista.
+  const first = parts.find((p) => p.recording.status === "ready")?.recording;
+  const cover = first ?? recording;
+  const ready = cover.status === "ready";
+  const status = STATUS_TAG[cover.status];
+  const totalMinutes = parts.length ? parts.reduce((n, p) => n + (p.recording.minutes ?? 0), 0) : recording.minutes;
+  const playCover = first ? () => onPlayPart(first.id) : onPlay;
   const thumb = `relative grid aspect-video w-full place-items-center overflow-hidden bg-[#1C252B] ${
     featured ? "rounded-t-[9px] sm:rounded-l-[9px] sm:rounded-tr-none" : "rounded-t-[9px]"
   }`;
@@ -210,11 +229,16 @@ function RecordingCard({ recording, onPlay, onPlayPart, parts = [], featured = f
       {ready ? (
         <button
           type="button"
-          onClick={onPlay}
-          aria-label={`Reproducir «${recording.title}»`}
+          onClick={playCover}
+          aria-label={`Reproducir «${recording.title}»${first ? " desde la Parte 1" : ""}`}
           className={`${thumb} group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-500`}
         >
-          <Poster src={recording.poster} />
+          <Poster src={cover.poster} />
+          {parts.length > 1 && (
+            <span className="absolute left-2 top-2 rounded-md bg-[#0E1317]/85 px-1.5 py-0.5 text-[11px] font-semibold text-[#F2F5F4]">
+              {parts.length} partes
+            </span>
+          )}
           <span
             className={`relative grid place-items-center rounded-full bg-[#F2F5F4] text-background transition-transform group-hover:scale-105 motion-reduce:transition-none ${
               featured ? "h-14 w-14" : "h-10 w-10"
@@ -222,7 +246,7 @@ function RecordingCard({ recording, onPlay, onPlayPart, parts = [], featured = f
           >
             <PlayIcon className={featured ? "ml-1 h-5 w-5" : "ml-0.5 h-3.5 w-3.5"} />
           </span>
-          <DurationChip minutes={recording.minutes} />
+          <DurationChip minutes={totalMinutes} />
         </button>
       ) : (
         <div className={thumb}>{status && <Tag tone={status.tone}>{status.label}</Tag>}</div>
@@ -233,10 +257,10 @@ function RecordingCard({ recording, onPlay, onPlayPart, parts = [], featured = f
         <p className="text-xs text-[#7C8A8E]" suppressHydrationWarning>
           {shortDate(recording.endedAt)}
         </p>
-        <PartsRow parts={parts} current={recording.id} onPlay={onPlayPart} />
+        <PartsRow parts={parts} onPlay={onPlayPart} />
         {featured && ready && (
-          <button type="button" onClick={onPlay} className={`${btnGhost} mt-2 self-start`}>
-            Ver la grabación
+          <button type="button" onClick={playCover} className={`${btnGhost} mt-2 self-start`}>
+            {first ? "Ver desde la Parte 1" : "Ver la grabación"}
           </button>
         )}
       </div>
