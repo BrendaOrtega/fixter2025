@@ -17,6 +17,8 @@ import {
 const FROM = "Héctorbliss de FixterGeek <secuencias@fixtergeek.com>";
 const UNSUBSCRIBE = "mailto:brenda@fixter.org?subject=Baja%20de%20correos%20FixterGeek";
 const TEAM_INBOX = "brenda@fixter.org";
+/** Las solicitudes al hackatón las revisa bliss (11-dic-2026). */
+const APPLICATIONS_INBOX = "fixtergeek@gmail.com";
 
 export const hackatonConfirmationHtml = (userName?: string | null) => {
   const hi = userName ? `Hola, ${escapeHtml(userName.split(" ")[0])}:` : "Hola:";
@@ -105,7 +107,7 @@ export const sendHackatonSponsorLead = async (lead: {
 export const sendHackatonApplicationNotice = async (app: { email: string; name?: string | null; reason: string }) =>
   getSesTransport().sendMail({
     from: getSesRemitent(),
-    to: TEAM_INBOX,
+    to: APPLICATIONS_INBOX,
     replyTo: app.email,
     subject: `Solicitud al hackatón de videos: ${app.name || app.email}`,
     html: `
