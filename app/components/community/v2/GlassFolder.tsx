@@ -34,19 +34,19 @@ export function GlassFolder({
   className = "",
 }: {
   open?: boolean;
-  /** Ancho en px; el alto sale de la proporción 180×140 del original. */
+  /** Ancho en px; el alto sale de la proporción 180×156 (lámina visible ~5:4, como la carpeta de macOS). */
   width?: number;
   /** Lo que asoma al abrir: un póster, un ícono, un número. */
   children?: ReactNode;
   className?: string;
 }) {
   return (
-    <span aria-hidden className={`relative block shrink-0 ${className}`} style={{ width, height: (width * 140) / 180 }}>
+    <span aria-hidden className={`relative block shrink-0 ${className}`} style={{ width, height: (width * 156) / 180 }}>
       {/* sombra de contacto */}
       <span className="absolute inset-x-[6%] bottom-[-10%] h-[18%] rounded-[50%] bg-black opacity-50 blur-[10px]" />
-      {/* lámina trasera con pestaña */}
-      <svg viewBox="0 0 180 140" className="absolute inset-0 h-full w-full">
-        <path d="M8 26 Q8 16 18 16 H66 Q72 16 75 20 L84 30 H162 Q172 30 172 40 V132 H8 Z" fill="#5fb9a6" />
+      {/* lámina trasera con pestaña (10-dic: más alta; con 180×140 se veía aplastada, 95×67 px) */}
+      <svg viewBox="0 0 180 156" className="absolute inset-0 h-full w-full">
+        <path d="M8 26 Q8 16 18 16 H66 Q72 16 75 20 L84 30 H162 Q172 30 172 40 V148 H8 Z" fill="#5fb9a6" />
       </svg>
       <span className={`${INSIDE_BASE} ${open ? INSIDE_OPEN : INSIDE_CLOSED}`}>{children}</span>
       {/* tapa de vidrio: perspectiva larga para que el canto se abra poco, como en el render */}
