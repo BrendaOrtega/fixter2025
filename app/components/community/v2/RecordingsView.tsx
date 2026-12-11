@@ -63,15 +63,83 @@ function monthLabel(iso: string) {
 }
 
 /** Agrupa por mes conservando el orden (la lista ya llega de la más nueva a la más vieja). */
-function byMonth(list: ClubRecording[]) {
-  const groups: { label: string; items: ClubRecording[] }[] = [];
+function byMonth<T extends { lead: ClubRecording }>(list: T[]) {
+  const groups: { label: string; items: T[] }[] = [];
   for (const r of list) {
-    const label = monthLabel(r.endedAt);
+    const label = monthLabel(r.lead.endedAt);
     const last = groups[groups.length - 1];
     if (last?.label === label) last.items.push(r);
     else groups.push({ label, items: [r] });
   }
   return groups;
+}
+
+// Partes de un mismo evento (10-dic-2026): el en vivo que se cortó en dos grabaciones (mismo `eventId`, o el
+// mismo día con el mismo título) y las series «sesión 1/2 · 2/2» del mismo tema van juntas en una sola tarjeta,
+// con una fila discreta de partes para saltar entre ellas.
+const SERIES_RE = /sesi[oó]n\s*(\d+)\s*\/\s*(\d+)/i;
+const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" });
+
+function partKey(r: ClubRecording) {
+  const series = r.title.match(SERIES_RE);
+  if (series) return `series:${r.topic}:${series[2]}`;
+  return r.eventId ? `event:${r.eventId}` : `day:${dayFmt.format(new Date(r.endedAt))}:${r.title}`;
+}
+
+type Part = { recording: ClubRecording; label: string };
+
+/** Agrupa conservando el orden de la más reciente; cada grupo trae sus partes en orden cronológico. */
+function byEvent(list: ClubRecording[]) {
+  const groups = new Map<string, ClubRecording[]>();
+  for (const r of list) {
+    const k = partKey(r);
+    groups.set(k, [...(groups.get(k) ?? []), r]);
+  }
+  return [...groups.values()].map((items) => {
+    const series = items.every((r) => SERIES_RE.test(r.title));
+    const ordered = series
+      ? [...items].sort((a, b) => Number(a.title.match(SERIES_RE)![1]) - Number(b.title.match(SERIES_RE)![1]))
+      : [...items].reverse();
+    const parts: Part[] = ordered.map((r, i) => ({
+      recording: r,
+      label: series ? `Sesión ${r.title.match(SERIES_RE)![1]}` : `Parte ${i + 1}`,
+    }));
+    return { lead: items[0], parts: items.length > 1 ? parts : [] };
+  });
+}
+
+/** Partes del mismo evento que la grabación dada (para la fila bajo el reproductor). */
+function partsOf(list: ClubRecording[], recording: ClubRecording) {
+  return byEvent(list.filter((r) => partKey(r) === partKey(recording)))[0]?.parts ?? [];
+}
+
+/** Fila discreta «Parte 1 · 21 min  Parte 2 · 1 h 29 min»: la que se ve va marcada; las demás se reproducen. */
+function PartsRow({ parts, current, onPlay }: { parts: Part[]; current: string; onPlay: (id: string) => void }) {
+  if (parts.length < 2) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+      <span className="text-[11px] text-[#7C8A8E]">{parts.length} partes:</span>
+      {parts.map(({ recording: r, label }) => {
+        const on = r.id === current;
+        const ready = r.status === "ready";
+        return (
+          <button
+            key={r.id}
+            type="button"
+            disabled={!ready}
+            aria-pressed={on}
+            onClick={() => onPlay(r.id)}
+            className={`rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 disabled:cursor-default disabled:opacity-50 ${
+              on ? "border-brand-500/50 bg-brand-500/10 text-brand-500" : "border-[#232D33] text-[#9AA7AA] hover:bg-[#1C252B] hover:text-[#F2F5F4]"
+            }`}
+          >
+            {label}
+            {duration(r.minutes) && <span className="opacity-70"> · {duration(r.minutes)}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 /** Temas ordenados por su grabación más reciente, con cuántas trae cada uno. */
@@ -122,7 +190,13 @@ function TopicFolders({ topics, recordings, active, onPick }: {
 }
 
 /** `featured`: la más reciente, a todo el ancho y con el póster grande (en ≥sm, póster a la izquierda). */
-function RecordingCard({ recording, onPlay, featured = false }: { recording: ClubRecording; onPlay: () => void; featured?: boolean }) {
+function RecordingCard({ recording, onPlay, onPlayPart, parts = [], featured = false }: {
+  recording: ClubRecording;
+  onPlay: () => void;
+  onPlayPart: (id: string) => void;
+  parts?: Part[];
+  featured?: boolean;
+}) {
   const ready = recording.status === "ready";
   const status = STATUS_TAG[recording.status];
   const thumb = `relative grid aspect-video w-full place-items-center overflow-hidden bg-[#1C252B] ${
@@ -156,6 +230,7 @@ function RecordingCard({ recording, onPlay, featured = false }: { recording: Clu
         <p className="text-xs text-[#7C8A8E]" suppressHydrationWarning>
           {shortDate(recording.endedAt)}
         </p>
+        <PartsRow parts={parts} current={recording.id} onPlay={onPlayPart} />
         {featured && ready && (
           <button type="button" onClick={onPlay} className={`${btnGhost} mt-2 self-start`}>
             Ver la grabación
@@ -180,7 +255,7 @@ function RecordingsGrid({ slug, recordings }: { slug: string; recordings: ClubRe
   const activeTopic = topic && topics.some((t) => t.name === topic) ? topic : null;
   // La que se está viendo no se repite abajo: su tarjeta ya es el reproductor.
   const rest = recordings.filter((r) => r.id !== playing?.id && (!activeTopic || r.topic === activeTopic));
-  const months = byMonth(rest);
+  const months = byMonth(byEvent(rest));
   // La destacada sólo en «Todas» y sin reproductor abierto: con un tema elegido manda la lista.
   const featuredId = !playing && !activeTopic ? rest[0]?.id : null;
   const play = (id: string) => {
@@ -204,6 +279,7 @@ function RecordingsGrid({ slug, recordings }: { slug: string; recordings: ClubRe
                 {shortDate(playing.endedAt)}
                 {duration(playing.minutes) && <span className="ml-3">{duration(playing.minutes)}</span>}
               </p>
+              <PartsRow parts={partsOf(recordings, playing)} current={playing.id} onPlay={play} />
             </div>
             <button
               type="button"
@@ -227,12 +303,21 @@ function RecordingsGrid({ slug, recordings }: { slug: string; recordings: ClubRe
             <h3 className="mb-3 flex items-baseline gap-2 text-sm font-semibold text-[#F2F5F4]">
               {m.label}
               <span className="text-xs font-normal text-[#7C8A8E]">
-                {m.items.length} {m.items.length === 1 ? "grabación" : "grabaciones"}
+                {/* cuenta grabaciones, no tarjetas: las partes de un evento van juntas */}
+                {m.items.reduce((n, g) => n + Math.max(1, g.parts.length), 0)}{" "}
+                {m.items.reduce((n, g) => n + Math.max(1, g.parts.length), 0) === 1 ? "grabación" : "grabaciones"}
               </span>
             </h3>
             <ul className={grid}>
-              {m.items.map((r) => (
-                <RecordingCard key={r.id} recording={r} featured={r.id === featuredId} onPlay={() => play(r.id)} />
+              {m.items.map(({ lead, parts }) => (
+                <RecordingCard
+                  key={lead.id}
+                  recording={lead}
+                  parts={parts}
+                  featured={lead.id === featuredId}
+                  onPlay={() => play(lead.id)}
+                  onPlayPart={play}
+                />
               ))}
             </ul>
           </section>
