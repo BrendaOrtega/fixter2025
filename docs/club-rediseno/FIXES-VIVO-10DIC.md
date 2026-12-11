@@ -212,3 +212,27 @@ Nada de esto se ha instalado. La sesión de fixter decide cuándo (nunca el día
 6. Si se quieren transmisores para 1080p: crearlos de ≥ 6 vCPU; los de 3 vCPU quedan para 720p (Indi, prueba).
 7. Ensayo antes del próximo vivo: los «Verificar» de arriba, en especial 3 (primera publicación), 4 (pestañas),
    10 (cuadrícula) y el letrero por destino.
+
+## Rollout 11-dic (hecho, ~22:30–22:45 CDMX del 10-dic, sin usuarios)
+
+- **Pruebas** desde un worktree de `origin/main` en `9fcb1ca`: `rec-upload`, `rec-pipeline`, `rec-notices`,
+  `run` (82/82) y `lang`, todas en verde.
+- **Horneado** `fixter-call-svc` en A. La base `localhost/desktop-ghosty` ya no existe en A, así que el `docker build`
+  normal falla; como `Dockerfile` y `livekit-start` no cambian desde el 13-nov, se horneó por capa encima de la imagen
+  anterior (`localhost/fixter-call-svc:rollback-20261210-2234`, del 9-dic) copiando `server.mjs`, `room.html`,
+  `panel.html`, `invite.html`, `plans.json` y `livekit-start` (`/root/templates/fixter-call-svc/Dockerfile.overlay`).
+  Dentro de la imagen: `ensureSegmentAV` (server.mjs:1540) y `hpView` (room.html:458); md5 igual al repo
+  (`server.mjs` bd3ffab9…, `room.html` e872a071…). ⚠️ Antes del próximo cambio de Dockerfile hay que reponer
+  `desktop-ghosty` en A.
+- **Replicado a B**: `fixter-call-svc.ext4` md5 41831c78… igual en A y B; el anterior de B quedó como
+  `fixter-call-svc.ext4.bak-20261211`. La copia de A se borró (A no ofrece el template). Sin tocar `templates.yaml`
+  ni reiniciar daemons.
+- **Cajas vivas (B, dueño `fixter-calls`)**: `call-espera-prueba` (`sb_35536b99`, 8 vCPU) y `call-tx-1/2/3`
+  (`sb_de4ee500`, `sb_0acb209d`, `sb_ebe386cc`, 3 vCPU). Las cuatro estaban dormidas y al despertarlas `/busy` dio libre
+  (0 personas, sin grabar ni publicar). Respaldo `/opt/fixter-call-svc/{server.mjs,room.html}.bak-20261211`, archivos
+  nuevos con md5 comprobado, `livekit-runtime` reiniciado, `/health` ok y `/rec/state` trae `cpus` (8 y 3).
+- **Grabación de 1 min** en `call-espera-prueba`, sala `prueba-rollout-1211`, sin destinos en vivo (`liveTargets` vacío)
+  y sin `hlsPrefix`: `encoder.speed` 0.66 → 0.86 → 0.90 (preset `veryfast`, `slow: true` al arranque, 0 % de cuadros
+  duplicados); MP4 de 32 MB (`mxihz714-212ab3.mp4`) que se queda en la caja y se puede borrar desde el panel.
+- **Falta para el ensayo**: los «Verificar» de arriba (3, 4, 10 y el letrero por destino), mirar `encoder.speed` con
+  gente real (en la prueba con sala vacía no llegó a 1) y, si se quiere 1080p en transmisores, crearlos de ≥ 6 vCPU.
