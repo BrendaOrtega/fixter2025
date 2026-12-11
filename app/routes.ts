@@ -104,6 +104,8 @@ export default [
   route("animaciones-ai", "routes/animaciones-ai.tsx"), // lista de espera del curso
   // Certificación Ghosty Studio (entrenamiento en vivo feb-2027): lista de interesados con contador en vivo.
   route("certificacion", "routes/certificacion.tsx"),
+  // Hackatón de creación de videos con IA: registro de participantes + patrocinadores (datos en app/constants/hackaton-videos.ts).
+  route("hackaton-videos", "routes/hackaton-videos.tsx"),
   // Transmisión a YouTube vendida sola (8-dic-2026): landing, panel de quien pagó y puerta de su sala.
   route("en-vivo", "routes/en-vivo.tsx"),
   route("en-vivo/empezar", "routes/en-vivo.empezar.tsx"),
