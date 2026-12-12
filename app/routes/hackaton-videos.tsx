@@ -944,7 +944,7 @@ function Apply() {
           <dl className="mt-8 grid grid-cols-3 gap-3">
             {FIGURES.map((f) => (
               <div key={f.label} className="rounded-2xl bg-[#0E1317] p-4">
-                <dt className={`${DISPLAY} text-3xl font-bold text-[#85DDCB]`}>{f.v}</dt>
+                <dt className={`${DISPLAY} whitespace-nowrap text-2xl font-bold text-[#85DDCB] sm:text-3xl`}>{f.v}</dt>
                 <dd className="mt-1 text-xs leading-snug text-[#F2F5F4]/65 sm:text-sm">{f.label}</dd>
               </div>
             ))}
