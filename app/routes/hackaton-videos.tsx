@@ -44,7 +44,7 @@ import type { Route } from "./+types/hackaton-videos";
 // antes y después en dos teléfonos, funciones con pantallitas animadas, 3 pasos, quién paga los tokens,
 // audiencias, preguntas frecuentes y cierre con cifras + la solicitud.
 // Los datos sin decidir viven en `app/constants/hackaton-videos.ts` (TODO_BLISS).
-// Reels de la página: `public/hackaton-videos/` (540×960, crf 27, póster = fotograma 0).
+// Reels de la página: `public/media-hackaton/` (540×960, crf 27, póster = fotograma 0).
 // ===========================================
 
 /// Abajo de esto el contador no se enseña: un «2 personas» resta.
@@ -56,8 +56,8 @@ const SPONSOR_WHATSAPP = `https://wa.me/527712412825?text=${encodeURIComponent(
 )}`;
 
 const REELS = {
-  hackaton: { src: "/hackaton-videos/reel-hackaton.mp4", poster: "/hackaton-videos/reel-hackaton.jpg" },
-  patitos: { src: "/hackaton-videos/reel-patitos.mp4", poster: "/hackaton-videos/reel-patitos.jpg" },
+  hackaton: { src: "/media-hackaton/reel-hackaton.mp4", poster: "/media-hackaton/reel-hackaton.jpg" },
+  patitos: { src: "/media-hackaton/reel-patitos.mp4", poster: "/media-hackaton/reel-patitos.jpg" },
 };
 
 /// Cómo paga cada quien los tokens del agente. El valor viaja como prefijo del «por qué».
