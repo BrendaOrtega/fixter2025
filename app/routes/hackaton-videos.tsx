@@ -7,6 +7,12 @@ import {
   FiCheck,
   FiChevronDown,
   FiEdit3,
+  FiFilm,
+  FiLayout,
+  FiMessageCircle,
+  FiScissors,
+  FiStar,
+  FiTarget,
   FiKey,
   FiMic,
   FiMusic,
@@ -67,19 +73,23 @@ const TOKEN_MODES = {
 } as const;
 type TokenMode = keyof typeof TOKEN_MODES;
 
-/// Niveles del reto, de menos a más difícil. El 5 no se elige: es sólo para finalistas y si hay patrocinio.
+/// Formatos del reto. Todos compiten entre sí con los mismos criterios; el formato sólo dice qué tipo de reel haces.
 /// Storyboard = metodología de la casa: un boceto por escena antes de pedir los videos.
-const LEVELS = [
-  { n: 1, name: "Short desde un video largo", text: "Tomas tu grabación larga y Ghosty saca el short vertical con subtítulos." },
-  { n: 2, name: "Reel 2D", text: "Desde tu idea: escenas animadas, voz, subtítulos karaoke y música." },
-  { n: 3, name: "Reel 2D con 3D", text: "Lo mismo que el 2D, con escenas 3D renderizadas en nuestra granja." },
-  { n: 4, name: "Storyboard", text: "Un boceto por escena antes de producir; así se aprueba el video antes de gastar en él." },
+const FORMATS = [
+  { key: "short", Icon: FiScissors, name: "Short desde un video largo", text: "Tomas tu grabación larga y Ghosty saca el short vertical con subtítulos." },
+  { key: "2d", Icon: FiFilm, name: "Reel 2D", text: "Desde tu idea: escenas animadas, voz, subtítulos karaoke y música." },
+  { key: "hibrido", Icon: FiBox, name: "Reel 2D con escenas 3D", text: "Lo mismo que el 2D, con escenas 3D renderizadas en nuestra granja." },
+  { key: "storyboard", Icon: FiLayout, name: "Storyboard", text: "Un boceto por escena antes de producir el video; así se aprueba antes de gastar en él." },
 ] as const;
-const BONUS_LEVEL = {
-  n: 5,
-  name: "Video generado con IA",
-  text: "Video hecho con modelos generativos. Sólo para finalistas y si hay patrocinio.",
-};
+type FormatKey = (typeof FORMATS)[number]["key"];
+
+/// Criterios de calificación: los mismos para todos los formatos (como Runway AI Festival o Chroma Awards).
+const CRITERIA = [
+  { Icon: FiMessageCircle, name: "Historia y gancho", text: "El inicio atrapa y la historia se entiende de principio a fin." },
+  { Icon: FiStar, name: "Acabado visual y de audio", text: "Imagen limpia, voz clara, subtítulos legibles y música bien mezclada." },
+  { Icon: FiZap, name: "Uso creativo de la IA", text: "Dirigiste a Ghosty hacia algo que no saldría de una plantilla." },
+  { Icon: FiTarget, name: "Sirve para algo real", text: "El reel vende, explica o comunica algo de un negocio o proyecto real." },
+];
 
 export const meta = () =>
   getMetaTags({
@@ -124,9 +134,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // Sin modelo nuevo: el modo de tokens va al inicio del «por qué», visible en /admin/hackaton.
     const modeKey = clean(formData.get("tokens"), 20);
     const mode = modeKey in TOKEN_MODES ? TOKEN_MODES[modeKey as TokenMode] : null;
-    const levelN = Number(clean(formData.get("level"), 2));
-    const level = LEVELS.find((l) => l.n === levelN);
-    const prefix = [level ? `[Nivel ${level.n}: ${level.name}]` : "", mode ? `[${mode}]` : ""].join(" ").trim();
+    const formatKey = clean(formData.get("format"), 20);
+    const format = FORMATS.find((x) => x.key === formatKey);
+    const prefix = [format ? `[Formato: ${format.name}]` : "", mode ? `[${mode}]` : ""].join(" ").trim();
     await registerHackatonParticipant({ email, name, reason: prefix ? `${prefix} ${reason}` : reason, ip: guard.ip });
     await recordOrigin(email, request);
     return data({ ok: true as const, intent: "register" });
@@ -149,11 +159,11 @@ const FIELD =
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#85DDCB] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E1317]";
 
 const CTA =
-  `inline-flex h-14 items-center justify-center gap-2 rounded-2xl bg-[#85DDCB] px-8 text-lg font-bold text-[#0E1317] shadow-[0_18px_40px_-20px_rgba(133,221,203,0.7)] transition hover:brightness-110 active:scale-[0.98] ${FOCUS}`;
+  `inline-flex h-14 items-center justify-center gap-2 rounded-2xl bg-[#85DDCB] px-6 text-base font-bold text-[#0E1317] shadow-[0_18px_40px_-20px_rgba(133,221,203,0.7)] sm:px-8 sm:text-lg transition hover:brightness-110 active:scale-[0.98] ${FOCUS}`;
 
 const DISPLAY = "font-['Space_Grotesk',Inter,sans-serif]";
 
-function ApplyButton({ label = "Aplica a tu lugar" }: { label?: string }) {
+function ApplyButton({ label = "Aplica para participar" }: { label?: string }) {
   return (
     <a href="#aplica" className={CTA}>
       {label}
@@ -242,7 +252,7 @@ function Hero({ seatsText }: { seatsText: string | null }) {
         </div>
 
         <p className="mt-5 text-sm text-[#7C8A8E]">
-          {hackatonPriceText()}. Cada participante aceptado se lleva un reel 3D de cortesía.
+          {hackatonPriceText()}. Cada participante aceptado se lleva un reel de cortesía, 2D, 3D o híbrido.
           {seatsText ? ` ${seatsText}.` : ""}
         </p>
       </div>
@@ -554,71 +564,91 @@ function Features() {
 }
 
 // -------------------------------------------
-// Elige tu nivel: escalera de dificultad
+// Elige tu formato + cómo se califica
 // -------------------------------------------
 
-/// Escalón por nivel en escritorio: cada uno sube un poco más (clases estáticas para Tailwind).
-const STAIR_OFFSET = ["lg:mt-[9rem]", "lg:mt-[6.75rem]", "lg:mt-[4.5rem]", "lg:mt-[2.25rem]", "lg:mt-0"];
-
-function DifficultyPips({ n, total = 5, muted = false }: { n: number; total?: number; muted?: boolean }) {
-  return (
-    <span className="flex items-end gap-1" aria-label={`Dificultad ${n} de ${total}`}>
-      {Array.from({ length: total }, (_, i) => (
-        <span
-          key={i}
-          style={{ height: `${6 + i * 3}px` }}
-          className={`w-1.5 rounded-full ${i < n ? (muted ? "bg-[#7C8A8E]" : "bg-[#8DCF6E]") : "bg-[#F2F5F4]/20"}`}
-        />
-      ))}
-    </span>
-  );
-}
-
-function Levels() {
-  const ref = useRef<HTMLOListElement>(null);
-  const inView = useInView(ref, { once: true, amount: 0.3 });
-  const all = [...LEVELS, BONUS_LEVEL];
+function Formats() {
   return (
     <section className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8">
       <SectionTitle
-        title="Elige tu nivel"
-        lead="El reto tiene cuatro niveles, de menos a más difícil. Eliges uno al aplicar y, si te sobra tiempo, subes al siguiente."
+        title="Elige tu formato"
+        lead="Todos compiten entre sí; el formato sólo dice qué tipo de reel vas a hacer. Duración libre de 15 a 60 segundos, en vertical."
       />
-      <ol ref={ref} className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-start lg:gap-4">
-        {all.map((l, i) => {
-          const bonus = l.n === BONUS_LEVEL.n;
-          return (
-            <motion.li
-              key={l.n}
-              // Sólo sube (sin opacidad): si el observador no dispara, el nivel igual se lee.
-              initial={{ y: 28 }}
-              animate={inView ? { y: 0 } : undefined}
-              transition={{ duration: 0.5, delay: i * 0.14, ease: [0.22, 1, 0.36, 1] }}
-              className={`${STAIR_OFFSET[i]} flex flex-col rounded-3xl p-5 ${
-                bonus ? "border border-dashed border-[#7C8A8E]/60 sm:col-span-2 lg:col-span-1" : "bg-[#19262A]"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span
-                  className={`${DISPLAY} grid h-10 w-10 place-items-center rounded-full text-lg font-bold ${
-                    bonus ? "border border-[#7C8A8E] text-[#7C8A8E]" : "bg-[#85DDCB] text-[#0E1317]"
-                  }`}
-                >
-                  {l.n}
-                </span>
-                <DifficultyPips n={l.n} muted={bonus} />
-              </div>
-              <h3 className={`${DISPLAY} mt-4 text-lg font-bold leading-snug ${bonus ? "text-[#F2F5F4]/80" : ""}`}>{l.name}</h3>
-              <p className={`mt-1.5 text-[0.95rem] leading-relaxed ${bonus ? "text-[#7C8A8E]" : "text-[#F2F5F4]/70"}`}>{l.text}</p>
-              {bonus && (
-                <span className="mt-4 inline-flex w-fit rounded-full bg-[#F2F5F4]/[0.06] px-3 py-1 text-xs text-[#F2F5F4]/70">
-                  Extra para finalistas, no garantizado
-                </span>
-              )}
-            </motion.li>
-          );
-        })}
-      </ol>
+      <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {FORMATS.map((x) => (
+          <li key={x.key} className="flex flex-col rounded-3xl bg-[#19262A] p-6">
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#85DDCB]/15 text-[#85DDCB]">
+              <x.Icon className="h-6 w-6" aria-hidden />
+            </span>
+            <h3 className={`${DISPLAY} mt-5 text-lg font-bold leading-snug`}>{x.name}</h3>
+            <p className="mt-1.5 text-[0.95rem] leading-relaxed text-[#F2F5F4]/70">{x.text}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="mx-auto mt-6 max-w-2xl text-center text-[0.95rem] text-[#F2F5F4]/75">
+        Puedes mandar hasta 2 entradas de formatos distintos. La cortesía cubre el render de un reel; la segunda entrada
+        la haces con tu cuenta o tu agente.
+      </p>
+      <div className="mt-8 flex flex-col gap-4 rounded-3xl border border-dashed border-[#7C8A8E]/60 p-6 sm:flex-row sm:items-center">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#F2F5F4]/[0.06] text-[#F2F5F4]/70">
+          <FiVideo className="h-6 w-6" aria-hidden />
+        </span>
+        <div className="flex-1">
+          <h3 className={`${DISPLAY} text-lg font-bold text-[#F2F5F4]/85`}>Extra: video generado con IA</h3>
+          <p className="mt-1 text-[0.95rem] leading-relaxed text-[#7C8A8E]">
+            Video hecho con modelos generativos, sólo para finalistas y si hay patrocinio. No está garantizado.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Criteria() {
+  return (
+    <section className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8">
+      <SectionTitle title="Cómo se califica" lead="Los mismos 4 criterios para todos los reels, sin importar el formato." />
+      <ul className="mt-12 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+        {CRITERIA.map((c) => (
+          <li key={c.name} className="flex gap-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#8DCF6E]/15 text-[#8DCF6E]">
+              <c.Icon className="h-5 w-5" aria-hidden />
+            </span>
+            <div>
+              <h3 className={`${DISPLAY} text-lg font-bold`}>{c.name}</h3>
+              <p className="mt-1 text-[0.95rem] leading-relaxed text-[#F2F5F4]/70">{c.text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// -------------------------------------------
+// Muestra: el short que ya estaba en la landing (TODO_BLISS.short)
+// -------------------------------------------
+
+function Sample() {
+  const short = TODO_BLISS.short;
+  if (!short) return null;
+  return (
+    <section className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8">
+      <div className="grid items-center gap-10 rounded-[2rem] bg-[#19262A] p-6 sm:p-10 md:grid-cols-[1fr_auto] md:gap-14">
+        <div>
+          <h2 className={`${DISPLAY} text-3xl font-bold leading-tight tracking-tight sm:text-4xl`}>Mira un reel 3D hecho con Ghosty</h2>
+          <p className="mt-3 max-w-xl text-[#F2F5F4]/70">
+            Con este reel anunciamos el hackatón: escenas 3D, voz, subtítulos karaoke y música, todo armado por Ghosty.
+            Es el formato «Reel 2D con escenas 3D».
+          </p>
+          <div className="mt-8">
+            <ApplyButton />
+          </div>
+        </div>
+        <div className="mx-auto w-full max-w-[280px]">
+          <MutedShort src={short.src} poster={short.poster} />
+        </div>
+      </div>
     </section>
   );
 }
@@ -629,7 +659,7 @@ function Levels() {
 
 const STEPS = [
   { title: "Entras desde el navegador", text: "Te mandamos el pase por correo. No instalas nada." },
-  { title: "Eliges tu nivel y le pides el video a Ghosty", text: "Escribes tu idea, revisas el guion y le pides cambios en vivo." },
+  { title: "Eliges tu formato y le pides el video a Ghosty", text: "Escribes tu idea, revisas el guion y le pides cambios en vivo." },
   { title: "Lo enseñas al cierre", text: "Ghosty lo publica en tu canal de YouTube y lo vemos todos juntos." },
 ];
 
@@ -692,7 +722,7 @@ function Tokens() {
         </div>
       </div>
       <p className="mx-auto mt-6 max-w-2xl rounded-2xl border border-[#85DDCB]/30 bg-[#85DDCB]/[0.07] px-5 py-4 text-center text-[0.95rem] text-[#F2F5F4]/85">
-        En los dos casos, el render de tu primer reel (escenas 2D o 3D) va por nuestra cuenta.
+        En los dos casos, el render de tu primer reel va por nuestra cuenta, del formato que elijas: 2D, 3D o híbrido.
       </p>
     </section>
   );
@@ -733,11 +763,12 @@ function Audiences() {
 const FAQ = [
   { q: "¿Tengo que instalar algo?", a: "No. Entras a la llamada y hablas con Ghosty desde el navegador; el agente trabaja en su propia compu en la nube." },
   { q: "¿Necesito saber editar video o programar?", a: "No. Le escribes a Ghosty en español, como a una persona, y le pides cambios con palabras." },
-  { q: "¿Cuánto cuesta?", a: "Participar es gratis. Cada participante aceptado recibe un reel 3D de cortesía; los tokens los cubre uno de los 4 lugares patrocinados o tu propia cuenta." },
+  { q: "¿Cuánto cuesta?", a: "Participar es gratis. Cada participante aceptado recibe un reel de cortesía, del formato que elija; los tokens los cubre uno de los 4 lugares patrocinados o tu propia cuenta." },
   { q: "¿Puedo usar mi propia cuenta o mi agente?", a: "Sí. Conectas tu cuenta de Claude o de ChatGPT, o trabajas con tu propio agente (Codex, Cursor, Claude Code u otro). El render de tu primer reel lo ponemos nosotros." },
   { q: "¿Cómo sé si quedé?", a: "Revisamos cada solicitud y te escribimos al correo que dejes, con el pase a la llamada." },
   { q: "¿El video es mío?", a: "Sí. Te lo llevas en MP4 vertical y Ghosty lo puede publicar directo en tu canal de YouTube." },
-  { q: "¿Puedo hacer más de un reel?", a: "Sí. El primero va de cortesía; los siguientes los haces desde tu cuenta de ghosty.studio." },
+  { q: "¿Puedo hacer más de un reel?", a: "Sí, hasta 2 entradas de formatos distintos. La cortesía cubre el render de una; la segunda la haces con tu cuenta o tu agente." },
+  { q: "¿Cuánto debe durar el reel?", a: "Entre 15 y 60 segundos, en vertical. Todos los formatos se califican con los mismos 4 criterios." },
 ];
 
 function Faq() {
@@ -793,7 +824,7 @@ function RegisterForm() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [sentTo, setSentTo] = useState("");
   const [mode, setMode] = useState<TokenMode>("patrocinado");
-  const [level, setLevel] = useState<number>(2);
+  const [format, setFormat] = useState<FormatKey>("2d");
   const { trap } = useBotTrap();
   const busy = fetcher.state !== "idle";
   const res = fetcher.data;
@@ -823,7 +854,7 @@ function RegisterForm() {
       {trap}
       <input type="hidden" name="intent" value="register" />
       <input type="hidden" name="tokens" value={mode} />
-      <input type="hidden" name="level" value={level} />
+      <input type="hidden" name="format" value={format} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="hk-name" className="mb-1.5 block text-sm text-[#F2F5F4]/75">Nombre</label>
@@ -846,29 +877,23 @@ function RegisterForm() {
       </div>
 
       <fieldset>
-        <legend className="mb-1.5 text-sm text-[#F2F5F4]/75">¿En qué nivel quieres competir?</legend>
+        <legend className="mb-1.5 text-sm text-[#F2F5F4]/75">¿Qué formato vas a hacer?</legend>
         <div role="radiogroup" className="grid grid-cols-2 gap-2">
-          {LEVELS.map((l) => {
-            const active = level === l.n;
+          {FORMATS.map((x) => {
+            const active = format === x.key;
             return (
               <button
-                key={l.n}
+                key={x.key}
                 type="button"
                 role="radio"
                 aria-checked={active}
-                onClick={() => setLevel(l.n)}
+                onClick={() => setFormat(x.key)}
                 className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm leading-tight transition ${FOCUS} ${
                   active ? "border-[#85DDCB] bg-[#85DDCB]/10 text-[#F2F5F4]" : "border-[#F2F5F4]/15 text-[#F2F5F4]/70 hover:border-[#F2F5F4]/35"
                 }`}
               >
-                <span
-                  className={`${DISPLAY} grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
-                    active ? "bg-[#85DDCB] text-[#0E1317]" : "bg-[#F2F5F4]/10 text-[#F2F5F4]/70"
-                  }`}
-                >
-                  {l.n}
-                </span>
-                {l.name}
+                <x.Icon className={`h-4 w-4 shrink-0 ${active ? "text-[#85DDCB]" : "text-[#7C8A8E]"}`} aria-hidden />
+                {x.name}
               </button>
             );
           })}
@@ -918,7 +943,7 @@ function RegisterForm() {
       {error && <p role="alert" className="text-sm text-[#8DCF6E]">{error}</p>}
 
       <button type="submit" disabled={busy} className={`${CTA} w-full disabled:opacity-60`}>
-        {busy ? "Enviando…" : "Aplica a tu lugar"}
+        {busy ? "Enviando…" : mode === "patrocinado" ? "Aplica para conseguir patrocinio" : "Aplica para participar"}
       </button>
     </fetcher.Form>
   );
@@ -927,8 +952,8 @@ function RegisterForm() {
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 const FIGURES = [
-  { v: "60 s", label: "de reel vertical con voz y subtítulos" },
-  { v: "1", label: "reel 3D de cortesía por participante" },
+  { v: "15–60 s", label: "de reel vertical con voz y subtítulos" },
+  { v: "1", label: "reel de cortesía por participante" },
   { v: "0", label: "programas que instalar" },
 ];
 
@@ -944,7 +969,7 @@ function Apply() {
           <dl className="mt-8 grid grid-cols-3 gap-3">
             {FIGURES.map((f) => (
               <div key={f.label} className="rounded-2xl bg-[#0E1317] p-4">
-                <dt className={`${DISPLAY} whitespace-nowrap text-2xl font-bold text-[#85DDCB] sm:text-3xl`}>{f.v}</dt>
+                <dt className={`${DISPLAY} whitespace-nowrap text-xl font-bold text-[#85DDCB] sm:text-3xl`}>{f.v}</dt>
                 <dd className="mt-1 text-xs leading-snug text-[#F2F5F4]/65 sm:text-sm">{f.label}</dd>
               </div>
             ))}
@@ -1007,7 +1032,9 @@ export default function HackatonVideos({ loaderData }: Route.ComponentProps) {
           <Hero seatsText={seatsText} />
           <BeforeAfter />
           <Features />
-          <Levels />
+          <Sample />
+          <Formats />
+          <Criteria />
           <Steps />
           <Tokens />
           <Audiences />
