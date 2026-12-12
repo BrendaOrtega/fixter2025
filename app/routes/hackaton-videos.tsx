@@ -768,6 +768,7 @@ const FAQ = [
   { q: "¿Cómo sé si quedé?", a: "Revisamos cada solicitud y te escribimos al correo que dejes, con el pase a la llamada." },
   { q: "¿El video es mío?", a: "Sí. Te lo llevas en MP4 vertical y Ghosty lo puede publicar directo en tu canal de YouTube." },
   { q: "¿Puedo hacer más de un reel?", a: "Sí, hasta 2 entradas de formatos distintos. La cortesía cubre el render de una; la segunda la haces con tu cuenta o tu agente." },
+  { q: "¿Puedo cambiar de formato después de aplicar?", a: "Sí. Puedes cambiar de formato el día del evento; el que elijas al aplicar sólo nos ayuda a preparar tu lugar." },
   { q: "¿Cuánto debe durar el reel?", a: "Entre 15 y 60 segundos, en vertical. Todos los formatos se califican con los mismos 4 criterios." },
 ];
 
@@ -898,6 +899,7 @@ function RegisterForm() {
             );
           })}
         </div>
+        <p className="mt-1.5 text-xs text-[#7C8A8E]">Puedes cambiar de formato el día del evento.</p>
       </fieldset>
 
       <fieldset>
