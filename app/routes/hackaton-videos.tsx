@@ -626,28 +626,49 @@ function Criteria() {
 }
 
 // -------------------------------------------
-// Muestra: el short que ya estaba en la landing (TODO_BLISS.short)
+// Muestras: reels hechos con Ghosty
 // -------------------------------------------
 
 function Sample() {
   const short = TODO_BLISS.short;
-  if (!short) return null;
+  // Muestras: el short 3D que ya estaba en la landing (TODO_BLISS.short) + «Ghosty en el cine»
+  // (videos/hackaton-cine-ghosty; la música es CC BY y lleva crédito visible).
+  const samples = [
+    ...(short
+      ? [{ key: "lupita", src: short.src, poster: short.poster, title: "Plantas Lupita", text: "Reel con escenas 3D, voz, subtítulos karaoke y música.", credit: null as string | null }]
+      : []),
+    {
+      key: "cine",
+      src: "/media-hackaton/reel-cine.mp4",
+      poster: "/media-hackaton/reel-cine.jpg",
+      title: "Ghosty en el cine",
+      text: "Corto con tomas generadas con IA: un dragón de alebrije, trajineras y el Cine Teresa de la CDMX.",
+      credit: "Música: «Antigone et Créon» de Ehma (CC BY 3.0)",
+    },
+  ];
   return (
     <section className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8">
-      <div className="grid items-center gap-10 rounded-[2rem] bg-[#19262A] p-6 sm:p-10 md:grid-cols-[1fr_auto] md:gap-14">
-        <div>
-          <h2 className={`${DISPLAY} text-3xl font-bold leading-tight tracking-tight sm:text-4xl`}>Mira un reel 3D hecho con Ghosty</h2>
-          <p className="mt-3 max-w-xl text-[#F2F5F4]/70">
-            Con este reel anunciamos el hackatón: escenas 3D, voz, subtítulos karaoke y música, todo armado por Ghosty.
-            Es el formato «Reel 2D con escenas 3D».
-          </p>
-          <div className="mt-8">
-            <ApplyButton />
-          </div>
-        </div>
-        <div className="mx-auto w-full max-w-[280px]">
-          <MutedShort src={short.src} poster={short.poster} />
-        </div>
+      <SectionTitle title="Mira reels hechos con Ghosty" lead="Con estos dos anunciamos el hackatón. Ghosty armó cada uno desde una conversación." />
+      <ul className="mx-auto mt-12 grid max-w-3xl gap-12 sm:grid-cols-2 sm:gap-8">
+        {samples.map((x) => (
+          <li key={x.key} className="mx-auto flex w-full max-w-[280px] flex-col">
+            <MutedShort src={x.src} poster={x.poster} />
+            <h3 className={`${DISPLAY} mt-4 text-lg font-bold`}>{x.title}</h3>
+            <p className="mt-1 text-[0.95rem] leading-relaxed text-[#F2F5F4]/70">{x.text}</p>
+            {x.credit && (
+              <p className="mt-2 text-xs text-[#7C8A8E]">
+                {x.credit},{" "}
+                <a href="https://www.jamendo.com/track/1687319" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-[#F2F5F4]">
+                  Jamendo
+                </a>
+                .
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-12 flex justify-center">
+        <ApplyButton />
       </div>
     </section>
   );
