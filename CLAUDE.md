@@ -245,3 +245,14 @@ fork `blissito/Razzia` rama `fixtergeek`, copia en `~/razzia`). **Antes de tocar
   `app/components/community/QuizPanel.tsx`. Sin `QUIZ_API_URL` todo queda apagado.
 - El iframe de la sala nunca se remonta y el panel no usa el `useFetcher` de la llamada.
 - Desplegar el fork reinicia el quiz y tira las partidas en curso: sólo fuera de llamadas, y volver a poner `APP_PIN=1`.
+
+## Llamadas → salas de Ghosty Studio (switch `CLUB_CALLS=salas`, 13-dic-2026)
+
+Las llamadas del club, las comunidades y `/en-vivo` se mudan a **salas** (célula de llamadas de Ghosty Studio,
+https://salas.ghosty.page, tenant `fixtergeek`). Ficha del lado de gs: `~/ghosty-studio/docs/claude/salas-llamadas-en-durable-objects-dic13.md`.
+- Cliente: `app/.server/services/salas.server.ts`. Secretos de Fly: `CLUB_CALLS=salas` + `SALAS_KEY` (llave del tenant;
+  nunca en el repo ni en el log). Opcionales: `SALAS_BASE`, `SALAS_TENANT`. Sin el switch (o sin llave) todo sigue por la caja `CLUB_CALL_BOX_URL`.
+- Con el switch: el pase sale de salas (`getCallLink`), el cupo de la puerta de su foto de la sala (`roomCount`), y grabar/transmitir
+  va SIEMPRE por un transmisor `call-tx-*` con `upload` que entra con el pase de `/recorder` (sala del SFU `fixtergeek--<sala>`).
+  El estado se empuja con la meta de la sala (`recording`/`live`); ya no hay `/admin/recorder/remote` ni proxy `/rec/state`.
+- Siguen en la caja vieja (no migrados): voz en mesas (`club-voice`), TURN (`call-turn`), destinos fijos (`/admin/live/targets`) y momentos/transcript de MP4 viejos.
