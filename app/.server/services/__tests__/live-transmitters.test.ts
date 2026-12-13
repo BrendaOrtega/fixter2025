@@ -20,6 +20,8 @@ function fakeBoxes(states: Record<string, { recording: boolean; room?: string; i
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ url, body });
     const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+    // Salas de gs: el pase de grabador sale de `/recorder` con la sala del SFU.
+    if (u.pathname.endsWith("/recorder")) return json({ ws: "wss://sfu.salas.test", token: "x.y.z", room: "fixtergeek--fx-uno" });
     if (u.pathname === "/rec/state") return states[u.origin] ? json(states[u.origin]) : json({ error: "caída" }, 502);
     if (u.pathname === "/admin/recording/start") {
       if (startFails.includes(u.origin)) return json({ recording: true, room: "fx-otra", id: "x" });
@@ -162,5 +164,38 @@ describe("stopOnTransmitter", () => {
     const calls = fakeBoxes({ [A.url]: { recording: true, room: "fx-otra" } });
     expect(await stopOnTransmitter(A.url, "fx-uno", "viejo.mp4", [A])).toEqual({ ok: true });
     expect(calls.map((c) => new URL(c.url).pathname)).toEqual(["/rec/state", "/admin/recording/delete"]);
+  });
+});
+
+describe("modo salas (CLUB_CALLS=salas)", () => {
+  const req = { room: "fx-uno", title: "Clase", urls: ["rtmp://a.rtmp.youtube.com/live2/k"], height: 720 as const };
+  beforeEach(() => {
+    vi.stubEnv("CLUB_CALLS", "salas");
+    vi.stubEnv("SALAS_KEY", "llave-de-prueba");
+    vi.stubEnv("SALAS_BASE", "https://salas.test");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("arranca con el pase de salas, en la sala del SFU y sin avisarle a ninguna caja de salas", async () => {
+    const calls = fakeBoxes({ [A.url]: { recording: false } });
+    expect(await startOnTransmitter(req, [A])).toMatchObject({ ok: true, url: A.url });
+    const pass = calls.find((c) => c.url.endsWith("/recorder"))!;
+    expect(pass.url).toBe("https://salas.test/api/rooms/fixtergeek/fx-uno/recorder");
+    const start = calls.find((c) => c.url === `${A.url}/admin/recording/start`)!;
+    expect(start.body).toMatchObject({ room: "fixtergeek--fx-uno", liveEnvelope: "env:fixtergeek--fx-uno:sa", remote: { ws: "wss://sfu.salas.test", token: "x.y.z" } });
+    expect(boxPost).not.toHaveBeenCalled();
+  });
+
+  it("reconoce que ya transmite la sala del SFU y no arranca otro", async () => {
+    const calls = fakeBoxes({ [A.url]: { recording: true, room: "fixtergeek--fx-uno", id: "ya" } });
+    expect(await startOnTransmitter(req, [A])).toMatchObject({ ok: true, url: A.url, file: "ya.mp4" });
+    expect(calls.some((c) => c.url.endsWith("/recorder") || c.url.endsWith("/admin/recording/start"))).toBe(false);
+  });
+
+  it("detiene la sala del SFU sin tocar `/admin/recorder/remote`", async () => {
+    const calls = fakeBoxes({ [A.url]: { recording: true, room: "fixtergeek--fx-uno", id: "rec1" } });
+    expect(await stopOnTransmitter(A.url, "fx-uno", null, [A])).toEqual({ ok: true });
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual(["/rec/state", "/admin/recording/stop", "/admin/recording/delete"]);
+    expect(boxPost).not.toHaveBeenCalled();
   });
 });

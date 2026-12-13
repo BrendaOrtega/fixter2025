@@ -15,10 +15,16 @@
 // Con `upload` (9-dic-2026, «en parejas + S3»): el transmisor además sube la grabación por segmentos
 // directo a Tigris en `upload.prefix` y al parar publica el master; no deja MP4 en ninguna caja.
 // Sin `LIVE_TX_BOXES`, o sin transmisor libre, los planes sin grabación salen por la caja de salas.
+//
+// Salas de gs (13-dic-2026, `CLUB_CALLS=salas`): el pase de grabador lo da salas.ghosty.page
+// (`/recorder`) y el transmisor entra a la sala de SU SFU (`<tenant>--<sala>`). No hay caja de salas
+// a la que avisarle quién transmite (`/admin/recorder/remote`): el estado lo empuja club-recording
+// con la meta de la sala.
 import { db } from "~/.server/db";
 import { decryptSecret, encryptSecret, vaultIsConfigured } from "~/.server/live/secret-vault.server";
 import { boxPost } from "~/.server/services/club-call-box.server";
 import { signLiveEnvelope } from "~/.server/services/club-live.server";
+import { salasCallsEnabled, salasRecorder, salasSfuRoom } from "~/.server/services/salas.server";
 import { createCallBox, destroyCallBox, encSecret, withProvisionLock, waitProvision } from "~/.server/services/call-boxes.server";
 
 export type Transmitter = { url: string; token: string; secret: string; trialOnly?: boolean };
@@ -175,6 +181,20 @@ const stateOf = async (tx: Transmitter): Promise<TxState | null> => {
 };
 
 /**
+ * ¿El transmisor `url` graba `room`? (modo salas: no hay caja de salas que conteste por él).
+ * `null` si el transmisor no contestó o ya no existe en el registro.
+ */
+export async function transmitterRoomState(url: string, room: string, list?: Transmitter[]): Promise<{ recording: boolean; startedAt: string | null; file: string | null } | null> {
+  list ??= await loadTransmitters({ all: true });
+  const tx = list.find((t) => t.url === url.replace(/\/+$/, ""));
+  if (!tx) return null;
+  const state = await stateOf(tx);
+  if (!state) return null;
+  const mine = !!state.recording && state.room === (salasCallsEnabled() ? salasSfuRoom(room) : room);
+  return { recording: mine, startedAt: mine ? isoOf(state.startedAt) : null, file: mine ? fileOf(state.id) : null };
+}
+
+/**
  * En qué orden se intenta: una prueba toma primero el reservado y luego cualquiera; una
  * transmisión de pago nunca toma el reservado.
  */
@@ -227,10 +247,13 @@ async function startOnce(req: TxRequest, list?: Transmitter[]): Promise<TxStart>
   // EN ORDEN y uno por uno: preguntarle a un transmisor lo despierta. Así los de desborde
   // (tx-4…) duermen hasta que los primeros estén ocupados, en vez de despertar todos en cada «Grabar».
   let pass: { ws: string; token: string } | null = null;
+  // La sala como la ve el transmisor: en salas es la del SFU (la que devuelve `/recorder`).
+  const salas = salasCallsEnabled();
+  let txRoom = salas ? salasSfuRoom(req.room) : req.room;
   let lastError = "", sawFree = false, sawSmall = false;
   for (const tx of candidatesFor(list, !!req.trial)) {
     const state = await stateOf(tx);
-    if (state?.recording && state.room === req.room) return { ok: true, url: tx.url, file: fileOf(state.id), startedAt: isoOf(state.startedAt) };
+    if (state?.recording && state.room === txRoom) return { ok: true, url: tx.url, file: fileOf(state.id), startedAt: isoOf(state.startedAt) };
     if (!state || state.recording) continue;
     if (!req.allowSmall && !txFits(state, req)) {
       sawSmall = true;
@@ -238,6 +261,12 @@ async function startOnce(req: TxRequest, list?: Transmitter[]): Promise<TxStart>
     }
     sawFree = true;
     // Pase de grabador de la caja de salas (se pide una vez): con él el transmisor entra oculto a la sala.
+    if (!pass && salas) {
+      const p = await salasRecorder(req.room);
+      if (!p) return { ok: false, reason: "pass" };
+      pass = { ws: p.ws, token: p.token };
+      txRoom = p.room;
+    }
     if (!pass) {
       const p = await boxPost("/admin/recorder/token", { room: req.room }, 10_000, req.room);
       const ws = p?.ok ? String(p.json?.ws ?? "") : "", token = p?.ok ? String(p.json?.token ?? "") : "";
@@ -248,24 +277,24 @@ async function startOnce(req: TxRequest, list?: Transmitter[]): Promise<TxStart>
     // El sobre es de un solo uso y va firmado con el secreto de ESE transmisor: uno por intento.
     // Sin destinos (sólo grabar) no hay sobre: la caja graba a 1080p sin salir al aire.
     const live = req.urls.length > 0;
-    const liveEnvelope = live ? signLiveEnvelope({ room: req.room, urls: req.urls, ...(req.height ? { height: req.height } : {}), ...(req.maxMinutes ? { maxMinutes: req.maxMinutes } : {}) }, tx.secret) : undefined;
+    const liveEnvelope = live ? signLiveEnvelope({ room: txRoom, urls: req.urls, ...(req.height ? { height: req.height } : {}), ...(req.maxMinutes ? { maxMinutes: req.maxMinutes } : {}) }, tx.secret) : undefined;
     const r = await call(tx, "/admin/recording/start", {
-      room: req.room, live, ...(liveEnvelope ? { liveEnvelope } : {}), title: req.title.trim().slice(0, 120),
+      room: txRoom, live, ...(liveEnvelope ? { liveEnvelope } : {}), title: req.title.trim().slice(0, 120),
       ...(req.lang === "en" ? { lang: "en" } : {}), ...(req.upload ? { upload: { prefix: req.upload.prefix } } : {}), remote: { ws, token },
     }, START_TIMEOUT_MS);
     const st = r.json as TxState | null;
     // Un transmisor viejo ignora `upload` y grabaría un MP4 que nadie sube: si no dice el prefijo, se para y se descarta.
     const uploadOk = !req.upload || (st as { upload?: { prefix?: string } } | null)?.upload?.prefix === req.upload.prefix;
-    if (r.ok && st?.recording && st.room === req.room && !uploadOk) {
+    if (r.ok && st?.recording && st.room === txRoom && !uploadOk) {
       await call(tx, "/admin/recording/stop", {}, STOP_TIMEOUT_MS).catch(() => null);
       const f = fileOf(st.id);
       if (f) await call(tx, "/admin/recording/delete", { file: f }, 30_000).catch(() => null);
       lastError = "el transmisor no sabe subir en vivo (falta instalarle la versión nueva)";
       continue;
     }
-    if (r.ok && st?.recording && st.room === req.room) {
+    if (r.ok && st?.recording && st.room === txRoom) {
       // La caja de salas anota quién transmite esta sala: así su `/rec/state?room=` contesta por él.
-      await boxPost("/admin/recorder/remote", { room: req.room, url: tx.url }, 10_000, req.room).catch(() => null);
+      if (!salas) await boxPost("/admin/recorder/remote", { room: req.room, url: tx.url }, 10_000, req.room).catch(() => null);
       return { ok: true, url: tx.url, file: fileOf(st.id), startedAt: isoOf(st.startedAt) };
     }
     // Otro ganó este transmisor entre la consulta y el arranque, o falló: se intenta el siguiente.
@@ -282,12 +311,13 @@ async function startOnce(req: TxRequest, list?: Transmitter[]): Promise<TxStart>
 export async function stopOnTransmitter(url: string, room: string, file: string | null, list?: Transmitter[]): Promise<{ ok: boolean; error?: string }> {
   // Incluye los apagados: apagar uno no debe dejar una transmisión suya sin poder pararse.
   list ??= await loadTransmitters({ all: true });
-  await boxPost("/admin/recorder/remote", { room, url: null }, 10_000, room).catch(() => null);
+  const salas = salasCallsEnabled();
+  if (!salas) await boxPost("/admin/recorder/remote", { room, url: null }, 10_000, room).catch(() => null);
   const tx = list.find((t) => t.url === url.replace(/\/+$/, ""));
   if (!tx) return { ok: true }; // el transmisor ya no existe: no hay nada que parar
   const state = await stateOf(tx);
   let stopped = file;
-  if (state?.recording && state.room === room) {
+  if (state?.recording && state.room === (salas ? salasSfuRoom(room) : room)) {
     const r = await call(tx, "/admin/recording/stop", {}, STOP_TIMEOUT_MS);
     if (r.json === null) return { ok: false, error: "el transmisor no contestó" };
     if (!r.ok) return { ok: false, error: String(r.json.error ?? "no se pudo detener") };
