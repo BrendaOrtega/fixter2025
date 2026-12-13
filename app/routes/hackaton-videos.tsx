@@ -8,7 +8,7 @@ import {
   FiChevronDown,
   FiEdit3,
   FiFilm,
-  FiLayout,
+  FiLayers,
   FiMessageCircle,
   FiScissors,
   FiStar,
@@ -74,12 +74,12 @@ const TOKEN_MODES = {
 type TokenMode = keyof typeof TOKEN_MODES;
 
 /// Formatos del reto. Todos compiten entre sí con los mismos criterios; el formato sólo dice qué tipo de reel haces.
-/// Storyboard = metodología de la casa: un boceto por escena antes de pedir los videos.
+/// El storyboard es metodología de la casa (un boceto por escena antes de producir): va en el paso 2, no como formato.
 const FORMATS = [
   { key: "short", Icon: FiScissors, name: "Short desde un video largo", text: "Tomas tu grabación larga y Ghosty saca el short vertical con subtítulos." },
   { key: "2d", Icon: FiFilm, name: "Reel 2D", text: "Desde tu idea: escenas animadas, voz, subtítulos karaoke y música." },
-  { key: "hibrido", Icon: FiBox, name: "Reel 2D con escenas 3D", text: "Lo mismo que el 2D, con escenas 3D renderizadas en nuestra granja." },
-  { key: "storyboard", Icon: FiLayout, name: "Storyboard", text: "Un boceto por escena antes de producir el video; así se aprueba antes de gastar en él." },
+  { key: "hibrido", Icon: FiLayers, name: "Reel 2D con escenas 3D", text: "Lo mismo que el 2D, con escenas 3D renderizadas en la nube." },
+  { key: "3d", Icon: FiBox, name: "Reel 3D", text: "Todo el reel en 3D: personajes y cámara animados, renderizados en la nube." },
 ] as const;
 type FormatKey = (typeof FORMATS)[number]["key"];
 
@@ -680,7 +680,7 @@ function Sample() {
 
 const STEPS = [
   { title: "Entras desde el navegador", text: "Te mandamos el pase por correo. No instalas nada." },
-  { title: "Eliges tu formato y le pides el video a Ghosty", text: "Escribes tu idea, revisas el guion y le pides cambios en vivo." },
+  { title: "Eliges tu formato y le pides el video a Ghosty", text: "Escribes tu idea, apruebas el storyboard (un boceto por escena) y le pides cambios en vivo." },
   { title: "Lo enseñas al cierre", text: "Ghosty lo publica en tu canal de YouTube y lo vemos todos juntos." },
 ];
 
