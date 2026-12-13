@@ -235,7 +235,7 @@ export async function startRecording(
     if (already) return { ok: true as const, watchUrls, liveErrors };
     if (upRow) await discardSelfUpload(upRow);
     if (opts.live) return { ok: false as const, error: ["No se pudo transmitir: conecta YouTube o Facebook en tu panel", ...liveErrors].join(". ") };
-    return { ok: false as const, error: "Tu plan no guarda grabaciones: enciende «En vivo» para transmitir." };
+    return { ok: false as const, error: "Tu plan transmite en vivo pero no guarda grabaciones. Para grabar, sube al plan Pro en fixtergeek.com/en-vivo." };
   }
   // Salas: todos en la sala se enteran de que se graba (y de si va al aire).
   if (salas && viaTx) await salasMeta(room, { recording: true, live: airing }).catch(() => false);
