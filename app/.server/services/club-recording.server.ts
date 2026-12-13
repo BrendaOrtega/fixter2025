@@ -30,6 +30,11 @@
 // ANTES de arrancar porque su id es la carpeta de subida. Sin residuos: si el arranque falla, la fila y
 // su carpeta se borran; si la publicación no llega en 12 h, la carpeta se borra al marcarla `failed`;
 // y cada 6 h se barren las carpetas del espacio que ya no tienen fila (`sweepClubRecordingOrphans`).
+//
+// Salas de gs (13-dic-2026, `CLUB_CALLS=salas`): no hay caja de salas que grabe. TODO sale por un
+// transmisor (con `upload` si el plan guarda grabación) que entra a la sala con el pase de
+// `/recorder` de salas. El estado «se graba / al aire» se empuja a la sala con su meta al arrancar
+// y al parar, y `recordingState` se contesta con la fila en curso + el `/rec/state` de su transmisor.
 import { db } from "~/.server/db";
 import { fileExist, removeClubRecordingFiles, sweepClubRecordingOrphans } from "~/.server/tigrs";
 import { buildHlsProxyUrl } from "~/.server/hls";
@@ -37,7 +42,8 @@ import { clubCallRoom } from "~/.server/services/club-call.server";
 import { boxDeleteRecording, recordingCall } from "~/.server/services/club-call-box.server";
 import { boxForRoom } from "~/.server/services/call-room-boxes.server";
 import { endFacebookLive, prepareBroadcasts, signLiveEnvelope } from "~/.server/services/club-live.server";
-import { loadTransmitters, startOnTransmitter, stopOnTransmitter } from "~/.server/services/live-transmitters.server";
+import { loadTransmitters, startOnTransmitter, stopOnTransmitter, transmitterRoomState } from "~/.server/services/live-transmitters.server";
+import { salasCallsEnabled, salasMeta } from "~/.server/services/salas.server";
 import { getSetting } from "~/.server/config/settings.server";
 import { airQuota, isRecordingShareKey, trialAir } from "~/.server/services/live-plan.server";
 import { signedStoryboardVtt, storyboardResponse } from "~/.server/storyboard";
@@ -79,8 +85,25 @@ export function nextStatus(r: { status: string; endedAt: Date }, exists: boolean
 }
 
 export async function recordingState(room = clubCallRoom()): Promise<RecState | null> {
+  if (salasCallsEnabled()) return salasRecordingState(room);
   const r = await recordingCall<RecState>({ action: "state", room });
   return r.ok && r.data ? { recording: !!r.data.recording, busy: !!r.data.busy, startedAt: r.data.startedAt ?? null } : null;
+}
+
+/**
+ * Modo salas: la grabación de `room` es la fila en curso con transmisor; se confirma con ese
+ * transmisor. `null` si el transmisor no contestó (no se sabe: nadie cierra la fila por un hipo).
+ */
+async function salasRecordingState(room: string): Promise<RecState | null> {
+  const row = await db.communityRecording.findFirst({
+    where: { room, status: "recording", boxUrl: { not: null } },
+    orderBy: { createdAt: "desc" },
+    select: { boxUrl: true },
+  });
+  if (!row?.boxUrl) return { recording: false, busy: false, startedAt: null };
+  const st = await transmitterRoomState(row.boxUrl, room);
+  if (!st) return null;
+  return { recording: st.recording, busy: false, startedAt: st.startedAt, file: st.file };
 }
 
 /** Minutos que ocupan las grabaciones guardadas de un espacio (las fallidas no cuentan). */
@@ -112,8 +135,12 @@ export async function startRecording(
   let liveErrors: string[] = [];
   // Transmisor (otra caja) que tomó esta transmisión, si la tomó uno.
   let viaTx: { url: string; file: string | null; startedAt: string | null } | null = null;
+  // Si la transmisión lleva destinos (sale al aire) o sólo graba: para la meta de la sala en salas.
+  let airing = false;
   // El sobre lo verifica la caja de ESTA sala: se firma con su secreto (hay varias desde el 9-dic-2026).
-  const secret = (await boxForRoom(room))?.secret ?? process.env.CLUB_CALL_TICKET_SECRET;
+  // En salas no hay caja de salas: el sobre lo firma el transmisor (`startOnTransmitter`).
+  const salas = salasCallsEnabled();
+  const secret = salas ? null : (await boxForRoom(room))?.secret ?? process.env.CLUB_CALL_TICKET_SECRET;
   // Un espacio de `/en-vivo` transmite a la calidad de su plan; una comunidad normal, a 1080p.
   const space = await db.community.findUnique({ where: { id: community.id }, select: { livePlan: true, livePeriodEnd: true, liveTrialUsedAt: true, liveAirDates: true } });
   const plan = space?.livePlan ? livePlanOf(space.livePlan) : null;
@@ -136,7 +163,8 @@ export async function startRecording(
   }
   // Grabar en parejas: el plan guarda grabación (o es una comunidad sin plan) → transmisor con subida.
   // La fila va primero: su id es la carpeta en Tigris a la que el transmisor sube desde el segundo 6.
-  const selfUpload = !already && !storageFull && (!plan || plan.keepsRecording) && (await selfUploadEnabled());
+  // En salas siempre: no hay caja de salas que guarde el MP4.
+  const selfUpload = !already && !storageFull && (!plan || plan.keepsRecording) && (salas || (await selfUploadEnabled()));
   let upRow = selfUpload
     ? await db.communityRecording.create({
         data: {
@@ -152,6 +180,8 @@ export async function startRecording(
   const txWithFallback = async (req: Parameters<typeof startOnTransmitter>[0]) => {
     const t = await startOnTransmitter(req);
     if (t.ok || t.reason !== "capacity") return t;
+    // En salas no hay caja de salas a la cual regresar: sale por el transmisor chico (preset rebajado).
+    if (salas) return startOnTransmitter({ ...req, allowSmall: true });
     const main = await recordingState(room);
     if (main && !main.recording && !main.busy) return t;
     console.log(`[en-vivo] ${room}: la caja de salas está ocupada; sale por un transmisor chico`);
@@ -166,38 +196,49 @@ export async function startRecording(
   if (upRow && upPrefix) await db.communityRecording.update({ where: { id: upRow.id }, data: { storageKey: `${upPrefix}/master.m3u8` } });
   const noTx = (why: string) =>
     `No hay transmisor libre para grabar ahora mismo (${why}). Intenta en un par de minutos; ya nos avisaron.`;
-  if (opts.live && secret && !already) {
+  if (opts.live && (secret || salas) && !already) {
     const p = await prepareBroadcasts(community.id, { title, description: opts.description });
     const height = plan?.height;
     const maxMinutes = trial ? trial.minutesLeft : liveCapMinutes(plan?.id ?? null, space?.livePeriodEnd ?? null);
     const urls = p.targets.map((t) => t.url);
+    airing = urls.length > 0;
     // Los planes sin grabación salen por un transmisor: así dos clientes transmiten a la vez. Sin
     // transmisor libre (o sin configurar) sale por el grabador de la caja de salas, como siempre.
     if (upRow && upPrefix) {
       const t = await txWithFallback({ room, title, urls, height, maxMinutes, trial: plan?.id === "prueba", upload: { prefix: upPrefix }, ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
-      if (!t.ok && t.reason === "capacity") await toMainBox();
+      if (!t.ok && t.reason === "capacity" && !salas) await toMainBox();
       else if (!t.ok) {
         await discardSelfUpload(upRow);
         return { ok: false as const, error: noTx(t.error ?? t.reason) };
       } else viaTx = t;
-    } else if (plan && (!plan.keepsRecording || storageFull) && urls.length && (await loadTransmitters()).length) {
-      const t = await txWithFallback({ room, title, urls, height, maxMinutes, trial: plan.id === "prueba", ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
+    } else if ((salas || plan) && (salas || !plan!.keepsRecording || storageFull) && urls.length && (salas || (await loadTransmitters()).length)) {
+      const t = await txWithFallback({ room, title, urls, height, maxMinutes, trial: plan?.id === "prueba", ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
       if (t.ok) viaTx = t;
+      else if (salas) return { ok: false as const, error: noTx(t.error ?? t.reason) };
       else console.error(`[en-vivo] sin transmisor para ${room} (${t.reason}${t.error ? `: ${t.error}` : ""}); sale por la caja de salas`);
     }
     if (storageFull && !viaTx) return { ok: false as const, error: `Tu almacenamiento de ${plan!.storageHours} h está lleno y no hay transmisor libre para salir sin grabar. Borra grabaciones en tu panel e inténtalo de nuevo.` };
-    if (!viaTx && urls.length) liveEnvelope = signLiveEnvelope({ room, urls, ...(height ? { height } : {}), ...(maxMinutes ? { maxMinutes } : {}) }, secret);
+    if (!viaTx && urls.length && secret) liveEnvelope = signLiveEnvelope({ room, urls, ...(height ? { height } : {}), ...(maxMinutes ? { maxMinutes } : {}) }, secret);
     watchUrls = p.watchUrls;
     liveErrors = p.errors;
   } else if (upRow && upPrefix) {
     // Sólo grabar (sin «En vivo»): el transmisor graba y sube, sin destinos.
     const t = await txWithFallback({ room, title, urls: [], height: plan?.height, upload: { prefix: upPrefix }, ...(opts.lang === "en" ? { lang: "en" as const } : {}) });
-    if (!t.ok && t.reason === "capacity") await toMainBox();
+    if (!t.ok && t.reason === "capacity" && !salas) await toMainBox();
     else if (!t.ok) {
       await discardSelfUpload(upRow);
       return { ok: false as const, error: noTx(t.error ?? t.reason) };
     } else viaTx = t;
   }
+  // Salas: sin transmisor no hay quién grabe. Si ya se grababa, se confirma sin tocar nada.
+  if (salas && !viaTx) {
+    if (already) return { ok: true as const, watchUrls, liveErrors };
+    if (upRow) await discardSelfUpload(upRow);
+    if (opts.live) return { ok: false as const, error: ["No se pudo transmitir: conecta YouTube o Facebook en tu panel", ...liveErrors].join(". ") };
+    return { ok: false as const, error: "Tu plan no guarda grabaciones: enciende «En vivo» para transmitir." };
+  }
+  // Salas: todos en la sala se enteran de que se graba (y de si va al aire).
+  if (salas && viaTx) await salasMeta(room, { recording: true, live: airing }).catch(() => false);
   // `lang: "en"`: el grabador pinta la sala en inglés (lo que ve quien mira el en vivo).
   const r = viaTx
     ? { ok: true, status: 200, data: { recording: true, busy: false, startedAt: viaTx.startedAt, file: viaTx.file } as RecState & { error?: string } }
@@ -265,6 +306,7 @@ async function finish(row: { id: string; communityId: string; room: string; boxF
   if (row.boxUrl && row.selfUpload) {
     const t = await stopOnTransmitter(row.boxUrl, row.room, null);
     if (!t.ok) return { ok: false as const, error: t.error ?? "No se pudo detener" };
+    if (salasCallsEnabled()) await salasMeta(row.room, { recording: false, live: false }).catch(() => false);
     await db.communityRecording.update({ where: { id: row.id }, data: { status: "uploading", endedAt: new Date() } });
     return { ok: true as const };
   }
@@ -272,6 +314,7 @@ async function finish(row: { id: string; communityId: string; room: string; boxF
   if (row.boxUrl) {
     const t = await stopOnTransmitter(row.boxUrl, row.room, row.boxFile);
     if (!t.ok) return { ok: false as const, error: t.error ?? "No se pudo detener" };
+    if (salasCallsEnabled()) await salasMeta(row.room, { recording: false, live: false }).catch(() => false);
     await db.communityRecording.delete({ where: { id: row.id } }).catch(() => null);
     return { ok: true as const };
   }
