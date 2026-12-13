@@ -20,8 +20,12 @@
 // variables el ticket se firma AQUÍ y gs ya no participa. Sin ellas, todo sigue por gs como antes.
 //   CLUB_CALL_BOX_URL          https://… de la caja de llamadas de fixter
 //   CLUB_CALL_TICKET_SECRET    el EVENT_TICKET_SECRET de ESA caja (nunca sale del servidor)
+//
+// Salas de gs (13-dic-2026): con `CLUB_CALLS=salas` (+ `SALAS_KEY`) el pase lo emite salas.ghosty.page
+// y ninguna caja de fixter participa en la entrada. Ver `salas.server.ts`.
 import { assignRoom, COMMUNITY_ROOM_NEED, mainRoomBox } from "~/.server/services/call-room-boxes.server";
 import crypto from "node:crypto";
+import { salasCallsEnabled, salasIdentity, salasSettings, salasTicket } from "~/.server/services/salas.server";
 
 const DEFAULT_API = "https://www.ghosty.studio";
 const DEFAULT_HOSTS = "fixtergeek@gmail.com";
@@ -145,6 +149,13 @@ export async function getCallLink(
   // speaker publica mic, cámara y pantalla; viewer sólo ve, escribe en el chat y levanta la mano.
   const role = host ? "host" : opts.speaker ? "speaker" : "viewer";
   const mode = process.env.CLUB_CALL_MODE === "taller" ? "taller" : "webinar";
+  // Salas de gs: primero los ajustes de la sala (título, modo, skin) y luego el pase de esta persona.
+  // Si los ajustes fallan se entra igual (la sala sale con lo de antes o lo de default).
+  if (salasCallsEnabled()) {
+    await salasSettings(room, { title, mode, skin: opts.skin ?? FIXTER_SKIN }).catch(() => false);
+    const t = await salasTicket(room, { identity: salasIdentity(user.email), name, role });
+    return t?.url ?? null;
+  }
   // Caja propia: fixter firma el ticket y manda el skin (el de la comunidad o el de la casa).
   // Hay varias cajas de salas (9-dic-2026): la sala se queda en la que le tocó con su primer ticket;
   // si no cabe en ninguna, nace otra (ver `call-room-boxes.server.ts`).

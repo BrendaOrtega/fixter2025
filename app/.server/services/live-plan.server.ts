@@ -10,6 +10,7 @@ import { db } from "~/.server/db";
 import { signingKey } from "~/.server/live/secret-vault.server";
 import { toMembershipStatus } from "~/.server/services/membership.server";
 import { boxGet } from "~/.server/services/club-call-box.server";
+import { salasCallsEnabled, salasRoom } from "~/.server/services/salas.server";
 import { priceIn, type LiveCurrency, PASS_AFTER_MIN, PASS_LEAD_MIN, PASS_SCHEDULE_DAYS, isKnownLivePlanId, livePlanById, livePlanOf, seatsOf, type LivePlanId, TRIAL_MINUTES, TRIAL_ROOM_DAYS, SAME_AIR_HOURS } from "~/lib/live-plans";
 import { LIVE_SLUG_PREFIX } from "~/lib/live-slug";
 
@@ -364,6 +365,13 @@ export function doorRole(count: RoomCount | null, plan: string | null, wantsSpea
 
 /** Quién está en la sala según la caja, por papel; `null` si no contestó. */
 export async function roomCount(room: string): Promise<RoomCount | null> {
+  // Salas de gs: la foto de la sala trae a cada persona con su `canPublish`.
+  if (salasCallsEnabled()) {
+    const snap = await salasRoom(room).catch(() => null);
+    if (!snap) return null;
+    const speakers = snap.people.filter((p) => p?.canPublish === true).length;
+    return { speakers, viewers: snap.people.length - speakers };
+  }
   const r = await boxGet(`/admin/room/roster?room=${encodeURIComponent(room)}`, 4_000, room).catch(() => null);
   const list = r?.ok ? (r.json as { participants?: unknown } | null)?.participants : null;
   if (!Array.isArray(list)) return null;
