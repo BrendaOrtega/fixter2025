@@ -78,8 +78,8 @@ type TokenMode = keyof typeof TOKEN_MODES;
 const FORMATS = [
   { key: "short", Icon: FiScissors, name: "Short desde un video largo", text: "Tomas tu grabación larga y Ghosty saca el short vertical con subtítulos." },
   { key: "2d", Icon: FiFilm, name: "Reel 2D", text: "Desde tu idea: escenas animadas, voz, subtítulos karaoke y música." },
-  { key: "hibrido", Icon: FiLayers, name: "Reel 2D con escenas 3D", text: "Lo mismo que el 2D, con escenas 3D renderizadas en la nube." },
-  { key: "3d", Icon: FiBox, name: "Reel 3D", text: "Todo el reel en 3D: personajes y cámara animados, renderizados en la nube." },
+  { key: "hibrido", Icon: FiLayers, name: "Reel 2D con escenas 3D", text: "Lo mismo que el 2D, con escenas 3D renderizadas en nuestra nube de GPUs." },
+  { key: "3d", Icon: FiBox, name: "Reel 3D", text: "Todo el reel en 3D: personajes y cámara animados, renderizados en nuestra nube de GPUs." },
 ] as const;
 type FormatKey = (typeof FORMATS)[number]["key"];
 
@@ -523,7 +523,7 @@ function MiniMusic({ on }: { on: boolean }) {
 const FEATURES = [
   { title: "Te escribe el guion", text: "Ordena tu idea en escenas con una frase de apertura y un cierre que pide la acción.", Mini: MiniScript, wide: true },
   { title: "Le pone voz", text: "Narración en español con acento mexicano, lista para escucharse sin editar.", Mini: MiniVoice },
-  { title: "Anima escenas 3D", text: "Objetos y personajes con cámara y luz, renderizados en la nube.", Mini: MiniCube },
+  { title: "Anima escenas 3D", text: "Objetos y personajes con cámara y luz, renderizados en nuestra nube de GPUs.", Mini: MiniCube },
   { title: "Subtítulos karaoke", text: "La palabra que se dice se enciende, para quien ve el reel sin audio.", Mini: MiniKaraoke, wide: true },
   { title: "Música y mezcla", text: "Pista instrumental con la voz siempre encima, en vertical 9:16 lista para subir.", Mini: MiniMusic, wide: true },
 ];
