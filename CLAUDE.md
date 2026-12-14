@@ -250,10 +250,9 @@ fork `blissito/Razzia` rama `fixtergeek`, copia en `~/razzia`). **Antes de tocar
 
 Las llamadas del club, las comunidades y `/en-vivo` se mudan a **salas** (célula de llamadas de Ghosty Studio,
 https://salas.ghosty.page, tenant `fixtergeek`). Ficha del lado de gs: `~/ghosty-studio/docs/claude/salas-llamadas-en-durable-objects-dic13.md`.
-- **⚠️ PRENDIDO EN PROD desde el 13-dic-2026 ~18:30 CDMX, SIN prueba previa con un evento real** (decisión de bliss: «que falle en
-  prod y nos enteramos»). Si una llamada, grabación o transmisión del club, de una comunidad o de `/en-vivo` falla, sospechar
-  primero de salas y avisarle a la sesión de `~/ghosty-studio` (ficha de abajo). Planes sin grabación (Por llamada, Indi, Prueba)
-  reciben «sube al plan Pro» al pulsar Grabar: es a propósito.
+- **APAGADO otra vez (13-dic-2026 ~18:40 CDMX).** Estuvo prendido ~10 min y se apagó porque la sala de salas aún no es la
+  del Club (falta su diseño: sala de espera, pantallas laterales, al aire, chat `fx-*`, barra del anfitrión). gs porta el
+  `room.html` del Club a salas y se vuelve a prender en la prueba con bliss antes del jueves 17-dic. `SALAS_KEY` se quedó puesta.
 - Cliente: `app/.server/services/salas.server.ts`. Variables en `/app/secrets.env` de la caja app-host `fixter2025-prod`
   (`sb_4d480396…`, fierro A): `CLUB_CALLS=salas` + `SALAS_KEY` (llave del tenant, copia en `~/.config/ghosty/salas-tenant-fixtergeek`;
   nunca en el repo ni en el log). Opcionales: `SALAS_BASE`, `SALAS_TENANT`. Sin el switch (o sin llave) todo sigue por la caja `CLUB_CALL_BOX_URL`.
