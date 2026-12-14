@@ -250,8 +250,16 @@ fork `blissito/Razzia` rama `fixtergeek`, copia en `~/razzia`). **Antes de tocar
 
 Las llamadas del club, las comunidades y `/en-vivo` se mudan a **salas** (célula de llamadas de Ghosty Studio,
 https://salas.ghosty.page, tenant `fixtergeek`). Ficha del lado de gs: `~/ghosty-studio/docs/claude/salas-llamadas-en-durable-objects-dic13.md`.
-- Cliente: `app/.server/services/salas.server.ts`. Secretos de Fly: `CLUB_CALLS=salas` + `SALAS_KEY` (llave del tenant;
+- **⚠️ PRENDIDO EN PROD desde el 13-dic-2026 ~18:30 CDMX, SIN prueba previa con un evento real** (decisión de bliss: «que falle en
+  prod y nos enteramos»). Si una llamada, grabación o transmisión del club, de una comunidad o de `/en-vivo` falla, sospechar
+  primero de salas y avisarle a la sesión de `~/ghosty-studio` (ficha de abajo). Planes sin grabación (Por llamada, Indi, Prueba)
+  reciben «sube al plan Pro» al pulsar Grabar: es a propósito.
+- Cliente: `app/.server/services/salas.server.ts`. Variables en `/app/secrets.env` de la caja app-host `fixter2025-prod`
+  (`sb_4d480396…`, fierro A): `CLUB_CALLS=salas` + `SALAS_KEY` (llave del tenant, copia en `~/.config/ghosty/salas-tenant-fixtergeek`;
   nunca en el repo ni en el log). Opcionales: `SALAS_BASE`, `SALAS_TENANT`. Sin el switch (o sin llave) todo sigue por la caja `CLUB_CALL_BOX_URL`.
+- **Vuelta atrás** (reinicia la web ~10–30 s): en esa caja, `cp /app/secrets.env.bak-salas-20261213 /app/secrets.env && systemctl restart app`
+  (procedimiento de escritura: `docs/club-rediseno/PIEL-LLAMADA-DIAGNOSTICO.md`, paso B), o quitar sólo la línea `CLUB_CALLS=salas`.
+- Las cajas `call-espera-prueba` y `call-tx-*` siguen vivas; gs propone retirarlas el 21-dic si no hubo fallas (antes le avisa a esta sesión).
 - Con el switch: el pase sale de salas (`getCallLink`), el cupo de la puerta de su foto de la sala (`roomCount`), y grabar/transmitir
   va SIEMPRE por un transmisor `call-tx-*` con `upload` que entra con el pase de `/recorder` (sala del SFU `fixtergeek--<sala>`).
   El estado se empuja con la meta de la sala (`recording`/`live`); ya no hay `/admin/recorder/remote` ni proxy `/rec/state`.
