@@ -262,7 +262,7 @@ export function reminderEmail(
     <p style="margin:0 0 8px 0;"><strong>${escapeHtml(o.title)}</strong></p>
     <p style="margin:0 0 16px 0;">${escapeHtml(whenText(o.startsAt))} (hora de CDMX).</p>
     ${paragraphs(o.description)}
-    <div style="text-align:center;margin:24px 0;">${emailButton(kind === "1h" ? "Ir a la llamada" : "Ver en el club", url)}</div>
+    <div style="text-align:center;margin:24px 0;">${emailButton(kind === "1h" ? "Ir a la llamada" : "Ir al club", url)}</div>
     <p style="margin:0;font-size:13px;">El botón para entrar se enciende 15 minutos antes. <a href="${ics}">Agregar a mi calendario</a>.</p>`;
   return {
     subject: `${subject}: ${o.title}`,
