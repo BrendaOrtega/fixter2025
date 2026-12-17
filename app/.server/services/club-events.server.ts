@@ -221,15 +221,20 @@ export function reminderLead(startsAt: Date, kind: ReminderKind, now = new Date(
 }
 
 /**
- * Portada para el correo. Un correo no reproduce video: si la portada es MP4 se usa su cuadro fijo,
- * guardado con el mismo nombre en `.jpg`. `null` = no hay portada, y sin portada el
- * recordatorio no sale.
+ * Portada para el correo. Un correo no reproduce video: si la portada es MP4 se usa su versión en GIF, guardada
+ * con el mismo nombre en `.gif`, y si no hay, su cuadro fijo en `.jpg`. (Outlook de escritorio sólo enseña el
+ * primer cuadro del GIF: por eso el video abre con la portada completa.) `null` = no hay portada, y sin portada
+ * el recordatorio no sale.
  */
 export async function emailCoverUrl(imageKey?: string | null) {
   if (!imageKey) return null;
-  const key = imageKey.replace(/\.mp4$/i, ".jpg");
-  if (key !== imageKey && !(await fileExist(key))) return null;
-  return `${SITE}/api/wall-image?key=${encodeURIComponent(key)}`;
+  const urlOf = (key: string) => `${SITE}/api/wall-image?key=${encodeURIComponent(key)}`;
+  if (!/\.mp4$/i.test(imageKey)) return urlOf(imageKey);
+  for (const ext of [".gif", ".jpg"]) {
+    const key = imageKey.replace(/\.mp4$/i, ext);
+    if (await fileExist(key)) return urlOf(key);
+  }
+  return null;
 }
 
 export function reminderEmail(
