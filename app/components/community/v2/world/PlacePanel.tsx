@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { Await } from "react-router";
 import { EnterCallButton, RsvpControl, describeCall, useNow } from "../call";
+import { EventMedia } from "../EventMedia";
 import type { ClubData, ClubRecording, ClubWallData, Go } from "../types";
 
 /** Qué contenido abre cada lugar del mapa (lo declara el cartucho en `place.target`). */
@@ -67,6 +68,12 @@ function CallPanel({ data, go }: { data: ClubData; go: Go }) {
   const call = describeCall(event, now);
   return (
     <>
+      {/* La portada del evento (video o imagen), igual que en Eventos y el Muro. */}
+      {event.imageUrl && (
+        <div className="overflow-hidden rounded-xl border border-[#232D33] bg-background">
+          <EventMedia src={event.imageUrl} title={event.title} mediaClassName="w-full" />
+        </div>
+      )}
       <div>
         <b className="block text-[14px] font-semibold leading-snug text-[#F2F5F4]">{event.title}</b>
         <small className="text-[12px] text-[#7C8A8E]" suppressHydrationWarning>{call.status}</small>
