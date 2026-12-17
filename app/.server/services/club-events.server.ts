@@ -228,7 +228,7 @@ export function reminderLead(startsAt: Date, kind: ReminderKind, now = new Date(
 export async function emailCoverUrl(imageKey?: string | null) {
   if (!imageKey) return null;
   const key = imageKey.replace(/\.mp4$/i, ".jpg");
-  if (key !== imageKey && !(await fileExist(key).then(() => true, () => false))) return null;
+  if (key !== imageKey && !(await fileExist(key))) return null;
   return `${SITE}/api/wall-image?key=${encodeURIComponent(key)}`;
 }
 
