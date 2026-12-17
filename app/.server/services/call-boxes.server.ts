@@ -5,8 +5,14 @@
 // le pone topes (ver sandbox-host `cmd/sandbox-router/tenant.go`). El token de plataforma nunca pasa
 // por aquí. El token vive cifrado en `VaultSecret` (`boxes.tenantToken`) y se pega en /admin/ajustes.
 //
-// Una caja nueva es copia de una que ya funciona (la «fuente» de su tipo): se lee su env, se queda
-// sólo lo de la lista blanca (plan, prefijo, llaves de subida HLS…) y se le generan secretos propios.
+// Una caja nueva nace del env base de la GOLDEN BOX (`call-golden`, desde el 17-dic-2026): se lee su
+// env, se queda sólo lo de la lista blanca (plan, prefijo, llaves de subida HLS…) y se le generan
+// secretos propios. `call-golden` es una caja chica, persistente y casi siempre suspendida que existe
+// SÓLO para eso: no atiende llamadas y NO SE BORRA (el router no deja que un inquilino la marque
+// `protected`, así que la protege este aviso). Antes la fuente era una caja viva (`call-tx-1`); el
+// 17-dic la borraron y Record/Live se cayeron a una hora de un vivo. Si la golden no está, se cae a
+// las fuentes viejas (`LEGACY_SOURCES`) y al último env bueno cifrado en la bóveda
+// (`boxes.baseEnv`), y el motivo queda en `lastBoxError` y en el log. Ver `docs/cajas/call-golden.md`.
 // Nunca hereda las llaves RTMP del club ni su dominio propio. Conectividad igual que el huddle de
 // Ghosty Teams (`ghosty-studio/app/lib/runtime/huddle-box.server.ts`): UDP + respaldo ICE por TCP
 // (7881, port-preserving) y `PUBLIC_WS_URL` explícito. Las automáticas no llevan TURN: el TURN
@@ -42,11 +48,22 @@ const step = (kind: BoxKind, s: string) => {
   console.log(`[cajas] ${kind}: ${s}`);
 };
 const OWNER = "fixter-calls";
-/** Nombre de la caja cuyo env se copia, por tipo. */
-export const SOURCE: Record<BoxKind, string> = {
-  tx: "call-tx-1",
-  rooms: "call-espera-prueba",
+/** La golden box: fuente fija de la que nacen todas las cajas bajo demanda. NO SE BORRA. */
+export const GOLDEN_BOX = "call-golden";
+/** Fuentes viejas, sólo si falta la golden (con error en `lastBoxError`). */
+export const LEGACY_SOURCES: Record<BoxKind, string[]> = {
+  tx: ["call-espera-prueba", "call-tx-1"],
+  rooms: ["call-espera-prueba"],
 };
+/** Nombres de caja cuyo env se copia, por tipo, en orden de preferencia. */
+export const SOURCE: Record<BoxKind, string[]> = {
+  tx: [GOLDEN_BOX, ...LEGACY_SOURCES.tx],
+  rooms: [GOLDEN_BOX, ...LEGACY_SOURCES.rooms],
+};
+/** La caja principal de salas (la del TURN en el 443). NO es fuente de env: eso es la golden. */
+export const MAIN_ROOMS_BOX = "call-espera-prueba";
+/** Último env base bueno, cifrado en la bóveda: respaldo si ninguna fuente contesta. */
+export const BASE_ENV_KEY = "boxes.baseEnv";
 /** Sólo esto viaja de la caja fuente a la nueva. Lo demás (RTMP, dominio, TURN, ids) es de cada caja. */
 export const CLONE_ENV =
   /^(LK_API_KEY|BOX_(PLAN|MAX_[A-Z_]+|ALLOW_LIVE|ROOM_PREFIX|SKIN|STORE_PATH)|REC_DIR|REC_MIN_FREE_GB|LOCK_TOKEN|TZ|HLS_[A-Z_]+|STORAGE_[A-Z_]+|TIGRIS_[A-Z_]+|AWS_[A-Z_]+|WHISPER_[A-Z_]+|WAIT_MUSIC_PATH)$/;
@@ -224,6 +241,84 @@ export async function listBoxes(token: string): Promise<ListedBox[]> {
   return (arr as ListedBox[]).filter((b) => typeof b?.sandboxId === "string");
 }
 
+// ── De dónde sale el env base ─────────────────────────────────────────────────
+export type CachedBaseEnv = { env: Record<string, string>; from: string; at: string };
+
+/** Un env sirve si trae al menos la llave del SFU y el bucket de grabaciones. */
+export const usableEnv = (env: Record<string, string> | null | undefined) =>
+  !!env?.LK_API_KEY && !!env?.HLS_BUCKET;
+
+type BaseEnvDeps = {
+  listBoxes: () => Promise<ListedBox[]>;
+  readEnv: (box: ListedBox) => Promise<Record<string, string>>;
+  loadCached: () => Promise<CachedBaseEnv | null>;
+  saveCached: (c: CachedBaseEnv) => Promise<void>;
+  now?: () => Date;
+};
+
+/**
+ * Elige el env base: la golden; si falta o no contesta, las fuentes viejas; si ninguna, el último
+ * bueno de la bóveda. Lo leído de una caja se guarda en la bóveda (sólo si cambió). Si no salió de
+ * la golden, `warning` dice por qué.
+ */
+export async function resolveBaseEnv(
+  kind: BoxKind,
+  deps: BaseEnvDeps,
+): Promise<
+  | { ok: true; env: Record<string, string>; from: string; warning?: string }
+  | { ok: false; error: string }
+> {
+  const problems: string[] = [];
+  let boxes: ListedBox[] = [];
+  try {
+    boxes = await deps.listBoxes();
+  } catch (e) {
+    problems.push(`no pude listar cajas (${e instanceof Error ? e.message : String(e)})`);
+  }
+  let cached: CachedBaseEnv | null | undefined;
+  const cache = async () => (cached === undefined ? (cached = await deps.loadCached().catch(() => null)) : cached);
+
+  for (const name of SOURCE[kind]) {
+    const box = boxes.find((b) => b.name === name);
+    if (!box) {
+      problems.push(`no existe ${name}`);
+      continue;
+    }
+    let env: Record<string, string> = {};
+    try {
+      env = await deps.readEnv(box);
+    } catch (e) {
+      problems.push(`${name} no contestó (${e instanceof Error ? e.message : String(e)})`);
+      continue;
+    }
+    if (!usableEnv(env)) {
+      problems.push(`no pude leer el env de ${name}`);
+      continue;
+    }
+    const prev = await cache();
+    if (!prev || JSON.stringify(prev.env) !== JSON.stringify(env))
+      await deps
+        .saveCached({ env, from: name, at: (deps.now?.() ?? new Date()).toISOString() })
+        .catch((e) => console.error(`[cajas] no guardé ${BASE_ENV_KEY}:`, e instanceof Error ? e.message : e));
+    return name === GOLDEN_BOX
+      ? { ok: true, env, from: name }
+      : { ok: true, env, from: name, warning: `${GOLDEN_BOX} falló (${problems.join("; ")}); nació de ${name}. Hay que revisar la golden box` };
+  }
+
+  const prev = await cache();
+  if (prev && usableEnv(prev.env))
+    return {
+      ok: true,
+      env: prev.env,
+      from: `bóveda (${prev.from}, ${prev.at})`,
+      warning: `ninguna caja fuente sirvió (${problems.join("; ")}); nació del env guardado en la bóveda (de ${prev.from}, ${prev.at}). Hay que revisar ${GOLDEN_BOX}`,
+    };
+  return {
+    ok: false,
+    error: `no hay de dónde copiar el env: ${problems.join("; ")}; tampoco hay ${BASE_ENV_KEY} en la bóveda`,
+  };
+}
+
 export type NewBox = {
   sandboxId: string;
   url: string;
@@ -239,19 +334,23 @@ export type NewBox = {
 export async function createCallBox(
   kind: BoxKind,
 ): Promise<{ ok: true; box: NewBox } | { ok: false; error: string }> {
-  const r = await createCallBoxOnce(kind).catch((e) => ({
+  const r: CreateResult = await createCallBoxOnce(kind).catch((e) => ({
     ok: false as const,
     error: `excepción: ${e instanceof Error ? e.message : String(e)}`,
   }));
   boxStep.delete(kind);
-  if (r.ok) lastBoxError.delete(kind);
-  else lastBoxError.set(kind, { at: new Date(), error: r.error });
-  return r;
+  if (!r.ok) lastBoxError.set(kind, { at: new Date(), error: r.error });
+  // Nació, pero no de la golden: el aviso se queda a la vista en /admin/ajustes.
+  else if (r.warning) lastBoxError.set(kind, { at: new Date(), error: r.warning });
+  else lastBoxError.delete(kind);
+  return r.ok ? { ok: true, box: r.box } : r;
 }
 
-async function createCallBoxOnce(
-  kind: BoxKind,
-): Promise<{ ok: true; box: NewBox } | { ok: false; error: string }> {
+type CreateResult =
+  | { ok: true; box: NewBox; warning?: string }
+  | { ok: false; error: string };
+
+async function createCallBoxOnce(kind: BoxKind): Promise<CreateResult> {
   const token = await vaultSecret(TENANT_TOKEN_KEY);
   if (!token)
     return { ok: false, error: "falta el token de cajas en /admin/ajustes" };
@@ -263,26 +362,31 @@ async function createCallBoxOnce(
       ok: false,
       error: `el router no contestó (${listed.status}: ${String(listed.json?.error ?? lastApiError)})`,
     };
-  const source = (await listBoxes(token)).find((b) => b.name === SOURCE[kind]);
-  if (!source)
-    return { ok: false, error: `no encontré la caja fuente ${SOURCE[kind]}` };
-  // Duerme casi siempre: se despierta para leerle el env (~0.2 s; si ya estaba despierta no pasa nada).
-  step(kind, `leyendo la caja fuente ${SOURCE[kind]}`);
-  if (source.status !== "running") {
-    await api(
-      token,
-      "POST",
-      `/v1/sandbox/${source.sandboxId}/resume`,
-      undefined,
-      60_000,
-    );
-    await sleep(3_000);
-  }
-  const base = parseEnv(
-    await exec(token, source.sandboxId, "cat /etc/livekit-runtime/.env"),
-  );
-  if (!base.LK_API_KEY || !base.HLS_BUCKET)
-    return { ok: false, error: `no pude leer el env de ${SOURCE[kind]}` };
+  const resolved = await resolveBaseEnv(kind, {
+    listBoxes: () => listBoxes(token),
+    readEnv: async (box) => {
+      // Duerme casi siempre: se despierta para leerle el env (~0.2 s; si ya estaba despierta no pasa nada).
+      step(kind, `leyendo la caja fuente ${box.name}`);
+      if (box.status !== "running") {
+        await api(token, "POST", `/v1/sandbox/${box.sandboxId}/resume`, undefined, 60_000);
+        await sleep(3_000);
+      }
+      return parseEnv(await exec(token, box.sandboxId, "cat /etc/livekit-runtime/.env"));
+    },
+    loadCached: async () => {
+      const raw = await vaultSecret(BASE_ENV_KEY);
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw) as CachedBaseEnv;
+      } catch {
+        return null;
+      }
+    },
+    saveCached: (c) => setVaultSecret(BASE_ENV_KEY, JSON.stringify(c), "cajas").then(() => undefined),
+  });
+  if (!resolved.ok) return resolved;
+  const base = resolved.env;
+  if (resolved.warning) console.error(`[cajas] ${kind}: ${resolved.warning}`);
 
   step(kind, "creando la caja");
   const name = `call-auto-${kind === "tx" ? "tx" : "salas"}-${crypto.randomBytes(3).toString("hex")}`;
@@ -380,10 +484,11 @@ async function createCallBoxOnce(
     ).includes('"sfu":true');
   }
   if (!healthy) return fail("el servidor de la sala no levantó");
-  console.log(`[cajas] ${name} (${sid}) lista`);
+  console.log(`[cajas] ${name} (${sid}) lista (env de ${resolved.from})`);
   return {
     ok: true,
     box: { sandboxId: sid, url: boxUrlOf(sid), adminToken, ticketSecret, name },
+    warning: resolved.warning,
   };
 }
 
