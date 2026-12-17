@@ -194,8 +194,11 @@ export async function startRecording(
     console.log(`[en-vivo] ${room}: ningún transmisor libre aguanta 1080p; sale por la caja de salas`);
   };
   if (upRow && upPrefix) await db.communityRecording.update({ where: { id: upRow.id }, data: { storageKey: `${upPrefix}/master.m3u8` } });
-  const noTx = (why: string) =>
-    `No hay transmisor libre para grabar ahora mismo (${why}). Intenta en un par de minutos; ya nos avisaron.`;
+  // El motivo técnico va al registro; a quien graba sólo se le dice qué pasó y qué hacer.
+  const noTx = (why: string) => {
+    console.warn(`[en-vivo] ${room}: sin transmisor para grabar (${why})`);
+    return "No hay un transmisor disponible para grabar. Vuelve a intentarlo en un par de minutos.";
+  };
   if (opts.live && (secret || salas) && !already) {
     const p = await prepareBroadcasts(community.id, { title, description: opts.description });
     const height = plan?.height;
