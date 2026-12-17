@@ -25,16 +25,18 @@ export function EventsView({ data }: { data: ClubData }) {
       />
       <Wrap>
         {event && call ? (
-          <div className={`${card} overflow-hidden`}>
+          // Con portada, la tarjeta toma el ancho de la imagen o del video; los textos no la ensanchan
+          // (`contain: inline-size`), así nunca quedan franjas a los lados.
+          <div className={`${card} overflow-hidden ${event.imageUrl ? "mx-auto w-fit max-w-full" : ""}`}>
             {/* Portada: el flyer del evento si el anfitrión subió uno; si no, la ilustración. */}
             <div className="grid place-items-center border-b border-[#232D33] bg-background">
               {event.imageUrl ? (
-                <EventMedia src={event.imageUrl} title={event.title} mediaClassName="max-h-[420px] w-full" />
+                <EventMedia src={event.imageUrl} title={event.title} mediaClassName="max-h-[560px] w-auto max-w-full" />
               ) : (
                 <CalendarIllustration className="h-36 w-44 py-2" />
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3.5">
+            <div className={`flex flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3.5 ${event.imageUrl ? "[contain:inline-size]" : ""}`}>
             <DateTile month={call.month} day={call.dayOfMonth} />
             <div className="min-w-0 flex-1 basis-[12rem]">
               <p className="font-semibold leading-snug text-[#F2F5F4]">
@@ -60,7 +62,7 @@ export function EventsView({ data }: { data: ClubData }) {
               <EnterCallButton event={event} host={canMod} />
             </div>
             </div>
-            <div className="border-t border-[#232D33] px-4 py-3">
+            <div className={`border-t border-[#232D33] px-4 py-3 ${event.imageUrl ? "[contain:inline-size]" : ""}`}>
               <RsvpControl event={event} me={data.me} block />
             </div>
           </div>
