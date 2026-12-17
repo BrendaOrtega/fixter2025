@@ -9,6 +9,7 @@ import { db } from "~/.server/db";
 import { Switch } from "~/components/common/Switch";
 import { ClubVideo } from "~/components/community/ClubVideo";
 import { CalendarIllustration } from "~/components/community/v2/CalendarIllustration";
+import { EventMedia, isVideoUrl } from "~/components/community/v2/EventMedia";
 import { ClubShell } from "~/components/community/v2/ClubShell";
 import { SectionHead, Wrap, btn, btnGhost, card as panel, textLink } from "~/components/community/v2/ui";
 import type { View } from "~/components/community/v2/types";
@@ -350,14 +351,43 @@ type Tab = "transmision" | "calendario" | "grabaciones" | "invitados" | "miembro
 type EventView = Route.ComponentProps["loaderData"]["events"][number];
 
 const MAX_FLYER_BYTES = 8 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+
+/** Primer cuadro del video en JPG: es la portada que lleva el correo de recordatorio. */
+async function posterOf(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    await new Promise<void>((resolve, reject) => {
+      video.onloadeddata = () => resolve();
+      video.onerror = () => reject(new Error("No se pudo leer el video"));
+      video.src = url;
+      video.load();
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d")?.drawImage(video, 0, 0);
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("No se pudo sacar la portada del video"))), "image/jpeg", 0.88)
+    );
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 /**
- * Portada del evento: la ilustración del calendario, o la imagen/flyer que suba el anfitrión.
+ * Portada del evento: la ilustración del calendario, o la imagen, flyer o video MP4 que suba el anfitrión.
  * Sube por /api/wall-image (igual que las fotos del muro) y manda la llave en `imageKey`.
  */
 function EventCover({ event }: { event?: EventView }) {
   const [imageKey, setImageKey] = useState(event?.imageKey ?? "");
   const [preview, setPreview] = useState<string | null>(event?.imageUrl ?? null);
+  // La vista previa local es `blob:` y no trae extensión: se recuerda aparte si es video.
+  const [isVideo, setIsVideo] = useState(() => isVideoUrl(event?.imageUrl ?? ""));
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -366,7 +396,9 @@ function EventCover({ event }: { event?: EventView }) {
     e.target.value = "";
     if (!file) return;
     setError(null);
-    if (file.size > MAX_FLYER_BYTES) return setError("La imagen pesa más de 8 MB.");
+    const video = file.type === "video/mp4";
+    if (!video && file.size > MAX_FLYER_BYTES) return setError("La imagen pesa más de 8 MB.");
+    if (video && file.size > MAX_VIDEO_BYTES) return setError("El video pesa más de 25 MB.");
     setUploading(true);
     try {
       const fd = new FormData();
@@ -377,8 +409,14 @@ function EventCover({ event }: { event?: EventView }) {
       if (!res.ok) throw new Error(json.error || "No se pudo subir");
       const put = await fetch(json.putURL, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
       if (!put.ok) throw new Error("No se pudo subir");
+      if (json.posterPutURL) {
+        const poster = await posterOf(file);
+        const ok = await fetch(json.posterPutURL, { method: "PUT", body: poster, headers: { "Content-Type": "image/jpeg" } });
+        if (!ok.ok) throw new Error("No se pudo guardar la portada del video");
+      }
       setImageKey(json.key);
       setPreview(URL.createObjectURL(file));
+      setIsVideo(video);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo subir");
     } finally {
@@ -391,18 +429,18 @@ function EventCover({ event }: { event?: EventView }) {
       <input type="hidden" name="imageKey" value={imageKey} />
       <div className="grid h-24 w-32 shrink-0 place-items-center overflow-hidden rounded-lg border border-[#232D33] bg-background sm:h-28 sm:w-40">
         {preview ? (
-          <img src={preview} alt="Imagen del evento" className="h-full w-full object-cover" />
+          <EventMedia src={preview} title={event?.title ?? "evento"} video={isVideo} mediaClassName="h-24 w-full sm:h-28" />
         ) : (
           <CalendarIllustration className="h-full w-full p-1" />
         )}
       </div>
       <div className="grid min-w-0 gap-1.5">
-        <p className="text-[13px] font-medium text-[#D9E0DE]">Imagen o flyer del evento</p>
-        <p className="text-xs text-[#7C8A8E]">Opcional. Sin imagen, los miembros ven esta ilustración.</p>
+        <p className="text-[13px] font-medium text-[#D9E0DE]">Imagen, flyer o video del evento</p>
+        <p className="text-xs text-[#7C8A8E]">Opcional. El video (MP4, hasta 25 MB) arranca solo y sin sonido. Sin portada se ve esta ilustración y no salen los correos de recordatorio.</p>
         <div className="flex flex-wrap items-center gap-3">
           <label className={`${btnGhost} cursor-pointer ${uploading ? "pointer-events-none opacity-60" : ""}`}>
-            {uploading ? "Subiendo…" : preview ? "Cambiar imagen" : "Subir imagen"}
-            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="sr-only" onChange={onFile} disabled={uploading} />
+            {uploading ? "Subiendo…" : preview ? "Cambiar" : "Subir imagen o video"}
+            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4" className="sr-only" onChange={onFile} disabled={uploading} />
           </label>
           {preview && (
             <button type="button" className={textLink} onClick={() => { setImageKey(""); setPreview(null); }}>
@@ -478,7 +516,12 @@ function Calendar({ events, slug }: { events: EventView[]; slug: string }) {
         </>
       ) : (
         <div className="flex flex-wrap items-start justify-between gap-3">
-          {e.imageUrl && <img src={e.imageUrl} alt="" loading="lazy" className="h-14 w-20 shrink-0 rounded-md border border-[#232D33] object-cover" />}
+          {e.imageUrl &&
+            (isVideoUrl(e.imageUrl) ? (
+              <video src={e.imageUrl} muted playsInline preload="metadata" aria-hidden="true" className="h-14 w-20 shrink-0 rounded-md border border-[#232D33] object-cover" />
+            ) : (
+              <img src={e.imageUrl} alt="" loading="lazy" className="h-14 w-20 shrink-0 rounded-md border border-[#232D33] object-cover" />
+            ))}
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-[#F2F5F4]">{e.title}</p>
             <p className="mt-1 text-sm text-[#7C8A8E]" suppressHydrationWarning>

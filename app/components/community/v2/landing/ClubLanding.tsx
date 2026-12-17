@@ -1,3 +1,4 @@
+import { EventMedia } from "../EventMedia";
 import { ClubPodcasts } from "~/components/podcast/PodcastUi";
 import { Suspense, useState, type ReactNode } from "react";
 import { Await, Form, useActionData, useNavigation, useSearchParams } from "react-router";
@@ -166,6 +167,7 @@ function NextCall({ event, slug, isCallGuest }: { event: ClubEvent; slug: string
   const call = describeCall(event, now);
   return (
     <div className={`${card} overflow-hidden`}>
+      {event.imageUrl && <EventMedia src={event.imageUrl} title={event.title} className="border-b border-[#232D33]" />}
       <div className="flex items-start gap-3.5 p-4 sm:p-5">
         <DateTile month={call.month} day={call.dayOfMonth} />
         <div className="min-w-0 flex-1">

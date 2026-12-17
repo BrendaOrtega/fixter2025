@@ -9,6 +9,7 @@ import { cdmxDay } from "~/.server/services/club-invites.server";
 import { sendSesEmailDirect } from "~/utils/sesTransport";
 import { emailButton, wrapEmailHtml } from "~/utils/emailShell";
 import { escapeHtml } from "~/utils/escapeHtml";
+import { fileExist } from "~/.server/tigrs";
 
 const WEEK_MS = 7 * 24 * 60 * 60_000;
 const HOUR_MS = 60 * 60_000;
@@ -219,17 +220,31 @@ export function reminderLead(startsAt: Date, kind: ReminderKind, now = new Date(
   return { heading: "Se acerca la llamada", subject: "Próxima llamada" };
 }
 
+/**
+ * Portada para el correo. Un correo no reproduce video: si la portada es MP4 se usa su cuadro fijo,
+ * guardado con el mismo nombre en `.jpg`. `null` = no hay portada, y sin portada el
+ * recordatorio no sale.
+ */
+export async function emailCoverUrl(imageKey?: string | null) {
+  if (!imageKey) return null;
+  const key = imageKey.replace(/\.mp4$/i, ".jpg");
+  if (key !== imageKey && !(await fileExist(key).then(() => true, () => false))) return null;
+  return `${SITE}/api/wall-image?key=${encodeURIComponent(key)}`;
+}
+
 export function reminderEmail(
   o: Pick<Occurrence, "id" | "title" | "description" | "startsAt">,
   kind: ReminderKind,
   community: { name: string; slug: string },
   name: string | null,
-  now = new Date()
+  now = new Date(),
+  cover: string | null = null
 ) {
   const url = `${SITE}/comunidad/${community.slug}`;
   const ics = `${SITE}/comunidad/${community.slug}/evento/${o.id}.ics`;
   const { heading, subject } = reminderLead(o.startsAt, kind, now);
   const inner = `
+    ${cover ? `<a href="${url}"><img src="${cover}" alt="${escapeHtml(o.title)}" width="480" style="display:block;width:100%;max-width:480px;height:auto;margin:0 auto 20px auto;border-radius:12px;" /></a>` : ""}
     <h1 style="margin:0 0 12px 0;font-size:22px;">${name ? `${escapeHtml(name)}, ` : ""}${name ? heading.charAt(0).toLowerCase() + heading.slice(1) : heading}</h1>
     <p style="margin:0 0 8px 0;"><strong>${escapeHtml(o.title)}</strong></p>
     <p style="margin:0 0 16px 0;">${escapeHtml(whenText(o.startsAt))} (hora de CDMX).</p>
@@ -247,7 +262,7 @@ export function reminderEmail(
 }
 
 /**
- * Manda los recordatorios que tocan en todas las comunidades de pago. La marca se escribe ANTES de
+ * Manda los recordatorios que tocan en todas las comunidades de pago, sólo de eventos con portada. La marca se escribe ANTES de
  * enviar y sólo si nadie más la puso (Agenda puede correr en dos máquinas): un recordatorio puede
  * perderse si SES falla, pero nunca sale dos veces.
  */
@@ -263,6 +278,10 @@ export async function sendDueReminders(now = new Date()) {
       if (!o) continue;
       const kind = dueReminder(o.startsAt, e.remindedFor, now);
       if (!kind) continue;
+      // Sin portada no sale ningún recordatorio (regla de bliss, 17-dic-2026). No se marca como enviado:
+      // en cuanto el evento tenga portada, sale en la siguiente vuelta si todavía toca.
+      const cover = await emailCoverUrl(o.imageKey);
+      if (!cover) continue;
       const key = `${o.startsAt.toISOString()}|${kind}`;
       const claimed = await db.communityEvent.updateMany({
         where: { id: e.id, NOT: { remindedFor: { has: key } } },
@@ -271,7 +290,7 @@ export async function sendDueReminders(now = new Date()) {
       if (claimed.count === 0) continue;
       for (const [email, name] of await recipients(c, cdmxDay(o.startsAt))) {
         // La hora real de cada envío, no la del arranque del trabajo.
-        const msg = reminderEmail(o, kind, c, name, new Date());
+        const msg = reminderEmail(o, kind, c, name, new Date(), cover);
         await sendSesEmailDirect({ to: email, from: REMINDER_FROM, ...msg }).then(
           () => sent++,
           (err) => console.error("Recordatorio del club falló", email, err)

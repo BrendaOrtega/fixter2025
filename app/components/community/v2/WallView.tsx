@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Await, useFetcher } from "react-router";
 import { RsvpControl, DateTile, EnterCallButton, HostRecControl, describeCall, useNow } from "./call";
 import { Composer, POST_FETCHER_KEY } from "./Composer";
+import { EventMedia } from "./EventMedia";
 import { Icon, PlayIcon } from "./icons";
 import { LikeButton, PostMenu, usePatchedPosts } from "./postActions";
 import { PostView } from "./PostView";
@@ -18,7 +19,7 @@ function CallNotice({ data, event, className = "" }: { data: ClubData; event: Cl
   return (
     <div className={`${card} flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-2.5 ${className}`}>
       {event.imageUrl && (
-        <img src={event.imageUrl} alt={`Imagen de «${event.title}»`} className="mb-1 basis-full rounded-lg object-contain" />
+        <EventMedia src={event.imageUrl} title={event.title} className="mb-1 basis-full" mediaClassName="w-full rounded-lg" />
       )}
       <span
         className="whitespace-nowrap rounded-full bg-[#17302C] px-2 py-[3px] text-[11px] font-semibold text-brand-500"
@@ -184,7 +185,7 @@ function HostRail({ data, go }: { data: ClubData; go: Go }) {
         {event && call ? (
           <>
             {event.imageUrl && (
-              <img src={event.imageUrl} alt={`Imagen de «${event.title}»`} className="mb-3.5 w-full rounded-lg object-contain" />
+              <EventMedia src={event.imageUrl} title={event.title} className="mb-3.5" mediaClassName="w-full rounded-lg" />
             )}
             <div className="flex items-center gap-3">
               <DateTile month={call.month} day={call.dayOfMonth} />

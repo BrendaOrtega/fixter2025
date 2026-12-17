@@ -1,5 +1,6 @@
 import { CalendarIllustration } from "./CalendarIllustration";
 import { RsvpControl, DateTile, EnterCallButton, HostRecControl, describeCall, useNow } from "./call";
+import { EventMedia } from "./EventMedia";
 import { EmptyNote, SectionHead, Wrap, btn, btnGhost, card } from "./ui";
 import type { ClubData } from "./types";
 
@@ -28,7 +29,7 @@ export function EventsView({ data }: { data: ClubData }) {
             {/* Portada: el flyer del evento si el anfitrión subió uno; si no, la ilustración. */}
             <div className="grid place-items-center border-b border-[#232D33] bg-background">
               {event.imageUrl ? (
-                <img src={event.imageUrl} alt={`Imagen de «${event.title}»`} className="max-h-[420px] w-full object-contain" />
+                <EventMedia src={event.imageUrl} title={event.title} mediaClassName="max-h-[420px] w-full" />
               ) : (
                 <CalendarIllustration className="h-36 w-44 py-2" />
               )}
