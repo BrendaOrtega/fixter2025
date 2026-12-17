@@ -59,7 +59,12 @@ function LoopVideo({ src, title, className, mediaClassName }: { src: string; tit
     if (!next) el.currentTime = 0;
     el.muted = next;
     setMuted(next);
-    el.play().catch(() => {});
+    // Si el navegador no deja sonar, sigue en silencio: el movimiento nunca se detiene.
+    el.play().catch(() => {
+      el.muted = true;
+      setMuted(true);
+      el.play().catch(() => {});
+    });
   }
 
   return (
