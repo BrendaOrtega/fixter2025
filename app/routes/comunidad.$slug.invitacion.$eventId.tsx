@@ -87,7 +87,8 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const now = new Date();
   const session = occurrencesOf(event, now, 1)[0] ?? { startsAt: event.startsAt, endsAt: event.endsAt };
   const state = now >= session.endsAt ? "past" : now >= session.startsAt ? "live" : "upcoming";
-  const time = (d: Date) => fmt(d, { hour: "numeric", minute: "2-digit" });
+  // `hour12` fijo: el ICU de la caja daba «19:00» y el resto del club dice «7:00 p.m.».
+  const time = (d: Date) => fmt(d, { hour: "numeric", minute: "2-digit", hour12: true });
 
   return {
     community: { slug: community.slug, name: community.name, priceMxn: community.priceMxn },
