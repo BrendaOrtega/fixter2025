@@ -13,7 +13,7 @@ import {
   exec,
   listBoxes,
   setVaultSecret,
-  SOURCE,
+  MAIN_ROOMS_BOX,
   TENANT_TOKEN_KEY,
   vaultSecret,
 } from "./call-boxes.server";
@@ -143,8 +143,8 @@ async function applyToMainBox(
 ): Promise<{ ok: boolean; error?: string }> {
   const token = await vaultSecret(TENANT_TOKEN_KEY);
   if (!token) return { ok: false, error: "sin token de cajas" };
-  const box = (await listBoxes(token)).find((b) => b.name === SOURCE.rooms);
-  if (!box) return { ok: false, error: `no encontré ${SOURCE.rooms}` };
+  const box = (await listBoxes(token)).find((b) => b.name === MAIN_ROOMS_BOX);
+  if (!box) return { ok: false, error: `no encontré ${MAIN_ROOMS_BOX}` };
   const sid = box.sandboxId;
   if (box.status !== "running")
     await api(token, "POST", `/v1/sandbox/${sid}/resume`, undefined, 60_000);
