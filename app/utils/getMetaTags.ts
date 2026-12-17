@@ -26,7 +26,9 @@ export type GetBasicMetaTagsPros = {
 };
 
 function inferImageMime(url: string): string {
-  const lower = url.split("?")[0].toLowerCase();
+  // `/api/wall-image?key=…jpg`: la extensión viene en la llave, no en la ruta.
+  const full = url.split("#")[0].toLowerCase();
+  const lower = /\.(jpe?g|webp|gif|svg|png)$/.test(full) ? full : url.split("?")[0].toLowerCase();
   if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
   if (lower.endsWith(".webp")) return "image/webp";
   if (lower.endsWith(".gif")) return "image/gif";

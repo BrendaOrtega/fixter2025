@@ -238,11 +238,15 @@ export async function emailCoverUrl(imageKey?: string | null) {
 }
 
 /** La descripción del evento en párrafos: una línea en blanco separa uno de otro. */
-const paragraphs = (text?: string | null) =>
+export const descriptionParagraphs = (text?: string | null) =>
   (text ?? "")
     .split(/\n\s*\n/)
-    .filter((p) => p.trim())
-    .map((p) => `<p style="margin:0 0 16px 0;">${escapeHtml(p.trim())}</p>`)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+const paragraphs = (text?: string | null) =>
+  descriptionParagraphs(text)
+    .map((p) => `<p style="margin:0 0 16px 0;">${escapeHtml(p)}</p>`)
     .join("");
 
 export function reminderEmail(

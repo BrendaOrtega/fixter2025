@@ -1,5 +1,6 @@
 import { CalendarIllustration } from "./CalendarIllustration";
 import { RsvpControl, DateTile, EnterCallButton, HostRecControl, describeCall, useNow } from "./call";
+import { CopyInviteLink } from "./CopyInviteLink";
 import { EventMedia } from "./EventMedia";
 import { EmptyNote, SectionHead, Wrap, btn, btnGhost, card } from "./ui";
 import type { ClubData } from "./types";
@@ -58,6 +59,7 @@ export function EventsView({ data }: { data: ClubData }) {
               <a href={`/comunidad/${community.slug}/evento/${event.id}.ics`} className={btnGhost}>
                 Agregar a mi calendario
               </a>
+              {canMod && <CopyInviteLink slug={community.slug} eventId={event.id} />}
               <HostRecControl rec={data.rec} show={canMod} />
               <EnterCallButton event={event} host={canMod} />
             </div>

@@ -10,6 +10,7 @@ import { Switch } from "~/components/common/Switch";
 import { ClubVideo } from "~/components/community/ClubVideo";
 import { CalendarIllustration } from "~/components/community/v2/CalendarIllustration";
 import { EventMedia, isVideoUrl } from "~/components/community/v2/EventMedia";
+import { CopyInviteLink } from "~/components/community/v2/CopyInviteLink";
 import { ClubShell } from "~/components/community/v2/ClubShell";
 import { SectionHead, Wrap, btn, btnGhost, card as panel, textLink } from "~/components/community/v2/ui";
 import type { View } from "~/components/community/v2/types";
@@ -532,6 +533,7 @@ function Calendar({ events, slug }: { events: EventView[]; slug: string }) {
           </div>
           <div className="flex items-center gap-1">
             <a href={`/comunidad/${slug}/evento/${e.id}.ics`} className={iconBtn} title="Agregar al calendario (.ics)" aria-label="Agregar al calendario"><CalendarPlus size={16} /></a>
+            <CopyInviteLink slug={slug} eventId={e.id} variant="icon" className={iconBtn} />
             <button type="button" onClick={() => setEditing(e.id)} className={iconBtn} title="Editar evento" aria-label="Editar evento"><Pencil size={16} /></button>
             <Form method="post" onSubmit={(ev) => { if (!confirm(`¿Borrar «${e.title}»?`)) ev.preventDefault(); }}>
               <input type="hidden" name="id" value={e.id} />

@@ -41,6 +41,7 @@ export default [
   route("comunidad/:slug/actividad", "routes/comunidad.$slug.actividad.ts"), // latidos de actividad: grabaciones vistas y asistencia a la llamada (recurso, sin UI)
   route("comunidad/:slug/quiz/lanzar", "routes/comunidad.$slug.quiz-lanzar.tsx"), // lanzar un quiz fuera de una llamada
   route("comunidad/:slug/evento/:file", "routes/comunidad.$slug.evento.$file.ts"), // .ics de un evento
+  route("comunidad/:slug/invitacion/:eventId", "routes/comunidad.$slug.invitacion.$eventId.tsx"), // invitación pública a un evento (para WhatsApp y redes)
   // Videopodcasts (2-dic-2026): hosting propio tipo Omny/Acast con feed RSS en video. Cada show vive
   // dentro de su comunidad; `/podcast` es el directorio público y sus URLs viejas responden 301.
   ...prefix("comunidad/:slug/podcast", [
