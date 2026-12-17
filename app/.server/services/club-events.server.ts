@@ -237,6 +237,14 @@ export async function emailCoverUrl(imageKey?: string | null) {
   return null;
 }
 
+/** La descripción del evento en párrafos: una línea en blanco separa uno de otro. */
+const paragraphs = (text?: string | null) =>
+  (text ?? "")
+    .split(/\n\s*\n/)
+    .filter((p) => p.trim())
+    .map((p) => `<p style="margin:0 0 16px 0;">${escapeHtml(p.trim())}</p>`)
+    .join("");
+
 export function reminderEmail(
   o: Pick<Occurrence, "id" | "title" | "description" | "startsAt">,
   kind: ReminderKind,
@@ -253,7 +261,7 @@ export function reminderEmail(
     <h1 style="margin:0 0 12px 0;font-size:22px;">${name ? `${escapeHtml(name)}, ` : ""}${name ? heading.charAt(0).toLowerCase() + heading.slice(1) : heading}</h1>
     <p style="margin:0 0 8px 0;"><strong>${escapeHtml(o.title)}</strong></p>
     <p style="margin:0 0 16px 0;">${escapeHtml(whenText(o.startsAt))} (hora de CDMX).</p>
-    ${o.description ? `<p style="margin:0 0 16px 0;">${escapeHtml(o.description)}</p>` : ""}
+    ${paragraphs(o.description)}
     <div style="text-align:center;margin:24px 0;">${emailButton(kind === "1h" ? "Ir a la llamada" : "Ver en el club", url)}</div>
     <p style="margin:0;font-size:13px;">El botón para entrar se enciende 15 minutos antes. <a href="${ics}">Agregar a mi calendario</a>.</p>`;
   return {
