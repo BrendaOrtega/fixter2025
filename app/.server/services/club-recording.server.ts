@@ -41,7 +41,7 @@ import { buildHlsProxyUrl } from "~/.server/hls";
 import { clubCallRoom } from "~/.server/services/club-call.server";
 import { boxDeleteRecording, recordingCall } from "~/.server/services/club-call-box.server";
 import { boxForRoom } from "~/.server/services/call-room-boxes.server";
-import { endFacebookLive, prepareBroadcasts, signLiveEnvelope } from "~/.server/services/club-live.server";
+import { discardPrepared, endFacebookLive, prepareBroadcasts, signLiveEnvelope, type Prepared } from "~/.server/services/club-live.server";
 import { loadTransmitters, startOnTransmitter, stopOnTransmitter, transmitterRoomState } from "~/.server/services/live-transmitters.server";
 import { salasCallsEnabled, salasMeta } from "~/.server/services/salas.server";
 import { getSetting } from "~/.server/config/settings.server";
@@ -120,11 +120,22 @@ export async function storageUsedMinutes(communityId: string): Promise<number> {
  * Arranca (o confirma) la grabación de la sala del día y deja su fila `recording` con el archivo
  * de la caja. Si ya se estaba grabando, gs devuelve el mismo archivo y no se duplica la fila.
  */
-export async function startRecording(
+type StartOpts = { live?: boolean; event?: { id: string; startsAt: Date } | null; description?: string; lang?: "es" | "en" };
+
+export async function startRecording(community: { id: string }, title: string, room = clubCallRoom(), opts: StartOpts = {}) {
+  // Si se crearon los en vivo y al final no se arrancó, se deshacen: nada de videos vacíos (17-dic-2026).
+  const prepared: { p: Prepared | null } = { p: null };
+  const res = await startRecordingInner(community, title, room, opts, prepared);
+  if (!res.ok && prepared.p) await discardPrepared(community.id, prepared.p);
+  return res;
+}
+
+async function startRecordingInner(
   community: { id: string },
   title: string,
-  room = clubCallRoom(),
-  opts: { live?: boolean; event?: { id: string; startsAt: Date } | null; description?: string; lang?: "es" | "en" } = {}
+  room: string,
+  opts: StartOpts,
+  prepared: { p: Prepared | null },
 ) {
   // `live`: además de grabar, sale a los destinos de la comunidad. Aquí se crea el evento en
   // YouTube y su URL de ingesta viaja a la caja en un sobre firmado; la caja le suma los destinos
@@ -201,6 +212,7 @@ export async function startRecording(
   };
   if (opts.live && (secret || salas) && !already) {
     const p = await prepareBroadcasts(community.id, { title, description: opts.description });
+    prepared.p = p;
     const height = plan?.height;
     const maxMinutes = trial ? trial.minutesLeft : liveCapMinutes(plan?.id ?? null, space?.livePeriodEnd ?? null);
     const urls = p.targets.map((t) => t.url);

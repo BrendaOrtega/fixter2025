@@ -175,8 +175,29 @@ async function call(tx: Transmitter, path: string, payload: unknown | undefined,
   }
 }
 
+// Un transmisor dormido despierta con la primera petición, pero tarda unos segundos en escuchar:
+// mientras, el router contesta 502 «upstream unreachable» (17-dic: así falló un «Grabar»).
+const WAKE_MS = process.env.VITEST ? 30 : 45_000;
+const WAKE_POLL_MS = process.env.VITEST ? 5 : 1_500;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Espera a que el transmisor conteste `/health`. `false` si no despertó a tiempo. */
+async function waitAwake(tx: Transmitter): Promise<boolean> {
+  const until = Date.now() + WAKE_MS;
+  while (Date.now() < until) {
+    const ok = await fetch(`${tx.url}/health`, { cache: "no-store", signal: AbortSignal.timeout(5_000) })
+      .then((r) => r.ok)
+      .catch(() => false);
+    if (ok) return true;
+    await sleep(WAKE_POLL_MS);
+  }
+  return false;
+}
+const wakeStatus = (status: number) => status === 502 || status === 503 || status === 504;
+
 const stateOf = async (tx: Transmitter): Promise<TxState | null> => {
-  const r = await call(tx, "/rec/state", undefined, STATE_TIMEOUT_MS);
+  let r = await call(tx, "/rec/state", undefined, STATE_TIMEOUT_MS);
+  // Despertando: se espera a que escuche y se pregunta otra vez.
+  if (!r.ok && wakeStatus(r.status) && (await waitAwake(tx))) r = await call(tx, "/rec/state", undefined, STATE_TIMEOUT_MS);
   return r.ok ? (r.json as TxState) : null;
 };
 
@@ -278,10 +299,17 @@ async function startOnce(req: TxRequest, list?: Transmitter[]): Promise<TxStart>
     // Sin destinos (sólo grabar) no hay sobre: la caja graba a 1080p sin salir al aire.
     const live = req.urls.length > 0;
     const liveEnvelope = live ? signLiveEnvelope({ room: txRoom, urls: req.urls, ...(req.height ? { height: req.height } : {}), ...(req.maxMinutes ? { maxMinutes: req.maxMinutes } : {}) }, tx.secret) : undefined;
-    const r = await call(tx, "/admin/recording/start", {
+    const startBody = {
       room: txRoom, live, ...(liveEnvelope ? { liveEnvelope } : {}), title: req.title.trim().slice(0, 120),
       ...(req.lang === "en" ? { lang: "en" } : {}), ...(req.upload ? { upload: { prefix: req.upload.prefix } } : {}), remote: { ws, token },
-    }, START_TIMEOUT_MS);
+    };
+    let r = await call(tx, "/admin/recording/start", startBody, START_TIMEOUT_MS);
+    // Si el transmisor se estaba despertando (502/503/504), se espera a que escuche y se reintenta.
+    for (let i = 0; i < 3 && !r.ok && wakeStatus(r.status); i++) {
+      console.log(`[en-vivo] el transmisor ${tx.url} se está despertando; reintento el arranque (${i + 1}/3)`);
+      await waitAwake(tx);
+      r = await call(tx, "/admin/recording/start", startBody, START_TIMEOUT_MS);
+    }
     const st = r.json as TxState | null;
     // Un transmisor viejo ignora `upload` y grabaría un MP4 que nadie sube: si no dice el prefijo, se para y se descarta.
     const uploadOk = !req.upload || (st as { upload?: { prefix?: string } } | null)?.upload?.prefix === req.upload.prefix;

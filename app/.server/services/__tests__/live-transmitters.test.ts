@@ -199,3 +199,25 @@ describe("modo salas (CLUB_CALLS=salas)", () => {
     expect(boxPost).not.toHaveBeenCalled();
   });
 });
+
+describe("transmisor que se está despertando (17-dic-2026)", () => {
+  it("si el arranque contesta 502 mientras despierta, espera a /health y reintenta", async () => {
+    let starts = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const u = new URL(url);
+      const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+      if (u.pathname === "/rec/state") return json({ recording: false, cpus: 8 });
+      if (u.pathname === "/health") return new Response("ok");
+      if (u.pathname === "/admin/recording/start") {
+        starts++;
+        if (starts === 1) return json({ error: "upstream unreachable" }, 502);
+        const body = JSON.parse(String(init?.body));
+        return json({ recording: true, room: body.room, id: "rec1", startedAt: "2026-12-17T20:00:00.000Z" });
+      }
+      return json({ ok: true });
+    }));
+    const r = await startOnTransmitter({ room: "fx-uno", title: "t", urls: [] }, [A]);
+    expect(r.ok).toBe(true);
+    expect(starts).toBe(2);
+  });
+});

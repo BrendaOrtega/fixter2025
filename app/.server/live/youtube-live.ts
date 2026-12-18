@@ -104,3 +104,23 @@ export async function createBroadcast(
   await call(f, token, "POST", `/liveBroadcasts/bind?part=id,contentDetails&id=${encodeURIComponent(b.id)}&streamId=${encodeURIComponent(o.streamId)}`);
   return { broadcastId: b.id, watchUrl: `https://www.youtube.com/watch?v=${b.id}` };
 }
+
+/** Borra un broadcast que no salió al aire. `true` si YouTube lo confirmó (o ya no existía). */
+export async function deleteBroadcast(f: Fetch, token: string, id: string): Promise<boolean> {
+  const r = await f(`${API}/liveBroadcasts?id=${encodeURIComponent(id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+  return r.ok || r.status === 404;
+}
+
+/**
+ * Broadcasts amarrados a este stream que nunca salieron al aire (`created`/`ready`). Cada «Grabar»
+ * con «En vivo» crea uno y todos comparten el stream: uno viejo pendiente se queda con la señal y el
+ * que se anunció se queda en «Esperando» (17-dic-2026).
+ */
+export async function pendingBroadcasts(f: Fetch, token: string, streamId: string): Promise<string[]> {
+  const j = await call<{ items?: { id: string; status?: { lifeCycleStatus?: string }; contentDetails?: { boundStreamId?: string } }[] }>(
+    f, token, "GET", "/liveBroadcasts?part=id,status,contentDetails&broadcastStatus=upcoming&maxResults=50",
+  );
+  return (j.items ?? [])
+    .filter((b) => b.contentDetails?.boundStreamId === streamId && ["created", "ready"].includes(b.status?.lifeCycleStatus ?? ""))
+    .map((b) => b.id);
+}

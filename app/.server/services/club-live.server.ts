@@ -17,7 +17,7 @@
 import crypto from "node:crypto";
 import { db } from "~/.server/db";
 import { decryptSecret, encryptSecret, signingKey, vaultIsConfigured } from "~/.server/live/secret-vault.server";
-import { YouTubeLiveError, createBroadcast, ensureStream, liveEnabled, myChannel, type Privacy } from "~/.server/live/youtube-live";
+import { YouTubeLiveError, createBroadcast, deleteBroadcast, ensureStream, liveEnabled, myChannel, pendingBroadcasts, type Privacy } from "~/.server/live/youtube-live";
 import { createLiveVideo, endLiveVideo, listPages } from "~/.server/live/facebook-live";
 import type { Lang } from "~/lib/lang";
 import { isLiveSlug } from "~/lib/live-slug";
@@ -379,6 +379,11 @@ export async function prepareBroadcasts(communityId: string, post: LivePost | st
           const privacy: Privacy = community?.livePlan === "prueba" ? "unlisted" : community?.livePlan
             ? (isPrivacy(row.privacy) ? row.privacy : "public")
             : community?.unlisted ? "unlisted" : "public";
+          // Los pendientes de intentos anteriores se borran: si no, uno de ellos se queda con la señal.
+          for (const id of await pendingBroadcasts(fetch, access, s.streamId).catch(() => [] as string[])) {
+            await deleteBroadcast(fetch, access, id).catch(() => false);
+            console.log(`[club-live] borré el broadcast pendiente ${id} antes de crear el nuevo`);
+          }
           const b = await createBroadcast(fetch, access, { title, description, privacy, streamId: s.streamId });
           out.targets.push({ name: "YouTube", url: s.rtmpUrl });
           out.watchUrls.push(b.watchUrl);
@@ -407,6 +412,30 @@ export async function prepareBroadcasts(communityId: string, post: LivePost | st
     }),
   );
   return out;
+}
+
+/**
+ * Deshace lo que creó `prepareBroadcasts` cuando al final no se pudo salir al aire (el transmisor no
+ * arrancó): borra el broadcast de YouTube y termina el en vivo de Facebook, para que no queden videos
+ * vacíos «Esperando…» ni ligas que nunca transmiten. Nunca lanza.
+ */
+export async function discardPrepared(communityId: string, p: Prepared): Promise<void> {
+  if (!p.watchUrls.length) return;
+  const rows = await db.streamDestination.findMany({ where: { communityId, provider: { in: ["youtube", "facebook"] }, lastWatchUrl: { in: p.watchUrls } } }).catch(() => []);
+  for (const row of rows) {
+    try {
+      if (row.provider === "youtube") {
+        const id = /[?&]v=([\w-]+)/.exec(row.lastWatchUrl ?? "")?.[1];
+        if (id) await deleteBroadcast(fetch, await googleAccessToken(row.id, decryptSecret(row.tokenEnc)), id);
+      } else {
+        await endFacebookLive(communityId);
+      }
+      await db.streamDestination.update({ where: { id: row.id }, data: { lastWatchUrl: null } });
+      console.log(`[club-live] no salió al aire: deshice el en vivo de ${row.provider}`);
+    } catch (e) {
+      console.error(`[club-live] no pude deshacer el en vivo de ${row.provider}`, e instanceof Error ? e.message : e);
+    }
+  }
 }
 
 /**
