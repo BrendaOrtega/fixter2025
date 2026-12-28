@@ -1,5 +1,5 @@
 ---
-title: "La base estaba sana: request.signal dejó de avisar y los sondeos siguieron vivos"
+title: "Tu servidor puede seguir trabajando para pestañas que ya se cerraron"
 slug: request-signal-recolector-de-basura-sse
 mainTag: node
 tags: [node, react-router, javascript, performance, tutorial]

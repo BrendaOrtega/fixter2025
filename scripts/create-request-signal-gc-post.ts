@@ -13,7 +13,7 @@ const body = raw.replace(/^---[\s\S]*?---\s*/, "").trim();
 const cover = "https://www.fixtergeek.com/covers/sondeos-huerfanos-cover.png";
 
 const data = {
-  title: "La base estaba sana: request.signal dejó de avisar y los sondeos siguieron vivos",
+  title: "Tu servidor puede seguir trabajando para pestañas que ya se cerraron",
   slug: "request-signal-recolector-de-basura-sse",
   body,
   contentFormat: "markdown",
