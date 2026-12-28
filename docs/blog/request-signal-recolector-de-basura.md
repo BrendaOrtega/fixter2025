@@ -294,7 +294,7 @@ Preparamos la actualización y la detuvimos antes de producción, por la caída 
 
 Pusimos una vida máxima al canal: 10 minutos, o 30 si hay trabajo activo. Al cumplirse, el servidor cierra y el cliente se reconecta. También agregamos `cancel()` donde faltaba. En 7.14.0 el adaptador no lo llama cuando el cliente se va, así que hoy el límite lo pone el reloj; `cancel()` queda listo para cuando actualicemos.
 
-Al escribir esto, ese cambio se está desplegando y todavía no tenemos su medición en producción. La reproducción explica por qué los bucles sobreviven, y el número de bucles contra conexiones coincide con ella. Todavía no sabemos por qué cada consulta le costaba tanto a la base.
+El cambio es del mismo 28 de diciembre y todavía no tenemos una medición larga en producción. La reproducción explica por qué los bucles sobreviven, y el número de bucles contra conexiones coincide con ella. Todavía no sabemos por qué cada consulta le costaba tanto a la base.
 
 En el [canal de YouTube](https://www.youtube.com/@fixtergeek) hay más sesiones donde construimos y depuramos apps como esta.
 
