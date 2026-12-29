@@ -270,10 +270,7 @@ export default function Route({}: Route.ComponentProps) {
             9. Datos de usuarios de Google y de YouTube
           </h3>
           <p className="mt-6">
-            FixterGeek usa los servicios de Google sólo en dos casos: cuando
-            inicias sesión con tu cuenta de Google y cuando el anfitrión de una
-            comunidad conecta su canal para transmitir sus llamadas en vivo
-            (Servicios de API de YouTube).
+            FixterGeek usa los servicios de Google sólo en tres casos: cuando inicias sesión con tu cuenta de Google, cuando el anfitrión de una comunidad conecta su canal para transmitir sus llamadas en vivo y cuando conectas tu canal desde Yivi (video.ghosty.studio, nuestro editor de video) para publicar ahí los videos que haces (Servicios de API de YouTube).
           </p>
           <p className="mt-6">
             <strong>Qué datos recibimos.</strong> Al iniciar sesión con Google:
@@ -281,18 +278,15 @@ export default function Route({}: Route.ComponentProps) {
             YouTube (permiso{" "}
             <code>https://www.googleapis.com/auth/youtube</code>): el nombre y
             el identificador del canal, si el canal tiene habilitada la
-            transmisión en vivo, y un token de acceso que se guarda cifrado. No leemos ni guardamos tus videos, comentarios,
-            suscriptores, listas ni estadísticas.
+            transmisión en vivo, y un token de acceso que se guarda cifrado. De lo que publicas desde Yivi guardamos sólo el identificador del video que subimos y su estado (publicado, programado o cancelado). No leemos tus demás videos, comentarios, suscriptores, listas ni estadísticas.
           </p>
           <p className="mt-6">
             <strong>Para qué los usamos.</strong> El nombre, el correo y la
             foto identifican tu cuenta de FixterGeek. El permiso de YouTube se
-            usa únicamente para crear en tu canal la transmisión en vivo que tú
-            inicias desde el panel de tu comunidad, y para mostrarte el nombre
-            del canal conectado y la liga de esa transmisión.
+            usa únicamente para crear en tu canal la transmisión en vivo que tú inicias desde el panel de tu comunidad; para subir o programar el video que tú eliges y confirmas en Yivi, y borrarlo si cancelas su programación; y para mostrarte el nombre del canal conectado y la liga de lo que publicaste.
           </p>
           <p className="mt-6">
-            <strong>Con quién los compartimos.</strong> Con nadie. Los datos de
+            <strong>Con quién los compartimos.</strong> Con nadie fuera de nuestros propios productos: si conectas tu canal desde Yivi, Yivi recibe el nombre y el identificador del canal y la liga y el estado de tu video, para mostrártelos; el token nunca sale de FixterGeek. Los datos de
             usuarios de Google no se venden, no se transfieren ni se divulgan a
             terceros, no se usan para publicidad y no se usan para entrenar
             modelos de inteligencia artificial. Sólo los tratan, por cuenta
@@ -305,8 +299,7 @@ export default function Route({}: Route.ComponentProps) {
           <p className="mt-6">
             <strong>Cuánto tiempo los conservamos y cómo se borran.</strong> El
             token del canal se conserva cifrado sólo mientras el canal siga
-            conectado. Al dar «Desconectar» en el panel (pestaña
-            «Transmisión»), el token se borra de nuestra base de datos y se
+            conectado. Al dar «Desconectar» en el panel (pestaña «Transmisión») o en la hoja «Publicar» de Yivi, el token se borra de nuestra base de datos y se
             revoca en Google en ese mismo momento. También puedes retirar el
             permiso desde{" "}
             <a className="underline" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">
@@ -327,8 +320,7 @@ export default function Route({}: Route.ComponentProps) {
             <a className="underline" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">
               Política de Datos de Usuario de los Servicios de API de Google
             </a>
-            , incluidos los requisitos de uso limitado. La función de
-            transmisión usa los Servicios de API de YouTube: al usarla aceptas
+            , incluidos los requisitos de uso limitado. Transmitir y publicar videos usan los Servicios de API de YouTube: al usarlos aceptas
             las{" "}
             <a className="underline" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">
               Condiciones del Servicio de YouTube
@@ -346,28 +338,22 @@ export default function Route({}: Route.ComponentProps) {
             Google and YouTube user data (English)
           </h3>
           <p className="mt-6">
-            FixterGeek uses Google services in two cases only: when you sign in
-            with your Google account, and when the host of a community connects
-            their channel to live stream their calls (YouTube API Services).
+            FixterGeek uses Google services in three cases only: when you sign in with your Google account, when the host of a community connects their channel to live stream their calls, and when you connect your channel from Yivi (video.ghosty.studio, our video editor) to publish the videos you make there (YouTube API Services).
           </p>
           <p className="mt-6">
             <strong>Data we access.</strong> When you sign in with Google: your
             name, email address and profile picture. When you connect a YouTube
             channel (scope <code>https://www.googleapis.com/auth/youtube</code>
             ): the channel name and channel ID, whether live streaming is enabled
-            on the channel, and an access token that is stored encrypted. We do not read or store your videos, comments,
-            subscribers, playlists or analytics.
+            on the channel, and an access token that is stored encrypted. For videos you publish from Yivi we store only the ID of the video we uploaded and its status (published, scheduled or canceled). We do not read your other videos, comments, subscribers, playlists or analytics.
           </p>
           <p className="mt-6">
             <strong>How we use it.</strong> Your name, email and picture
             identify your FixterGeek account. The YouTube permission is used
-            only to create, on your channel, the live broadcast that you start
-            from your community dashboard, and to show you the name of the
-            connected channel and the link to that broadcast.
+            only to create, on your channel, the live broadcast that you start from your community dashboard; to upload or schedule the video that you choose and confirm in Yivi, and to delete it if you cancel its schedule; and to show you the name of the connected channel and the link to what you published.
           </p>
           <p className="mt-6">
-            <strong>Data sharing, transfer and disclosure.</strong> We do not
-            share Google user data with anyone. Google user data is not sold,
+            <strong>Data sharing, transfer and disclosure.</strong> We do not share Google user data with anyone outside our own products: if you connect your channel from Yivi, Yivi receives the channel name and ID and the link and status of your video, so it can show them to you; the token never leaves FixterGeek. Google user data is not sold,
             not transferred and not disclosed to third parties, is not used for
             advertising, and is not used to train artificial intelligence
             models. It is processed only by the infrastructure providers that
@@ -379,8 +365,7 @@ export default function Route({}: Route.ComponentProps) {
           <p className="mt-6">
             <strong>Data retention and deletion.</strong> The channel token is
             kept, encrypted, only while the channel remains connected. When you
-            click “Desconectar” (Disconnect) in the dashboard (“Transmisión”
-            tab), the token is deleted from our database and revoked at Google
+            click “Desconectar” (Disconnect) in the dashboard (“Transmisión” tab) or in Yivi’s publish sheet, the token is deleted from our database and revoked at Google
             immediately. You can also remove the permission at{" "}
             <a className="underline" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">
               myaccount.google.com/permissions
@@ -400,8 +385,7 @@ export default function Route({}: Route.ComponentProps) {
             <a className="underline" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">
               Google API Services User Data Policy
             </a>
-            , including the Limited Use requirements. The live streaming
-            feature uses YouTube API Services: by using it you agree to the{" "}
+            , including the Limited Use requirements. Live streaming and video publishing use YouTube API Services: by using them you agree to the{" "}
             <a className="underline" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">
               YouTube Terms of Service
             </a>

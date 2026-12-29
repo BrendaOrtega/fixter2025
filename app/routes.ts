@@ -67,6 +67,7 @@ export default [
   route("audio-demo", "routes/audio-demo.tsx"),
   route("excalidraw-demo", "routes/excalidraw-demo.tsx"),
   route("api/excalidraw-scene", "routes/api.excalidraw-scene.ts"),
+  route("api/partners/youtube", "routes/api.partners.youtube.ts"), // Yivi publica en YouTube (firmado por Studio)
   route("integraciones", "routes/integraciones.tsx"),
   route("aviso-de-privacidad", "routes/aviso.tsx"),
   route("terminos-y-condiciones", "routes/terms.tsx"),

@@ -1794,3 +1794,42 @@ model VaultSecret {
   updatedBy  String?
   updatedAt DateTime @updatedAt
 }
+
+/// Canales de YouTube de quienes publican desde Yivi (`yivi-youtube.server.ts`). id = `<cuenta de Studio>:<canal>`.
+model YiviChannel {
+  id        String   @id @map("_id")
+  owner     String
+  channelId String
+  name      String
+  /// Refresh token cifrado (`STREAM_KEYS_MASTER`). Nunca sale de FixterGeek.
+  tokenEnc  Bytes
+  /// Google ya no lo acepta: hay que volver a conectar.
+  lost      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([owner])
+}
+
+/// Un canal recién autorizado, en espera de que la persona lo confirme desde su sesión de Yivi (15 min).
+model YiviConnect {
+  id        String   @id @map("_id")
+  owner     String
+  channelId String
+  name      String
+  tokenEnc  Bytes
+  expiresAt DateTime
+}
+
+/// Cada video subido desde Yivi. El id lo pone Studio: el mismo pedido dos veces es un solo video.
+model YiviPost {
+  id        String   @id @map("_id")
+  owner     String
+  channelId String
+  /// sending | published | scheduled | failed | unknown | canceled
+  state     String
+  videoId   String?
+  privacy   String?
+  error     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

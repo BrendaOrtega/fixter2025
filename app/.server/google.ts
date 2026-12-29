@@ -4,6 +4,7 @@ import { commitSession, getSession } from "~/sessions";
 import { redirect } from "react-router";
 import { createAndWelcomeUser } from "./dbGetters";
 import { finishYouTube, isLiveState } from "./services/club-live.server";
+import { finishYivi, isYiviState } from "./services/yivi-youtube.server";
 
 type GoogleUserData = {
   id: string;
@@ -29,6 +30,12 @@ export const googleHandler = async (request: Request, nextURL: string) => {
       sessionEmail: (await getSession(request.headers.get("Cookie"))).get("email") ?? null,
     });
     return redirect(back ?? "/comunidad");
+  }
+
+  // Conectar un canal para publicar desde Yivi: tampoco abre sesión aquí; regresa a video.ghosty.studio.
+  if (isYiviState(searchParams.get("state"))) {
+    const back = await finishYivi({ code: searchParams.get("code"), state: searchParams.get("state"), error: searchParams.get("error") });
+    return redirect(back ?? "https://video.ghosty.studio/");
   }
 
   // Handle Google OAuth callback
