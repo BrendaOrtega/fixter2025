@@ -11,7 +11,7 @@ export const meta = () => [
 export const action = async ({ request }: ActionFunctionArgs) => {
   const form = await request.formData();
   if (!(await isTesterCode(form.get("code")))) {
-    return data({ error: "Ese código no es válido. Cópialo completo, con sus guiones." }, { status: 403 });
+    return data({ error: "Ese código no es válido. Revisa cómo lo escribiste." }, { status: 403 });
   }
   const url = await testerInstallerUrl().catch((e) => {
     console.error("[geekstudio] testers:", e instanceof Error ? e.message : e);
@@ -41,9 +41,8 @@ export default function GeekStudioTesters() {
           name="code"
           required
           autoComplete="off"
-          autoCapitalize="characters"
+          autoCapitalize="none"
           spellCheck={false}
-          placeholder="TEST-XXXX-XXXX"
           aria-invalid={!!error}
           aria-describedby={error ? "code-error" : undefined}
           className="h-12 rounded-xl border border-[#2C3944] bg-[#141B20] px-4 text-[#F2F5F4] placeholder:text-[#7C8A8E] focus:border-brand-500 focus:ring-brand-500"
