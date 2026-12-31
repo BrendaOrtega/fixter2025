@@ -41,14 +41,8 @@ export function cleanDescription(s: string): string {
 /** Hasta qué byte tiene ya YouTube («bytes=0-524287» → 524288); 0 si nada. */
 export const received = (range: string | null) => { const m = /bytes=0-(\d+)/.exec(range ?? ""); return m ? Number(m[1]) + 1 : 0; };
 
-export async function uploadVideo(f: typeof fetch, token: string, v: Upload, o: { wait?: (ms: number) => Promise<void>; beat?: (sent: number, total: number) => void } = {}): Promise<{ id: string; privacy: string }> {
-  const wait = o.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  // El tamaño sale del propio archivo: un GET de un byte, porque una liga firmada no siempre deja HEAD
-  const probe = await f(v.url, { headers: { range: "bytes=0-0" }, signal: AbortSignal.timeout(20_000) });
-  const total = Number(/\/(\d+)$/.exec(probe.headers.get("content-range") ?? "")?.[1]);
-  await probe.arrayBuffer().catch(() => null);
-  if (probe.status !== 206 || !total) throw new YouTubeUploadError("No pude leer el video.");
-  if (total > MAX_BYTES) throw new YouTubeUploadError("El video pesa demasiado para subirlo.");
+/** Abre una subida reanudable y regresa su dirección. Quien la tenga sólo puede mandar ESTE video: no lleva el token. */
+export async function openUpload(f: typeof fetch, token: string, v: Omit<Upload, "url">, total: number): Promise<string> {
   const start = await f(UPLOAD, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json; charset=UTF-8", "x-upload-content-type": "video/mp4", "x-upload-content-length": String(total) },
@@ -60,6 +54,18 @@ export async function uploadVideo(f: typeof fetch, token: string, v: Upload, o: 
   });
   const to = start.headers.get("location");
   if (!start.ok || !to) throw await fail(start);
+  return to;
+}
+
+export async function uploadVideo(f: typeof fetch, token: string, v: Upload, o: { wait?: (ms: number) => Promise<void>; beat?: (sent: number, total: number) => void } = {}): Promise<{ id: string; privacy: string }> {
+  const wait = o.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  // El tamaño sale del propio archivo: un GET de un byte, porque una liga firmada no siempre deja HEAD
+  const probe = await f(v.url, { headers: { range: "bytes=0-0" }, signal: AbortSignal.timeout(20_000) });
+  const total = Number(/\/(\d+)$/.exec(probe.headers.get("content-range") ?? "")?.[1]);
+  await probe.arrayBuffer().catch(() => null);
+  if (probe.status !== 206 || !total) throw new YouTubeUploadError("No pude leer el video.");
+  if (total > MAX_BYTES) throw new YouTubeUploadError("El video pesa demasiado para subirlo.");
+  const to = await openUpload(f, token, v, total);
   let sent = 0, misses = 0, ask = false;
   for (;;) {
     try {

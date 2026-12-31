@@ -53,8 +53,8 @@ export function safeReturn(raw: unknown): string | null {
   try { const u = new URL(String(raw)); return u.protocol === "https:" && u.hostname === "video.ghosty.studio" ? u.toString() : null; } catch { return null; }
 }
 
-function connect(owner: string, returnTo: unknown, lang: unknown): string {
-  const to = safeReturn(returnTo);
+/** `to` va firmado en el `state`: quien llama ya comprobó que es de la casa. */
+export function connect(owner: string, to: string | null, lang?: unknown): string {
   if (!to) throw new YiviError("regreso inválido");
   if (!youtubeConfigured()) throw new YiviError("YouTube no está configurado", 503);
   return `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
@@ -87,7 +87,7 @@ export async function finishYivi(o: { code: string | null; state: string | null;
   }
 }
 
-async function confirm(owner: string, pass: unknown) {
+export async function confirm(owner: string, pass: unknown) {
   const p = typeof pass === "string" ? await db.yiviConnect.findUnique({ where: { id: pass } }) : null;
   // El pase de otra cuenta no se gasta: sólo no vale aquí
   if (!p || p.owner !== owner || p.expiresAt < new Date()) throw new YiviError("Esa conexión ya caducó. Conéctalo otra vez.", 410, "caduco");
@@ -97,9 +97,9 @@ async function confirm(owner: string, pass: unknown) {
   return { id: p.channelId, name: p.name };
 }
 
-const channels = async (owner: string) => (await db.yiviChannel.findMany({ where: { owner }, orderBy: { createdAt: "asc" } })).map((c) => ({ id: c.channelId, name: c.name, lost: c.lost }));
+export const channels = async (owner: string) => (await db.yiviChannel.findMany({ where: { owner }, orderBy: { createdAt: "asc" } })).map((c) => ({ id: c.channelId, name: c.name, lost: c.lost }));
 
-async function unlink(owner: string, channelId: string) {
+export async function unlink(owner: string, channelId: string) {
   const c = await db.yiviChannel.findUnique({ where: { id: `${owner}:${channelId}` } });
   if (!c) return;
   // Se borra aunque Google no conteste; se revoca si nadie más usa el mismo canal
@@ -107,7 +107,7 @@ async function unlink(owner: string, channelId: string) {
   if (!(await revokeGoogleToken(decryptSecret(c.tokenEnc)))) console.error("[yivi-youtube] Google no confirmó la revocación");
 }
 
-async function accessToken(owner: string, channelId: string): Promise<string> {
+export async function accessToken(owner: string, channelId: string): Promise<string> {
   const id = `${owner}:${channelId}`, c = await db.yiviChannel.findUnique({ where: { id } });
   if (!c) throw new YiviError("Ese canal ya no está conectado.", 404, "sin_canal");
   const r = await fetch(TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID as string, client_secret: process.env.GOOGLE_SECRET as string, grant_type: "refresh_token", refresh_token: decryptSecret(c.tokenEnc) }), signal: AbortSignal.timeout(15_000) });
@@ -157,7 +157,7 @@ export async function handleYivi(b: Body): Promise<unknown> {
   const owner = str(b.owner, 60);
   if (!/^[\w-]{10,60}$/.test(owner)) throw new YiviError("falta owner");
   switch (b.op) {
-    case "connect": return { url: connect(owner, b.returnTo, b.lang) };
+    case "connect": return { url: connect(owner, safeReturn(b.returnTo), b.lang) };
     case "confirm": return { channel: await confirm(owner, b.pass) };
     case "channels": return { channels: await channels(owner) };
     case "unlink": await unlink(owner, str(b.channel, 60)); return { ok: true };

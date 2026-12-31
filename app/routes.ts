@@ -235,6 +235,7 @@ export default [
     route("sequence-video", "routes/api/sequence-video.ts"),
     route("leadmagnets", "routes/api/leadmagnets.ts"),
     route("waitlist", "routes/api/waitlist.ts"),
+    route("geekstudio/publish", "routes/api/geekstudio.publish.ts"), // la app Geek Studio publica en YouTube y Facebook
     route("coach", "routes/api/coach.tsx"),
     route("coach/checkout", "routes/api/coach.checkout.tsx"),
     // route("clean", "routes/api/cleaun_up.tsx"), // dev only

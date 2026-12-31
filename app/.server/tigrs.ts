@@ -332,3 +332,18 @@ export const sweepClubRecordingOrphans = async (communityId: string, loadKeep: (
   if (orphans.length) console.log(`[tigris] residuos de grabación borrados en ${communityId}: ${n}/${orphans.length}`);
   return n;
 };
+
+// Los videos que Geek Studio manda a Facebook: Facebook los baja de una liga y después se borran.
+const GEEK_POSTS = PREFIX + "geekstudio/publicar/";
+export const geekPostFile = {
+  put: (id: string) => getSignedUrl(S3, new PutObjectCommand({ Bucket: process.env.BUCKET_NAME, Key: `${GEEK_POSTS}${id}.mp4` }), { expiresIn: 3600 }),
+  read: (id: string) => getSignedUrl(S3, new GetObjectCommand({ Bucket: process.env.BUCKET_NAME, Key: `${GEEK_POSTS}${id}.mp4` }), { expiresIn: 6 * 3600 }),
+  size: async (id: string) => (await S3.send(new HeadObjectCommand({ Bucket: process.env.BUCKET_NAME, Key: `${GEEK_POSTS}${id}.mp4` })).catch(() => null))?.ContentLength ?? 0,
+  /** Borra las copias de más de `hours` horas, sólo dentro de esa carpeta. */
+  sweep: async (hours = 12) => {
+    const list = await S3.send(new ListObjectsV2Command({ Bucket: process.env.BUCKET_NAME, Prefix: GEEK_POSTS }));
+    const old = (list.Contents ?? []).filter((o) => o.Key?.startsWith(GEEK_POSTS) && o.LastModified && Date.now() - +o.LastModified > hours * 3_600_000).map((o) => ({ Key: o.Key! }));
+    if (old.length) await S3.send(new DeleteObjectsCommand({ Bucket: process.env.BUCKET_NAME, Delete: { Objects: old, Quiet: true } }));
+    return old.length;
+  },
+};
