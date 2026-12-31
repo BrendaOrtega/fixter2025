@@ -5,7 +5,7 @@ import { getReadURL } from "~/.server/tigrs";
 
 const INSTALLER = "geekstudio/testers/oficial/GeekStudio-0.7.0.dmg";
 // El repo es público: aquí sólo va la huella (sal:scrypt). Para cambiar o retirar el código se cambia esta línea.
-const CODE_HASH = "9a03b2d0e65b63b2ba3156c1e409d78f:df7649bd0e2cff4cca18c659566d11dae0c9d3f7a850d0e160244c26e245d802";
+const CODE_HASH = "a5720a6f561df25671c6c33e9a1058b7:37abc44658b0efe1b3f16c50d309b1c2f82f2fc16fdd4a9a73f3448756135a9f";
 
 /** No distingue mayúsculas, espacios ni guiones. */
 export async function isTesterCode(text: unknown, stored = CODE_HASH): Promise<boolean> {
