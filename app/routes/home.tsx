@@ -20,7 +20,7 @@ import {
   type HomePodcast,
 } from "./home/club-sections";
 import { WebinarBar } from "~/components/common/WebinarBar";
-import { GrecHomeHero } from "~/components/grec/GrecBlocks";
+import { GeekStudioHomeHero } from "~/components/geekstudio/GeekStudioBlocks";
 import { LiveHomeSection } from "~/components/live/LiveBlocks";
 import { SoftwareFactoryBand } from "~/components/common/SoftwareFactoryBand";
 import { getUserOrNull } from "~/.server/dbGetters";
@@ -276,8 +276,8 @@ export default function Page({ loaderData }: Route.ComponentProps) {
           "regístrate en fixtergeek.com". Se quita sola cuando ya no hay webinar. */}
       <WebinarBar />
       {/* La home no se sustituye: cada lanzamiento entra como hero en la posición principal y lo demás baja.
-          Hero actual (31-dic-2026): GRec; su landing es `/grec`. */}
-      <GrecHomeHero />
+          Hero actual (31-dic-2026): Geek Studio; su landing es `/geekstudio`. */}
+      <GeekStudioHomeHero />
       {/* Transmisión a YouTube vendida sola (8-dic-2026), con cobro directo. No depende del club; el detalle largo vive en `/en-vivo`. */}
       <LiveHomeSection />
       {/* Pivote (10-nov-2026): el buscador de comunidades (como Skool) y luego la venta de la

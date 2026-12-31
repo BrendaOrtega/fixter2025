@@ -1,17 +1,17 @@
-// Piezas de GRec: la demostración del zoom, el formulario de pago y el marco de las pantallas chicas.
+// Piezas de Geek Studio: la demostración del zoom, el formulario de pago y el marco de las pantallas chicas.
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { Form, useNavigation } from "react-router";
-import { GREC_PRICE, mxn, type GrecPlan } from "~/lib/grec";
+import { GEEKSTUDIO_PRICE, mxn, type GeekStudioPlan } from "~/lib/geekstudio";
 
-export const grecCta =
+export const geekStudioCta =
   "inline-flex min-h-12 items-center justify-center rounded-full bg-brand-500 px-7 py-2 text-center text-[15px] font-semibold text-background transition hover:bg-brand-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:bg-[#232D33] disabled:text-[#7C8A8E]";
-export const grecCtaQuiet =
+export const geekStudioCtaQuiet =
   "inline-flex min-h-12 items-center justify-center rounded-full border border-brand-500/60 px-7 py-2 text-center text-[15px] font-semibold text-brand-500 transition hover:bg-brand-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500";
-export const grecLink = "text-brand-500 underline underline-offset-4 hover:text-brand-100";
+export const geekStudioLink = "text-brand-500 underline underline-offset-4 hover:text-brand-100";
 
 const ZOOM_MS = 2200;
 
-/** Dibujo de una ventana cualquiera: cada clic la acerca a ese punto, como hace GRec al grabar. */
+/** Dibujo de una ventana cualquiera: cada clic la acerca a ese punto, como hace Geek Studio al grabar. */
 export function ZoomDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
@@ -86,22 +86,22 @@ export function ZoomDemo() {
         </div>
       </div>
       <figcaption className="mt-3 text-sm text-[#9AA7AA]">
-        Haz clic en cualquier parte de la ventana. GRec pone ese mismo acercamiento en tu video.
+        Haz clic en cualquier parte de la ventana. Geek Studio pone ese mismo acercamiento en tu video.
       </figcaption>
     </figure>
   );
 }
 
-const PLANS: { id: GrecPlan; name: string; each: string; note: string }[] = [
+const PLANS: { id: GeekStudioPlan; name: string; each: string; note: string }[] = [
   { id: "month", name: "Mensual", each: "al mes", note: "Para empezar hoy y cancelar cuando quieras." },
-  { id: "year", name: "Anual", each: "al año", note: `Ahorras ${mxn(GREC_PRICE.month * 12 - GREC_PRICE.year)} frente a 12 meses sueltos.` },
+  { id: "year", name: "Anual", each: "al año", note: `Ahorras ${mxn(GEEKSTUDIO_PRICE.month * 12 - GEEKSTUDIO_PRICE.year)} frente a 12 meses sueltos.` },
 ];
 
 /** Plan, condiciones completas del cobro y autorización expresa, juntos (LFPC art. 76 Bis). */
-export function GrecCheckout({ onSale, nextCharge, error }: { onSale: boolean; nextCharge: Record<GrecPlan, string>; error?: string }) {
-  const [plan, setPlan] = useState<GrecPlan>("month");
+export function GeekStudioCheckout({ onSale, nextCharge, error }: { onSale: boolean; nextCharge: Record<GeekStudioPlan, string>; error?: string }) {
+  const [plan, setPlan] = useState<GeekStudioPlan>("month");
   const busy = useNavigation().state !== "idle";
-  const amount = mxn(GREC_PRICE[plan]);
+  const amount = mxn(GEEKSTUDIO_PRICE[plan]);
   const every = plan === "month" ? "cada mes" : "cada año";
   return (
     <Form method="post" className="grid gap-8 rounded-3xl border border-[#232D33] bg-[#141B20] p-5 sm:p-8 lg:grid-cols-2 lg:gap-12">
@@ -123,7 +123,7 @@ export function GrecCheckout({ onSale, nextCharge, error }: { onSale: boolean; n
             <span>
               <span className="block font-semibold text-[#F2F5F4]">{p.name}</span>
               <span className="mt-1 block text-[#B7B9BA]">
-                <strong className="text-3xl font-bold tracking-tight text-[#F2F5F4]">{mxn(GREC_PRICE[p.id])}</strong> {p.each}
+                <strong className="text-3xl font-bold tracking-tight text-[#F2F5F4]">{mxn(GEEKSTUDIO_PRICE[p.id])}</strong> {p.each}
               </span>
               <span className="mt-1 block text-sm text-[#9AA7AA]">{p.note}</span>
             </span>
@@ -162,11 +162,11 @@ export function GrecCheckout({ onSale, nextCharge, error }: { onSale: boolean; n
             {error}
           </p>
         )}
-        <button className={`${grecCta} mt-6 w-full`} disabled={!onSale || busy}>
+        <button className={`${geekStudioCta} mt-6 w-full`} disabled={!onSale || busy}>
           {!onSale ? "Muy pronto" : busy ? "Abriendo el pago…" : `Pagar ${amount}`}
         </button>
         <p className="mt-3 text-center text-sm text-[#9AA7AA]">
-          {onSale ? "Pagas con tarjeta en Stripe. No necesitas crear una cuenta." : "La venta de GRec abre muy pronto."}
+          {onSale ? "Pagas con tarjeta en Stripe. No necesitas crear una cuenta." : "La venta de Geek Studio abre muy pronto."}
         </p>
       </div>
     </Form>
@@ -174,7 +174,7 @@ export function GrecCheckout({ onSale, nextCharge, error }: { onSale: boolean; n
 }
 
 /** Pantalla de una sola tarea: gracias, cuenta y oferta. */
-export function GrecPanel({ title, children }: { title: string; children: ReactNode }) {
+export function GeekStudioPanel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="min-h-screen bg-background px-5 pb-20 pt-28 text-[#D9E0DE] sm:pt-36">
       <div className="mx-auto w-full max-w-[560px]">
@@ -191,8 +191,8 @@ export function KeyForm({ action, tried }: { action: string; tried: boolean }) {
     <>
       <p>
         {tried
-          ? "No encontramos esa clave. Cópiala completa del correo «Tu clave de GRec» y pégala aquí."
-          : "Pega tu clave de GRec. Está en el correo «Tu clave de GRec» que te mandamos al comprar."}
+          ? "No encontramos esa clave. Cópiala completa del correo «Tu clave de Geek Studio» y pégala aquí."
+          : "Pega tu clave de Geek Studio. Está en el correo «Tu clave de Geek Studio» que te mandamos al comprar."}
       </p>
       <Form method="get" action={action} reloadDocument className="flex flex-col gap-3">
         <label htmlFor="key" className="text-sm font-semibold text-[#F2F5F4]">
@@ -204,14 +204,14 @@ export function KeyForm({ action, tried }: { action: string; tried: boolean }) {
           required
           autoComplete="off"
           spellCheck={false}
-          placeholder="GREC-XXXX-XXXX-XXXX-XXXX"
+          placeholder="GEEK-XXXX-XXXX-XXXX-XXXX"
           className="h-12 rounded-xl border border-[#2C3944] bg-[#141B20] px-4 text-[#F2F5F4] placeholder:text-[#7C8A8E] focus:border-brand-500 focus:ring-brand-500"
         />
-        <button className={grecCta}>Continuar</button>
+        <button className={geekStudioCta}>Continuar</button>
       </Form>
       <p className="text-sm text-[#9AA7AA]">
         ¿Perdiste el correo? Escríbenos a{" "}
-        <a className={grecLink} href="mailto:brenda@fixter.org?subject=Mi%20clave%20de%20GRec">
+        <a className={geekStudioLink} href="mailto:brenda@fixter.org?subject=Mi%20clave%20de%20Geek%20Studio">
           brenda@fixter.org
         </a>{" "}
         desde el correo con el que compraste.
@@ -220,24 +220,24 @@ export function KeyForm({ action, tried }: { action: string; tried: boolean }) {
   );
 }
 
-/** Hero de GRec para la home. Va primero (`h1` y hueco del menú fijo); la landing completa es `/grec`. */
-export function GrecHomeHero() {
+/** Hero de Geek Studio para la home. Va primero (`h1` y hueco del menú fijo); la landing completa es `/geekstudio`. */
+export function GeekStudioHomeHero() {
   return (
-    <section id="grec" className="w-full bg-background px-4 pb-20 pt-32 text-[#D9E0DE] md:px-10 md:pt-40">
+    <section id="geekstudio" className="w-full bg-background px-4 pb-20 pt-32 text-[#D9E0DE] md:px-10 md:pt-40">
       <div className="mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[1fr_1.05fr]">
         <div>
-          <p className="text-lg font-semibold text-brand-500">GRec, la app para Mac de FixterGeek</p>
+          <p className="text-lg font-semibold text-brand-500">Geek Studio, la app para Mac de FixterGeek</p>
           <h1 className="mt-2 text-4xl font-bold !leading-tight tracking-tight text-white [text-wrap:balance] md:text-5xl">
             ¿Grabas las ventanas de tu Mac para enseñar o vender?
           </h1>
           <p className="mt-5 max-w-[46ch] text-lg text-colorParagraph">
-            GRec graba la ventana que elijas. Tu video sale con acercamientos en cada clic, cursor suave y fondo, y lo cortas borrando palabras.
+            Geek Studio graba la ventana que elijas. Tu video sale con acercamientos en cada clic, cursor suave y fondo, y lo cortas borrando palabras.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <a href="/grec" className={grecCta}>
-              Conoce GRec
+            <a href="/geekstudio" className={geekStudioCta}>
+              Conoce Geek Studio
             </a>
-            <span className="text-colorCaption">Muy pronto, desde {mxn(GREC_PRICE.month)} al mes</span>
+            <span className="text-colorCaption">Muy pronto, desde {mxn(GEEKSTUDIO_PRICE.month)} al mes</span>
           </div>
         </div>
         <ZoomDemo />

@@ -1,12 +1,12 @@
-// GRec (Geek Recorder): precios y fechas. Todo puro; Stripe y la base viven en `grec.server.ts`.
+// Geek Studio: precios y fechas. Todo puro; Stripe y la base viven en `geekstudio.server.ts`.
 
-export type GrecPlan = "month" | "year";
+export type GeekStudioPlan = "month" | "year";
 
-export const GREC_PRICE: Record<GrecPlan, number> = { month: 99, year: 999 };
+export const GEEKSTUDIO_PRICE: Record<GeekStudioPlan, number> = { month: 99, year: 999 };
 /** Lo que paga hoy quien pasa de mensual a anual dentro de una ventana de oferta. */
-export const GREC_OFFER = 900;
+export const GEEKSTUDIO_OFFER = 900;
 
-export const isGrecPlan = (v: unknown): v is GrecPlan => v === "month" || v === "year";
+export const isGeekStudioPlan = (v: unknown): v is GeekStudioPlan => v === "month" || v === "year";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Margen por si el webhook de la renovación tarda. */
@@ -15,7 +15,7 @@ const GRACE_DAYS = 3;
 const NOTICE_DAYS = 8;
 const RECENT_USE_DAYS = 30;
 
-export type GrecLicense = {
+export type GeekStudioLicense = {
   plan: string;
   status: string;
   periodEnd: Date;
@@ -44,26 +44,26 @@ export function billingMonth(startedAt: Date, now: Date): number {
 }
 
 /** Oferta anual abierta hoy: mes de cobro 1, 6, 12, 18… y hasta cuándo. `null` si no hay. */
-export function openOffer(l: GrecLicense, now: Date): { month: number; endsAt: Date } | null {
-  if (l.plan !== "month" || l.status !== "active" || l.cancelAtPeriodEnd || !isGrecActive(l, now)) return null;
+export function openOffer(l: GeekStudioLicense, now: Date): { month: number; endsAt: Date } | null {
+  if (l.plan !== "month" || l.status !== "active" || l.cancelAtPeriodEnd || !isGeekStudioActive(l, now)) return null;
   const month = billingMonth(l.startedAt, now);
   return month === 1 || month % 6 === 0 ? { month, endsAt: addMonths(l.startedAt, month) } : null;
 }
 
-export function isGrecActive(l: Pick<GrecLicense, "status" | "periodEnd">, now: Date): boolean {
+export function isGeekStudioActive(l: Pick<GeekStudioLicense, "status" | "periodEnd">, now: Date): boolean {
   if (l.status !== "active" && l.status !== "past_due") return false;
   return now.getTime() < l.periodEnd.getTime() + GRACE_DAYS * DAY;
 }
 
 /** ¿Toca avisarle de su próxima renovación? */
-export function needsRenewalNotice(l: GrecLicense, now: Date): boolean {
-  if (l.cancelAtPeriodEnd || !isGrecActive(l, now)) return false;
+export function needsRenewalNotice(l: GeekStudioLicense, now: Date): boolean {
+  if (l.cancelAtPeriodEnd || !isGeekStudioActive(l, now)) return false;
   const left = l.periodEnd.getTime() - now.getTime();
   return left > 0 && left <= NOTICE_DAYS * DAY && l.noticedPeriod !== l.periodEnd.toISOString();
 }
 
 /** ¿Toca mandarle el correo de la oferta? Pasado el primer mes, sólo a quien usa la app. */
-export function needsOfferEmail(l: GrecLicense, now: Date): boolean {
+export function needsOfferEmail(l: GeekStudioLicense, now: Date): boolean {
   const offer = openOffer(l, now);
   if (!offer || l.offeredMonth === offer.month) return false;
   return offer.month === 1 || (!!l.lastSeenAt && now.getTime() - l.lastSeenAt.getTime() <= RECENT_USE_DAYS * DAY);

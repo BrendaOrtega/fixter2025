@@ -116,7 +116,8 @@ export default [
   route("en-vivo/v/:id/:key", "routes/en-vivo.v.$id.$key.tsx"), // liga pública de una grabación (sin cuenta)
   route("en-vivo/embed/:id/:key", "routes/en-vivo.embed.$id.$key.tsx"), // la misma, para insertar con iframe
   route("en-vivo/logo/:slug", "routes/en-vivo.logo.$slug.ts"), // logo del espacio: 200 directo + subida del dueño
-  route("grec", "routes/grec.tsx"), // landing de GRec, la app de Mac para grabar ventanas
+  route("geekstudio", "routes/geekstudio.tsx"), // landing de Geek Studio, la app de Mac para grabar ventanas
+  route("grec", "routes/grec.tsx"), // dirección anterior: redirige
   route("software-factory", "routes/software-factory.tsx", { id: "software-factory" }), // mismo componente que /anti-factory
   route("seis-piezas", "routes/seis-piezas.tsx"), // regalo del webinar → PDF en EasyBits
   route("webinar-1/slides", "routes/webinar-1.slides.tsx"), // ruta vieja ya compartida → canónica
