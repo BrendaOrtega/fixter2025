@@ -1,0 +1,244 @@
+// `/grec`: venta de GRec (Geek Recorder), la app de Mac para grabar ventanas. La venta se prende con
+// `GREC_ON_SALE=1`; apagada, el botón dice «Muy pronto» y el servidor rechaza el cobro.
+import { data, redirect, useActionData, useLoaderData, type ActionFunctionArgs } from "react-router";
+import { Footer } from "~/components/Footer";
+import { GrecCheckout, grecCta, grecCtaQuiet, grecLink, ZoomDemo } from "~/components/grec/GrecBlocks";
+import { RoomPreview } from "~/components/live/LiveBlocks";
+import { createGrecCheckout, grecDownloadUrl, grecOnSale } from "~/.server/services/grec.server";
+import { addMonths, GREC_PRICE, isGrecPlan, longDate, mxn } from "~/lib/grec";
+import getMetaTags from "~/utils/getMetaTags";
+
+const PAGE_URL = "https://www.fixtergeek.com/grec";
+const DESCRIPTION = `App para Mac que graba una sola ventana y te entrega el video con acercamientos en cada clic, cursor suave y fondo. ${mxn(GREC_PRICE.month)} al mes o ${mxn(GREC_PRICE.year)} al año.`;
+
+export const meta = () =>
+  getMetaTags({
+    title: "GRec: graba tu software en Mac con zooms automáticos | FixterGeek",
+    description: DESCRIPTION,
+    url: PAGE_URL,
+    keywords: "grabar ventana en mac, grabar demo de software, zoom automático en video, grabador de pantalla para mac",
+  });
+
+export const loader = () => {
+  const now = new Date();
+  return data({
+    onSale: grecOnSale(),
+    download: grecDownloadUrl(),
+    nextCharge: { month: longDate(addMonths(now, 1)), year: longDate(addMonths(now, 12)) },
+  });
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  if (!grecOnSale()) return data({ error: "La venta de GRec todavía no abre." }, { status: 403 });
+  const form = await request.formData();
+  const plan = form.get("plan");
+  if (!isGrecPlan(plan)) return data({ error: "Elige el plan mensual o el anual." }, { status: 400 });
+  if (form.get("accept") !== "on") return data({ error: "Marca la casilla que autoriza el cobro para continuar." }, { status: 400 });
+  const url = await createGrecCheckout(plan).catch((e) => {
+    console.error("[grec] checkout:", e instanceof Error ? e.message : e);
+    return null;
+  });
+  if (!url) return data({ error: "No pudimos abrir el pago. Intenta de nuevo en un minuto." }, { status: 502 });
+  throw redirect(url);
+};
+
+const wrap = "mx-auto w-full max-w-[1080px] px-5";
+const h2 = "text-3xl font-bold leading-tight tracking-tight text-[#F2F5F4] sm:text-4xl";
+
+const features = [
+  {
+    title: "Graba sólo la ventana que eliges",
+    body: "Tus notificaciones y tus otras apps quedan fuera del video. La grabación sale completa aunque otra ventana la tape.",
+  },
+  {
+    title: "Acerca la imagen donde haces clic",
+    body: "Los acercamientos se ponen solos y el cursor se mueve suave, para que se lea qué botón apretaste.",
+  },
+  {
+    title: "Le pone fondo a tu ventana",
+    body: "Trae 18 fondos abstractos en 3D. Ajustas el margen, las esquinas y la sombra.",
+  },
+  {
+    title: "Corta el video borrando palabras",
+    body: "GRec escribe lo que dijiste. Borras la frase que salió mal y ese pedazo sale del video. También te sugiere quitar muletillas, pausas y frases repetidas.",
+  },
+  {
+    title: "Pone los subtítulos",
+    body: "Salen de tu propia voz, en tres estilos. Si cortas o corriges una palabra, el subtítulo cambia.",
+  },
+  {
+    title: "Acelera lo lento y muestra tus atajos",
+    body: "Pones un pedazo hasta 5 veces más rápido. Si prendes el teclado, tus alumnos ven los atajos que presionas, como ⌘S.",
+  },
+  {
+    title: "Graba tu cara, tu voz y el sonido de la app",
+    body: "Tu cámara queda en un círculo que después mueves, agrandas o escondes. La voz y la app tienen cada una su volumen.",
+  },
+  {
+    title: "Exporta para cada red",
+    body: "Saca el mismo video en 16:9, 9:16 y 1:1. Eliges resolución hasta 4K, 30 o 60 cuadros por segundo y calidad.",
+  },
+];
+
+const faqs = [
+  {
+    q: "¿Qué Mac necesito?",
+    a: "Una Mac con macOS 15 (Sequoia) o más reciente. La primera vez, macOS te pide permiso para grabar la pantalla.",
+  },
+  {
+    q: "¿Cómo cancelo?",
+    a: "Entra a «Administrar mi plan», al final de los precios, con la clave que te llegó por correo. También viene la liga en cada aviso de cobro. Cancelas ahí mismo y sigues grabando hasta que termine lo que ya pagaste.",
+  },
+  {
+    q: "¿Me devuelven lo que ya pagué?",
+    a: `No hay devoluciones ni prueba gratis. Si quieres conocer GRec antes de pagar el año, empieza con un mes por ${mxn(GREC_PRICE.month)}.`,
+  },
+  {
+    q: "¿Qué pasa con mis videos si dejo de pagar?",
+    a: "Siguen siendo tuyos. Puedes abrir, editar y exportar lo que ya grabaste. Para grabar videos nuevos necesitas un plan activo.",
+  },
+  {
+    q: "¿Mi grabación se sube a algún lado?",
+    a: "No. Los cortes, el texto y los subtítulos se hacen en tu Mac. La primera vez que pides el texto, GRec descarga un modelo de voz de 220 MB. Esa función necesita una Mac con chip Apple (M1 o posterior).",
+  },
+  {
+    q: "¿Guarda lo que escribo en el teclado?",
+    a: "No. Si prendes el botón de teclado, GRec muestra tus atajos, como ⌘S, y las teclas Esc, Tab y Enter de la app que grabas. Las letras y las contraseñas nunca se guardan.",
+  },
+  {
+    q: "¿Graba mi cámara o el sonido de la computadora?",
+    a: "Sí, si los prendes en la barra. GRec graba tu cámara, tu micrófono y el sonido de la app que elegiste. El sonido de tus otras apps queda fuera.",
+  },
+];
+
+/** Captura real de la app; el recuadro reserva su lugar mientras carga. */
+function Shot({ src, alt, width, height, className = "" }: { src: string; alt: string; width: number; height: number; className?: string }) {
+  return (
+    <img
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      loading="lazy"
+      style={{ aspectRatio: `${width} / ${height}` }}
+      className={`h-auto w-full rounded-2xl border border-[#232D33] bg-[#141B20] object-cover text-sm text-[#7C8A8E] ${className}`}
+    />
+  );
+}
+
+export default function GrecLanding() {
+  const { onSale, download, nextCharge } = useLoaderData<typeof loader>();
+  const error = useActionData<typeof action>()?.error;
+  return (
+    <main className="bg-background text-[#D9E0DE]">
+      <section className="pb-20 pt-28 sm:pt-36">
+        <div className={`${wrap} grid items-center gap-12 lg:grid-cols-[1fr_1.05fr]`}>
+          <div>
+            <p className="text-lg font-semibold text-brand-500">GRec, el grabador para Mac de FixterGeek</p>
+            <h1 className="mt-3 text-[2.5rem] font-bold leading-[1.05] tracking-tight text-[#F2F5F4] sm:text-[3.4rem]">
+              ¿Grabas tu software para enseñarlo o venderlo?
+            </h1>
+            <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-[#B7B9BA]">
+              GRec graba la ventana que elijas y te entrega el video con acercamientos en cada clic, cursor suave y fondo.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+              {/* Aparece cuando existe el instalador firmado (`GREC_DOWNLOAD_URL`). */}
+              {download && (
+                <a href={download} className={grecCta}>
+                  Descargar para Mac
+                </a>
+              )}
+              <a href="#precio" className={onSale && !download ? grecCta : grecCtaQuiet}>
+                {onSale ? "Comprar GRec" : "Ver precios"}
+              </a>
+              <span className="text-[#B7B9BA]">
+                {onSale ? `Desde ${mxn(GREC_PRICE.month)} al mes` : `Muy pronto, desde ${mxn(GREC_PRICE.month)} al mes`}
+              </span>
+            </div>
+          </div>
+          <ZoomDemo />
+        </div>
+      </section>
+
+      <section className="border-t border-[#232D33] py-20">
+        <div className={wrap}>
+          <h2 className={`${h2} max-w-[24ch] text-balance`}>Grabas una vez y el video sale editado</h2>
+          <div className="mt-10 grid gap-x-14 gap-y-10 lg:grid-cols-[1fr_1.05fr]">
+            <dl className="space-y-8">
+              {features.map((f) => (
+                <div key={f.title}>
+                  <dt className="text-xl font-semibold text-[#F2F5F4]">{f.title}</dt>
+                  <dd className="mt-1.5 max-w-[52ch] leading-relaxed text-[#B7B9BA]">{f.body}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="space-y-10 lg:sticky lg:top-28 lg:self-start">
+              <figure>
+                <Shot src="/grec-app/barra.jpg" alt="Barra flotante de GRec: eliges ventana, micrófono, cámara y sonido, y mientras grabas puedes pausar o detener" width={840} height={280} />
+                <figcaption className="mt-3 text-sm text-[#9AA7AA]">Eliges la ventana en la barra flotante y empiezas a grabar.</figcaption>
+              </figure>
+              <figure>
+                <Shot src="/grec-app/editor.jpg" alt="Editor de GRec con la vista previa del video y la línea de tiempo con cortes y acercamientos" width={1600} height={1000} />
+                <figcaption className="mt-3 text-sm text-[#9AA7AA]">
+                  Al terminar se abre el editor. En la línea de tiempo cortas el video y mueves, alargas o borras los acercamientos.
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* La de Mac graba y edita; transmitir sólo lo hace la web. */}
+      <section className="border-t border-[#232D33] py-20">
+        <div className={`${wrap} grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]`}>
+          <RoomPreview />
+          <div>
+            <h2 className={h2}>Transmite a YouTube desde tu navegador</h2>
+            <p className="mt-4 max-w-[46ch] text-lg leading-relaxed text-[#B7B9BA]">
+              Para dar tu evento en vivo no instalas nada. Abres una sala, invitas a tus participantes con una liga y sale en tu canal. Se paga por separado.
+            </p>
+            <a href="/en-vivo" className={`${grecCtaQuiet} mt-8`}>
+              Conoce la sala en vivo
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section id="precio" className="scroll-mt-20 border-t border-[#232D33] py-20">
+        <div className={wrap}>
+          <h2 className={h2}>Paga por mes o por año</h2>
+          <p className="mb-8 mt-3 max-w-[60ch] text-[#B7B9BA]">Los dos planes traen la app completa.</p>
+          <GrecCheckout onSale={onSale} nextCharge={nextCharge} error={error} />
+          {onSale && (
+            <p className="mt-6 text-[#B7B9BA]">
+              ¿Ya tienes GRec?{" "}
+              <a href="/grec/cuenta" className={grecLink}>
+                Administrar mi plan
+              </a>
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section className="border-t border-[#232D33] py-20">
+        <div className={`${wrap} grid gap-8 lg:grid-cols-[1fr_1.9fr]`}>
+          <h2 className={h2}>Antes de comprar</h2>
+          <div className="border-t border-[#232D33] lg:border-t-0">
+            {faqs.map((f) => (
+              <details key={f.q} className="group border-b border-[#232D33]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-semibold text-[#F2F5F4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 [&::-webkit-details-marker]:hidden">
+                  {f.q}
+                  <span className="text-xl text-[#7C8A8E] transition-transform group-open:rotate-45" aria-hidden>
+                    +
+                  </span>
+                </summary>
+                <p className="max-w-[62ch] pb-5 leading-relaxed text-[#B7B9BA]">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+      <Footer />
+    </main>
+  );
+}

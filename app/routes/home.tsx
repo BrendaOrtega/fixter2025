@@ -20,6 +20,7 @@ import {
   type HomePodcast,
 } from "./home/club-sections";
 import { WebinarBar } from "~/components/common/WebinarBar";
+import { GrecHomeHero } from "~/components/grec/GrecBlocks";
 import { LiveHomeSection } from "~/components/live/LiveBlocks";
 import { SoftwareFactoryBand } from "~/components/common/SoftwareFactoryBand";
 import { getUserOrNull } from "~/.server/dbGetters";
@@ -274,9 +275,11 @@ export default function Page({ loaderData }: Route.ComponentProps) {
       {/* Arriba de todo: es el CTA al que apuntan los shorts, que solo dicen
           "regístrate en fixtergeek.com". Se quita sola cuando ya no hay webinar. */}
       <WebinarBar />
-      {/* Transmisión a YouTube vendida sola (8-dic-2026): es lo que más se vende ahora, así que abre el
-          home, con cobro directo. No depende del club; el detalle largo vive en `/en-vivo`. */}
-      <LiveHomeSection lead />
+      {/* La home no se sustituye: cada lanzamiento entra como hero en la posición principal y lo demás baja.
+          Hero actual (31-dic-2026): GRec; su landing es `/grec`. */}
+      <GrecHomeHero />
+      {/* Transmisión a YouTube vendida sola (8-dic-2026), con cobro directo. No depende del club; el detalle largo vive en `/en-vivo`. */}
+      <LiveHomeSection />
       {/* Pivote (10-nov-2026): el buscador de comunidades (como Skool) y luego la venta de la
           plataforma a creadores; el Club de Agentes es la comunidad piloto. Lo de antes, debajo. */}
       {club && (
