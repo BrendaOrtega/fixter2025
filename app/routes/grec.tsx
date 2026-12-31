@@ -13,7 +13,7 @@ const DESCRIPTION = `App para Mac que graba una sola ventana y te entrega el vid
 
 export const meta = () =>
   getMetaTags({
-    title: "GRec: graba tu software en Mac con zooms automáticos | FixterGeek",
+    title: "GRec: graba las ventanas de tu Mac con zooms automáticos | FixterGeek",
     description: DESCRIPTION,
     url: PAGE_URL,
     keywords: "grabar ventana en mac, grabar demo de software, zoom automático en video, grabador de pantalla para mac",
@@ -136,7 +136,7 @@ export default function GrecLanding() {
           <div>
             <p className="text-lg font-semibold text-brand-500">GRec, el grabador para Mac de FixterGeek</p>
             <h1 className="mt-3 text-[2.5rem] font-bold leading-[1.05] tracking-tight text-[#F2F5F4] sm:text-[3.4rem]">
-              ¿Grabas tu software para enseñarlo o venderlo?
+              ¿Grabas las ventanas de tu Mac para enseñar o vender?
             </h1>
             <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-[#B7B9BA]">
               GRec graba la ventana que elijas y te entrega el video con acercamientos en cada clic, cursor suave y fondo.

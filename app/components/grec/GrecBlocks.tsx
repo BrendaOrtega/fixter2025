@@ -228,7 +228,7 @@ export function GrecHomeHero() {
         <div>
           <p className="text-lg font-semibold text-brand-500">GRec, la app para Mac de FixterGeek</p>
           <h1 className="mt-2 text-4xl font-bold !leading-tight tracking-tight text-white [text-wrap:balance] md:text-5xl">
-            ¿Grabas tu software para enseñarlo o venderlo?
+            ¿Grabas las ventanas de tu Mac para enseñar o vender?
           </h1>
           <p className="mt-5 max-w-[46ch] text-lg text-colorParagraph">
             GRec graba la ventana que elijas. Tu video sale con acercamientos en cada clic, cursor suave y fondo, y lo cortas borrando palabras.
