@@ -155,6 +155,14 @@ export default function GeekStudioLanding() {
                 {onSale ? `Desde ${mxn(GEEKSTUDIO_PRICE.month)} al mes` : `Muy pronto, desde ${mxn(GEEKSTUDIO_PRICE.month)} al mes`}
               </span>
             </div>
+            {!download && (
+              <p className="mt-5">
+                ¿Tienes un código de tester?{" "}
+                <a href="/geekstudio/testers" className={geekStudioLink}>
+                  Descarga la versión de prueba
+                </a>
+              </p>
+            )}
           </div>
           <ZoomDemo />
         </div>

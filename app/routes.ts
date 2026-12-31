@@ -118,6 +118,7 @@ export default [
   route("en-vivo/logo/:slug", "routes/en-vivo.logo.$slug.ts"), // logo del espacio: 200 directo + subida del dueño
   route("geekstudio", "routes/geekstudio.tsx"), // landing de Geek Studio, la app de Mac para grabar ventanas
   route("grec", "routes/grec.tsx"), // dirección anterior: redirige
+  route("geekstudio/testers", "routes/geekstudio.testers.tsx"), // descarga con código
   route("software-factory", "routes/software-factory.tsx", { id: "software-factory" }), // mismo componente que /anti-factory
   route("seis-piezas", "routes/seis-piezas.tsx"), // regalo del webinar → PDF en EasyBits
   route("webinar-1/slides", "routes/webinar-1.slides.tsx"), // ruta vieja ya compartida → canónica
