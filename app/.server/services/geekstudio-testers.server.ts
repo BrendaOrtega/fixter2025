@@ -3,7 +3,7 @@ import { scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { getReadURL } from "~/.server/tigrs";
 
-const INSTALLER = "geekstudio/testers/oficial/GeekStudio-0.7.0.dmg";
+const INSTALLER = "geekstudio/testers/oficial/GeekStudio-0.7.1.dmg";
 // El repo es público: aquí sólo va la huella (sal:scrypt). Para cambiar o retirar el código se cambia esta línea.
 const CODE_HASH = "a5720a6f561df25671c6c33e9a1058b7:37abc44658b0efe1b3f16c50d309b1c2f82f2fc16fdd4a9a73f3448756135a9f";
 

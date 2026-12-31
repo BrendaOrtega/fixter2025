@@ -24,7 +24,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 const steps = [
-  "Abre el archivo descargado y arrastra Geek Studio a tu carpeta Aplicaciones.",
+  "Abre el archivo descargado y arrastra Geek Studio a tu carpeta Aplicaciones. Si ya la tenías, elige «Reemplazar».",
   "Abre Geek Studio y confirma que quieres abrir una app descargada de internet.",
   "Dale permiso para grabar la pantalla cuando te lo pida y vuelve a abrirlo.",
 ];
@@ -34,7 +34,7 @@ export default function GeekStudioTesters() {
   const error = result?.error;
   return (
     <GeekStudioPanel title="Descarga Geek Studio para testers">
-      <p>Escribe el código que te dimos y se descarga la app. Necesitas una Mac con chip Apple (M1 o posterior) y macOS 15 o posterior.</p>
+      <p>Escribe el código que te dimos y se descarga la app. Es la misma descarga para Mac con chip Apple o Intel, con macOS 15 (Sequoia) o posterior. Pasar tu voz a texto necesita un chip Apple.</p>
       <Form method="post" reloadDocument className="flex flex-col gap-4">
         <CodeInput initial={result?.typed} errorId={error ? "code-error" : undefined} />
         {error && (
