@@ -19,6 +19,7 @@ import { IoIosVideocam } from "react-icons/io";
 const navigation: { name: string; link: string; highlight?: boolean; external?: boolean }[] = [
   // Destacado (10-dic-2026): lista de interesados en la certificación de feb-2027.
   { name: "Certificación Ghosty", link: "/certificacion", highlight: true },
+  { name: "Geek Studio", link: "/geekstudio" },
   { name: "Streaming", link: "/en-vivo" },
   { name: "Club de Agentes", link: "/comunidad/club-de-agentes" },
   { name: "Blog", link: "/blog" },
@@ -29,7 +30,7 @@ export const SquigglyUnderline = () => {
   const [isHover, setIsHover] = useState<number | null>(null);
   const location = useLocation();
   return (
-    <div className="flex gap-3 md:gap-6 lg:gap-8">
+    <div className="flex gap-3 md:gap-6 lg:gap-4 xl:gap-8">
       {navigation.map((item, i) => {
         const isCurrent = isHover === i;
         const isCurrentRoute =
@@ -348,9 +349,10 @@ const MobileMenu = ({
     >
       <div className="text-center flex flex-col  !text-white -mt-10 md: ">
         <NavItem onClick={toggleMenu} as="Link" to="/certificacion" index={1} isOpen={isOpen} title="Certificación Ghosty" />
-        <NavItem onClick={toggleMenu} as="Link" to="/en-vivo" index={2} isOpen={isOpen} title="Streaming" />
-        <NavItem onClick={toggleMenu} as="Link" to="/comunidad/club-de-agentes" index={3} isOpen={isOpen} title="Club de Agentes" />
-        <NavItem onClick={toggleMenu} as="Link" to="/blog" index={4} isOpen={isOpen} title="Blog" />
+        <NavItem onClick={toggleMenu} as="Link" to="/geekstudio" index={2} isOpen={isOpen} title="Geek Studio" />
+        <NavItem onClick={toggleMenu} as="Link" to="/en-vivo" index={3} isOpen={isOpen} title="Streaming" />
+        <NavItem onClick={toggleMenu} as="Link" to="/comunidad/club-de-agentes" index={4} isOpen={isOpen} title="Club de Agentes" />
+        <NavItem onClick={toggleMenu} as="Link" to="/blog" index={5} isOpen={isOpen} title="Blog" />
         {user?.email ? (
           <>
             <NavItem

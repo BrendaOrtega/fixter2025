@@ -2,7 +2,8 @@
 // `GEEKSTUDIO_ON_SALE=1`; apagada, el botón dice «Muy pronto» y el servidor rechaza el cobro.
 import { data, redirect, useActionData, useLoaderData, type ActionFunctionArgs } from "react-router";
 import { Footer } from "~/components/Footer";
-import { GeekStudioCheckout, geekStudioCta, geekStudioCtaQuiet, geekStudioLink, ZoomDemo } from "~/components/geekstudio/GeekStudioBlocks";
+import { GeekStudioCheckout, geekStudioCta, geekStudioCtaQuiet, geekStudioLink } from "~/components/geekstudio/GeekStudioBlocks";
+import { BackdropDemo, BeforeAfter, WordCutDemo } from "~/components/geekstudio/GeekStudioDemos";
 import { RoomPreview } from "~/components/live/LiveBlocks";
 import { createGeekStudioCheckout, geekStudioDownloadUrl, geekStudioOnSale } from "~/.server/services/geekstudio.server";
 import { addMonths, GEEKSTUDIO_PRICE, isGeekStudioPlan, longDate, mxn } from "~/lib/geekstudio";
@@ -43,41 +44,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 const wrap = "mx-auto w-full max-w-[1080px] px-5";
+const card = "min-w-0 rounded-[28px] border border-[#232D33] bg-[#141B20] p-6 sm:p-9";
+const cardTitle = "text-2xl font-bold tracking-tight text-[#F2F5F4] sm:text-3xl";
 const h2 = "text-3xl font-bold leading-tight tracking-tight text-[#F2F5F4] sm:text-4xl";
 
+// Lo que ya se ve en las demostraciones no se repite aquí.
 const features = [
-  {
-    title: "Graba sólo la ventana que eliges",
-    body: "Tus notificaciones y tus otras apps quedan fuera del video. La grabación sale completa aunque otra ventana la tape.",
-  },
-  {
-    title: "Acerca la imagen donde haces clic",
-    body: "Los acercamientos se ponen solos y el cursor se mueve suave, para que se lea qué botón apretaste.",
-  },
-  {
-    title: "Le pone fondo a tu ventana",
-    body: "Trae 18 fondos abstractos en 3D. Ajustas el margen, las esquinas y la sombra.",
-  },
-  {
-    title: "Corta el video borrando palabras",
-    body: "Geek Studio escribe lo que dijiste. Borras la frase que salió mal y ese pedazo sale del video. También te sugiere quitar muletillas, pausas y frases repetidas.",
-  },
-  {
-    title: "Pone los subtítulos",
-    body: "Salen de tu propia voz, en tres estilos. Si cortas o corriges una palabra, el subtítulo cambia.",
-  },
-  {
-    title: "Acelera lo lento y muestra tus atajos",
-    body: "Pones un pedazo hasta 5 veces más rápido. Si prendes el teclado, tus alumnos ven los atajos que presionas, como ⌘S.",
-  },
-  {
-    title: "Graba tu cara, tu voz y el sonido de la app",
-    body: "Tu cámara queda en un círculo que después mueves, agrandas o escondes. La voz y la app tienen cada una su volumen.",
-  },
-  {
-    title: "Exporta para cada red",
-    body: "Saca el mismo video en 16:9, 9:16 y 1:1. Eliges resolución hasta 4K, 30 o 60 cuadros por segundo y calidad.",
-  },
+  { title: "Graba sólo la ventana que eliges", body: "Tus notificaciones y tus otras apps quedan fuera del video, aunque otra ventana la tape." },
+  { title: "Te acerca a donde haces clic", body: "La cámara sigue a tu cursor. Si quieres otro encuadre, arrastras un recuadro y listo." },
+  { title: "Graba tu cara, tu voz y el sonido de la app", body: "Tu cámara queda en un círculo que después mueves, agrandas o escondes." },
+  { title: "Subtitula lo que dices", body: "Salen de tu propia voz, en tres estilos. Si cortas una palabra, el subtítulo cambia." },
+  { title: "Muestra tus atajos de teclado", body: "Tus alumnos ven cuando presionas ⌘S. Lo que escribes y tus contraseñas nunca se guardan." },
+  { title: "Exporta hasta en 4K", body: "Eliges resolución, 30 o 60 cuadros por segundo y calidad. También aceleras un pedazo hasta 5 veces." },
 ];
 
 const faqs = [
@@ -131,18 +109,19 @@ export default function GeekStudioLanding() {
   const error = useActionData<typeof action>()?.error;
   return (
     <main className="bg-background text-[#D9E0DE]">
-      <section className="pb-20 pt-28 sm:pt-36">
-        <div className={`${wrap} grid items-center gap-12 lg:grid-cols-[1fr_1.05fr]`}>
-          <div>
+      <section className="overflow-hidden pb-24 pt-28 sm:pt-36">
+        <div className={wrap}>
+          <div className="mx-auto max-w-3xl text-center">
+            <img src="/geekstudio-app/icono.png" alt="" width={72} height={72} className="mx-auto mb-5 h-[72px] w-[72px]" />
             <p className="text-lg font-semibold text-brand-500">Geek Studio, el grabador para Mac de FixterGeek</p>
-            <h1 className="mt-3 text-[2.5rem] font-bold leading-[1.05] tracking-tight text-[#F2F5F4] sm:text-[3.4rem]">
+            <h1 className="mt-3 text-balance text-[2.5rem] font-bold leading-[1.05] tracking-tight text-[#F2F5F4] sm:text-6xl">
               ¿Grabas las ventanas de tu Mac para enseñar o vender?
             </h1>
-            <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-[#B7B9BA]">
-              Geek Studio graba la ventana que elijas y te entrega el video con acercamientos en cada clic, cursor suave y fondo.
+            <p className="mx-auto mt-6 max-w-[52ch] text-balance text-lg leading-relaxed text-[#B7B9BA]">
+              Grabas tu ventana una vez. Geek Studio acerca la imagen en cada clic, agranda el cursor, le pone fondo 3D y escribe los subtítulos.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-              {/* Aparece cuando existe el instalador firmado (`GEEKSTUDIO_DOWNLOAD_URL`). */}
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
+              {/* Aparece cuando existe el instalador público (`GEEKSTUDIO_DOWNLOAD_URL`). */}
               {download && (
                 <a href={download} className={geekStudioCta}>
                   Descargar para Mac
@@ -164,35 +143,43 @@ export default function GeekStudioLanding() {
               </p>
             )}
           </div>
-          <ZoomDemo />
+          <div className="mt-14">
+            <BeforeAfter />
+            <p className="mt-4 text-center text-sm text-[#9AA7AA]">Arrastra la línea para comparar. Es la misma grabación, exportada desde Geek Studio.</p>
+          </div>
         </div>
       </section>
 
-      <section className="border-t border-[#232D33] py-20">
+      <section className="pb-24">
+        <div className={`${wrap} grid gap-6 lg:grid-cols-2`}>
+          <article className={card}>
+            <h2 className={cardTitle}>Corta el video borrando palabras</h2>
+            <p className="mb-7 mt-2 text-lg leading-relaxed text-[#B7B9BA]">Geek Studio escribe lo que dijiste. Haz clic en una palabra y ese pedazo sale del video.</p>
+            <WordCutDemo />
+          </article>
+          <article className={card}>
+            <h2 className={cardTitle}>Un video para cada red</h2>
+            <p className="mb-7 mt-2 text-lg leading-relaxed text-[#B7B9BA]">Elige entre 18 fondos 3D y saca la misma grabación horizontal, vertical o cuadrada.</p>
+            <BackdropDemo />
+          </article>
+        </div>
+      </section>
+
+      <section className="border-t border-[#232D33] py-24">
         <div className={wrap}>
-          <h2 className={`${h2} max-w-[24ch] text-balance`}>Grabas una vez y el video sale editado</h2>
-          <div className="mt-10 grid gap-x-14 gap-y-10 lg:grid-cols-[1fr_1.05fr]">
-            <dl className="space-y-8">
-              {features.map((f) => (
-                <div key={f.title}>
-                  <dt className="text-xl font-semibold text-[#F2F5F4]">{f.title}</dt>
-                  <dd className="mt-1.5 max-w-[52ch] leading-relaxed text-[#B7B9BA]">{f.body}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="space-y-10 lg:sticky lg:top-28 lg:self-start">
-              <figure>
-                <Shot src="/geekstudio-app/barra.jpg" alt="Barra flotante de Geek Studio: eliges ventana, micrófono, cámara y sonido, y mientras grabas puedes pausar o detener" width={840} height={280} />
-                <figcaption className="mt-3 text-sm text-[#9AA7AA]">Eliges la ventana en la barra flotante y empiezas a grabar.</figcaption>
-              </figure>
-              <figure>
-                <Shot src="/geekstudio-app/editor.jpg" alt="Editor de Geek Studio con la vista previa del video y la línea de tiempo con cortes y acercamientos" width={1600} height={1000} />
-                <figcaption className="mt-3 text-sm text-[#9AA7AA]">
-                  Al terminar se abre el editor. En la línea de tiempo cortas el video y mueves, alargas o borras los acercamientos.
-                </figcaption>
-              </figure>
-            </div>
-          </div>
+          <h2 className={`${h2} mx-auto max-w-[22ch] text-balance text-center`}>Terminas de grabar y ya tienes tu video</h2>
+          <p className="mx-auto mt-4 max-w-[54ch] text-balance text-center text-lg leading-relaxed text-[#B7B9BA]">
+            El editor se abre con los acercamientos puestos. Todo se hace en tu Mac: tu grabación no se sube a ningún lado.
+          </p>
+          <Shot src="/geekstudio-app/editor.jpg?v=2" alt="Editor de Geek Studio con la vista previa del video, los fondos y la línea de tiempo con cortes y acercamientos" width={1600} height={1000} className="mt-12 shadow-[0_40px_90px_-20px_rgba(0,0,0,0.75)]" />
+          <dl className="mt-14 grid gap-x-10 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map((f) => (
+              <div key={f.title}>
+                <dt className="text-lg font-semibold text-[#F2F5F4]">{f.title}</dt>
+                <dd className="mt-1.5 leading-relaxed text-[#B7B9BA]">{f.body}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
