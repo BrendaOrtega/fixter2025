@@ -44,6 +44,13 @@ export default function GeekStudioTesters() {
         )}
         <button className={geekStudioCta}>Descargar para Mac</button>
       </Form>
+      <p>
+        ¿No tienes código?{" "}
+        <a className={geekStudioLink} href="mailto:brenda@fixter.org?subject=Quiero%20probar%20la%20beta%20de%20Geek%20Studio">
+          Pídelo por correo a brenda@fixter.org
+        </a>
+        .
+      </p>
       <h2 className="pt-4 text-xl font-semibold text-[#F2F5F4]">Cómo instalarla</h2>
       <ol className="list-decimal space-y-2 pl-5">
         {steps.map((s) => (

@@ -1,6 +1,7 @@
 // Piezas de Geek Studio: el hero de la home, el formulario de pago y el marco de las pantallas chicas.
 import { useState, type ReactNode } from "react";
 import { Form, useNavigation } from "react-router";
+import icono from "~/assets/geekstudio/icono.webp";
 import { BeforeAfter } from "~/components/geekstudio/GeekStudioDemos";
 import { GEEKSTUDIO_PRICE, mxn, type GeekStudioPlan } from "~/lib/geekstudio";
 
@@ -143,8 +144,19 @@ export function GeekStudioHomeHero() {
   return (
     <section id="geekstudio" className="w-full overflow-hidden bg-background px-4 pb-24 pt-32 text-[#D9E0DE] md:px-10 md:pt-36">
       <div className="mx-auto max-w-3xl text-center">
-        <p className="text-lg font-semibold text-brand-500">Geek Studio, la app para Mac de FixterGeek</p>
-        <h1 className="mt-3 text-4xl font-bold !leading-[1.08] tracking-tight text-white [text-wrap:balance] md:text-6xl">
+        <div className="flex items-center justify-center gap-4 text-left">
+          <img src={icono} alt="" width={64} height={64} className="h-16 w-16 shrink-0" />
+          <div>
+            <p className="font-semibold leading-snug text-brand-500 md:text-lg">Geek Studio, la app para Mac de FixterGeek</p>
+            <a
+              href="/geekstudio/testers"
+              className="inline-block py-1.5 text-sm text-colorParagraph underline decoration-[#7C8A8E] underline-offset-4 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+            >
+              Ayúdanos a probar la beta
+            </a>
+          </div>
+        </div>
+        <h1 className="mt-6 text-4xl font-bold !leading-[1.08] tracking-tight text-white [text-wrap:balance] md:text-6xl">
           ¿Grabas las ventanas de tu Mac para enseñar o vender?
         </h1>
         <p className="mx-auto mt-5 max-w-[52ch] text-lg text-colorParagraph [text-wrap:balance]">
