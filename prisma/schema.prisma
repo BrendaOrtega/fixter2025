@@ -903,6 +903,21 @@ model PageVisit {
   @@map("page_visits")
 }
 
+// Clic en un botón que se mide (lista cerrada en app/lib/clicks.ts). Sin cookies, IP ni persona.
+model PageClick {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  path        String
+  label       String
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([path, createdAt])
+  @@map("page_clicks")
+}
+
 // Video analytics - tracking minimalista de visualizaciones
 model VideoView {
   id        String  @id @default(auto()) @map("_id") @db.ObjectId

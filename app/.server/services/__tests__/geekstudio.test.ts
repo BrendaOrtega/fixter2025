@@ -55,6 +55,7 @@ vi.mock("~/.server/db", () => {
   };
 });
 
+vi.mock("~/.server/page-visit.server", () => ({ recordPageVisit: () => {} }));
 vi.mock("~/.server/config/settings.server", () => ({ getSetting: async () => fake.onSale }));
 vi.mock("~/.server/services/geekstudio-testers.server", () => ({
   isTesterCode: async (c: string) => c.replace(/-/g, "") === "GEEKABC123DEF456",
@@ -311,12 +312,13 @@ describe("compra", () => {
 });
 
 describe("página y descarga", () => {
+  const visit = () => landing({ request: new Request("https://www.fixtergeek.com/geekstudio") } as any);
   const go = () => download().catch((e: Response) => e.headers.get("location"));
   it("apagada no ofrece la descarga; prendida entrega la versión a la venta", async () => {
-    expect(((await landing()) as any).data).toMatchObject({ onSale: false, download: null });
+    expect(((await visit()) as any).data).toMatchObject({ onSale: false, download: null });
     expect(await go()).toBe("/geekstudio");
     fake.onSale = true;
-    expect(((await landing()) as any).data).toMatchObject({ onSale: true, download: "https://www.fixtergeek.com/geekstudio/descargar" });
+    expect(((await visit()) as any).data).toMatchObject({ onSale: true, download: "https://www.fixtergeek.com/geekstudio/descargar" });
     expect(await go()).toBe(`https://files.test/geekstudio/venta/GeekStudio-${GEEKSTUDIO_VERSION}.dmg`);
   });
 });

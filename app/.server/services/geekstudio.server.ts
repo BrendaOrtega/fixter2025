@@ -55,8 +55,8 @@ export async function findGeekStudioLicense(key: string | null | undefined): Pro
 }
 
 // ── Compra ────────────────────────────────────────────────────────────────────
-export async function createGeekStudioCheckout(plan: GeekStudioPlan) {
-  const metadata = { type: GEEKSTUDIO_TYPE, plan, consentAt: new Date().toISOString() };
+export async function createGeekStudioCheckout(plan: GeekStudioPlan, source?: string | null) {
+  const metadata = { type: GEEKSTUDIO_TYPE, plan, consentAt: new Date().toISOString(), ...(source && { source: source.slice(0, 60) }) };
   const every = plan === "month" ? "cada mes" : "cada año";
   const session = await getStripe().checkout.sessions.create({
     mode: "subscription",

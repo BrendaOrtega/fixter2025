@@ -11,6 +11,7 @@ import { LAYER } from "~/utils/layers";
 import type { User } from "~/types/models";
 import { Youtube } from "../icons/Youtube";
 import { useSelf } from "~/hooks/useSelf";
+import { YiviCta } from "~/components/yivi/YiviCta";
 import { cn } from "~/utils/cn";
 import { Triangle } from "./Triangle";
 import { FiLogOut } from "react-icons/fi";
@@ -106,6 +107,7 @@ export const SquigglyUnderline = () => {
 export const NavBar = ({ user }: { user?: User }) => {
   const [scope, animate] = useAnimate();
   const [isOpen, setIsOpen] = useState(false);
+  const onYivi = useLocation().pathname === "/yivi";
 
   const toggleMenu = () => {
     if (isOpen) {
@@ -121,7 +123,7 @@ export const NavBar = ({ user }: { user?: User }) => {
     <section
       ref={scope}
       data-site-nav
-      className=" w-full px-6 md:px-[5%] xl:px-0 fixed backdrop-blur z-[200]"
+      className=" w-full px-6 md:px-[5%] xl:px-6 fixed backdrop-blur z-[200]"
     >
       {/* Dentro del club (`.club-v2`, ver ClubShell) esta barra no se muestra: la barra del club
           trae el logo, la navegación y el menú de la cuenta. Va por CSS para que aplique desde
@@ -129,7 +131,7 @@ export const NavBar = ({ user }: { user?: User }) => {
       <style>{`body:has(.club-v2) [data-site-nav] { display: none !important; }`}</style>
       <nav className="flex relative z-[210] max-w-7xl mx-auto py-2 md:py-4 items-center justify-between ">
         <Link to="/">
-          <img className="h-7" src="/logo.png" alt="logo" />
+          <img className="h-7" src="/logo.png" alt="FixterGeek, inicio" />
         </Link>
         {/* `data-site-nav-extra`: dentro del club (ClubShell) sólo queda el logo; el club trae su propia barra. */}
         <div data-site-nav-extra className="lg:flex items-center gap-8 hidden ">
@@ -145,6 +147,8 @@ export const NavBar = ({ user }: { user?: User }) => {
           <SquigglyUnderline />
           {user?.email ? (
             <UserMenu user={user} />
+          ) : onYivi ? (
+            <YiviCta place="cta-menu" className={cn(navText, navFocus, "bg-brand-500 px-4 text-background hover:bg-brand-100")} />
           ) : (
             <Link to="/login" className={cn(navText, navFocus, "bg-brand-900 px-4 text-white hover:bg-[#22343A]")}>
               Iniciar sesión
@@ -330,6 +334,7 @@ const MobileMenu = ({
   isOpen: boolean;
 }) => {
   const { googleLoginHandler } = useGoogleLogin();
+  const onYivi = useLocation().pathname === "/yivi";
   const navigate = useNavigate();
   const handleNavigation = (path: To) => {
     toggleMenu();
@@ -338,6 +343,7 @@ const MobileMenu = ({
   return (
     <motion.div
       id="drawer"
+      inert={!isOpen}
       style={{
         y: "-120%",
       }}
@@ -347,6 +353,7 @@ const MobileMenu = ({
         {navigation.map((item, i) => (
           <NavItem key={item.name} onClick={toggleMenu} as="Link" to={item.link} external={item.external} index={i + 1} isOpen={isOpen} title={item.name} />
         ))}
+        {onYivi && <YiviCta place="cta-menu" className="my-4 inline-flex min-h-12 items-center self-center rounded-full bg-brand-500 px-7 text-lg font-semibold text-background" />}
         {user?.email ? (
           <>
             <NavItem
@@ -438,6 +445,10 @@ const Burger = ({
   }, [isOpen]);
   return (
     <button
+      type="button"
+      aria-label={isOpen ? "Cerrar menú" : "Abrir menú"}
+      aria-expanded={isOpen}
+      aria-controls="drawer"
       onClick={onClick}
       ref={scope}
       className="flex lg:hidden flex-col gap-2 relative"

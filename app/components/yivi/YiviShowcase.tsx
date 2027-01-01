@@ -13,14 +13,15 @@ import ideaPoster from "~/assets/yivi/idea.webp";
 import tula from "~/assets/yivi/tula.mp4";
 import tulaPoster from "~/assets/yivi/tula.webp";
 import { useInView } from "~/components/geekstudio/useInView";
+import { recordClick, type ClickLabel } from "~/lib/clicks";
 import { Yivi, type YiviMood } from "./Yivi";
 
-export const YIVI_VIDEOS: { name: string; kind: string; src: string; poster: string; mood: YiviMood }[] = [
-  { name: "El corrido de Yivi", kind: "Una canción con músicos en 3D", src: corrido, poster: corridoPoster, mood: "dance" },
-  { name: "La idea atorada", kind: "Un cuento que se abre como libro", src: idea, poster: ideaPoster, mood: "happy" },
-  { name: "La pirámide de Cholula", kind: "Un dato explicado a escala", src: cholula, poster: cholulaPoster, mood: "yes" },
-  { name: "Los gigantes de Tula", kind: "Un misterio en papel recortado", src: tula, poster: tulaPoster, mood: "surprised" },
-  { name: "Mercadito Verde", kind: "Un anuncio de fruta a domicilio", src: mercadito, poster: mercaditoPoster, mood: "celebrate" },
+export const YIVI_VIDEOS: { id: ClickLabel; name: string; kind: string; src: string; poster: string; mood: YiviMood }[] = [
+  { id: "video-corrido", name: "El corrido de Yivi", kind: "Una canción con músicos en 3D", src: corrido, poster: corridoPoster, mood: "dance" },
+  { id: "video-idea", name: "La idea atorada", kind: "Un cuento que se abre como libro", src: idea, poster: ideaPoster, mood: "happy" },
+  { id: "video-cholula", name: "La pirámide de Cholula", kind: "Un dato explicado a escala", src: cholula, poster: cholulaPoster, mood: "yes" },
+  { id: "video-tula", name: "Los gigantes de Tula", kind: "Un misterio en papel recortado", src: tula, poster: tulaPoster, mood: "surprised" },
+  { id: "video-mercadito", name: "Mercadito Verde", kind: "Un anuncio de fruta a domicilio", src: mercadito, poster: mercaditoPoster, mood: "celebrate" },
 ];
 
 const STALL_MS = 6000; // sin avanzar este tiempo, se vuelve a pedir desde donde iba
@@ -34,6 +35,7 @@ export function YiviShowcase() {
   const [paused, setPaused] = useState(true);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false); // el video espera a que la página termine de cargar
   const [mood, setMood] = useState<YiviMood>("hello");
   // Se pausa sólo cuando el video ya casi no se ve: antes se callaba con bajar un poco la página.
   const [box, inView] = useInView<HTMLDivElement>(0.05);
@@ -70,10 +72,17 @@ export function YiviShowcase() {
   }, [mood]);
 
   useEffect(() => {
+    const done = () => setLoaded(true);
+    if (document.readyState === "complete") return done();
+    window.addEventListener("load", done, { once: true });
+    return () => window.removeEventListener("load", done);
+  }, []);
+
+  useEffect(() => {
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!inView) video.current!.pause();
-    else if (!stopped.current && (!calm || !muted)) play();
-  }, [inView]);
+    else if (loaded && !stopped.current && (!calm || !muted)) play();
+  }, [inView, loaded]);
 
   // Vuelve a pedir el video y sigue en el mismo segundo.
   const reload = () => {
@@ -96,6 +105,7 @@ export function YiviShowcase() {
   }, [loading, paused, picked]);
 
   const pick = (i: number) => {
+    recordClick(YIVI_VIDEOS[i].id);
     stopped.current = false;
     retries.current = 0;
     // El cambio se aplica ya, para que `play()` ocurra dentro del toque y conserve el sonido.
@@ -122,6 +132,7 @@ export function YiviShowcase() {
     v.muted = !muted;
     setMuted(!muted);
     if (!muted) return;
+    recordClick("sonido");
     v.currentTime = 0; // con sonido se ve desde el principio
     stopped.current = false;
     setMood(now.mood);

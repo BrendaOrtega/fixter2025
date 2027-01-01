@@ -24,6 +24,7 @@ import { GeekStudioHomeHero } from "~/components/geekstudio/GeekStudioBlocks";
 import { YiviBanner } from "~/components/yivi/YiviBanner";
 import { LiveHomeSection } from "~/components/live/LiveBlocks";
 import { SoftwareFactoryBand } from "~/components/common/SoftwareFactoryBand";
+import { recordPageVisit } from "~/.server/page-visit.server";
 import { getUserOrNull } from "~/.server/dbGetters";
 import { geekStudioOnSale } from "~/.server/services/geekstudio.server";
 import type { Route } from "./+types/home";
@@ -242,6 +243,7 @@ async function loadHomePodcast(): Promise<HomePodcast | null> {
 
 // esto es para prerender, si no: evitar.
 export const loader = async ({ request }: Route.LoaderArgs) => {
+  recordPageVisit(request); // analítica por UTM, sin cookies
   const user = await getUserOrNull(request);
   const isAdmin = user?.role === "ADMIN";
 

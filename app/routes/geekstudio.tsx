@@ -1,6 +1,6 @@
 // `/geekstudio`: venta de Geek Studio, la app de Mac para grabar ventanas. La venta se prende en
 // `/admin/ajustes`; apagada, el botón dice «Muy pronto» y el servidor rechaza el cobro.
-import { data, redirect, useActionData, useLoaderData, type ActionFunctionArgs } from "react-router";
+import { data, redirect, useActionData, useLoaderData, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import icono from "~/assets/geekstudio/icono.webp";
 import { Footer } from "~/components/Footer";
 import { CameraTour } from "~/components/geekstudio/CameraTour";
@@ -9,6 +9,7 @@ import { GeekStudioCheckout, geekStudioCta, geekStudioCtaQuiet, geekStudioLink }
 import { BackdropDemo, BeforeAfter, WordCutDemo } from "~/components/geekstudio/GeekStudioDemos";
 import { PublishDemo } from "~/components/geekstudio/PublishDemo";
 import { RoomPreview } from "~/components/live/LiveBlocks";
+import { recordPageVisit } from "~/.server/page-visit.server";
 import { createGeekStudioCheckout, GEEKSTUDIO_DOWNLOAD_URL, geekStudioOnSale } from "~/.server/services/geekstudio.server";
 import { addMonths, GEEKSTUDIO_PRICE, isGeekStudioPlan, longDate, mxn } from "~/lib/geekstudio";
 import getMetaTags from "~/utils/getMetaTags";
@@ -24,7 +25,8 @@ export const meta = () =>
     keywords: "grabar ventana en mac, grabar demo de software, zoom automático en video, grabador de pantalla para mac",
   });
 
-export const loader = async () => {
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  recordPageVisit(request); // analítica por UTM, sin cookies
   const now = new Date();
   const onSale = await geekStudioOnSale();
   return data({
@@ -40,7 +42,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const plan = form.get("plan");
   if (!isGeekStudioPlan(plan)) return data({ error: "Elige el plan mensual o el anual." }, { status: 400 });
   if (form.get("accept") !== "on") return data({ error: "Marca la casilla que autoriza el cobro para continuar." }, { status: 400 });
-  const url = await createGeekStudioCheckout(plan).catch((e) => {
+  const url = await createGeekStudioCheckout(plan, new URL(request.url).searchParams.get("utm_source")).catch((e) => {
     console.error("[geekstudio] checkout:", e instanceof Error ? e.message : e);
     return null;
   });

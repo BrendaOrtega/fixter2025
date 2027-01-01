@@ -1,3 +1,4 @@
+import { recordPageVisit } from "~/.server/page-visit.server";
 import {
   createRef,
   useEffect,
@@ -37,6 +38,7 @@ export const meta = ({ location }: Route.MetaArgs) => {
 };
 
 export const loader = async ({ request, params }: Route.LoaderArgs) => {
+  recordPageVisit(request); // analítica por UTM, sin cookies
   const url = new URL(request.url); // better working with parsers
   const search = url.searchParams.get("search") ?? "";
   const skip = url.searchParams.get("skip")

@@ -41,16 +41,37 @@ export function Yivi({ mood = "idle", className = "" }: { mood?: YiviMood; class
   const ship = useRef<Ship | null>(null);
   const wanted = useRef<YiviMood>(mood);
   wanted.current = mood;
+  // El rig dibuja todo lo que siga en el documento, se vea o no. Por eso va en un cajón que se quita al salir de la
+  // vista (queda el dibujo fijo, del mismo tamaño) y se pone otra vez al volver.
   useEffect(() => {
-    let gone = false;
-    loadRig().then(
-      (r) => {
-        if (!gone && host.current) ship.current = r.mount(host.current, wanted.current);
+    const box = host.current!;
+    let near = false;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        near = e.isIntersecting;
+        if (!near) {
+          if (ship.current) box.innerHTML = STILL.__html;
+          ship.current = null;
+          return;
+        }
+        loadRig().then(
+          (r) => {
+            if (!near || ship.current) return;
+            const stage = document.createElement("span");
+            stage.style.display = "block";
+            box.replaceChildren(stage);
+            ship.current = r.mount(stage, wanted.current);
+          },
+          () => {},
+        );
       },
-      () => {},
+      { rootMargin: "120px" },
     );
+    io.observe(box);
     return () => {
-      gone = true;
+      near = false;
+      ship.current = null;
+      io.disconnect();
     };
   }, []);
   useEffect(() => ship.current?.set(mood), [mood]);

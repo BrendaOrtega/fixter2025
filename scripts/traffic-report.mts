@@ -1,6 +1,6 @@
 #!/usr/bin/env npx tsx
 /**
- * Reporte de tráfico por UTM (SÓLO LECTURA) sobre el modelo PageVisit.
+ * Reporte de tráfico por UTM (SÓLO LECTURA) sobre los modelos PageVisit y PageClick.
  *
  *   npx tsx --env-file=.env scripts/traffic-report.mts                  # últimas 24 h
  *   npx tsx --env-file=.env scripts/traffic-report.mts --since 6h       # horas (6h), días (7d) o minutos (30m)
@@ -36,7 +36,7 @@ export function countBy<T>(rows: T[], key: (r: T) => string): [string, number][]
 
 const show = (title: string, rows: [string, number][]) => {
   console.log(`\n${title}`);
-  if (!rows.length) return console.log("  (sin visitas)");
+  if (!rows.length) return console.log("  (nada)");
   for (const [k, n] of rows) console.log(`  ${String(n).padStart(6)}  ${k}`);
 };
 
@@ -51,6 +51,12 @@ async function main() {
   show("Por utm_source", countBy(rows, (r) => r.utmSource ?? "(sin utm)"));
   show("Por path / utm_campaign / utm_source", countBy(rows, (r) => `${r.path}  ${r.utmCampaign ?? "-"}  ${r.utmSource ?? "-"}`));
   show("Referrer sin utm", countBy(rows.filter((r) => !r.utmSource), (r) => r.referrer ?? "(directo)").slice(0, 10));
+
+  // Una página también se abre desde otra del sitio, y eso no cuenta como visita: puede haber más clics que llegadas.
+  const clicks = await db.pageClick.findMany({ where: { createdAt: { gte: from } } });
+  console.log(`\nClics: ${clicks.length}`);
+  show("Clics por página y botón", countBy(clicks, (r) => `${r.path}  ${r.label}`));
+  show("Clics por botón y origen", countBy(clicks, (r) => `${r.label}  ${r.utmSource ?? "(sin utm)"}`));
 }
 
 // Sólo corre al ejecutarse directo, no al importarse en tests.

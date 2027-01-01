@@ -4,6 +4,7 @@ import { Form, Link, useNavigation } from "react-router";
 import icono from "~/assets/geekstudio/icono.webp";
 import yivi from "~/assets/yivi/yivi.svg";
 import { BeforeAfter } from "~/components/geekstudio/GeekStudioDemos";
+import { recordClick } from "~/lib/clicks";
 import { GEEKSTUDIO_PRICE, mxn, type GeekStudioPlan } from "~/lib/geekstudio";
 
 export const geekStudioCta =
@@ -166,7 +167,7 @@ export function GeekStudioHomeHero({ onSale }: { onSale: boolean }) {
           Grabas tu ventana una vez. Geek Studio acerca la imagen en cada clic, agranda el cursor, le pone fondo 3D y escribe los subtítulos.
         </p>
         <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
-          <a href="/geekstudio" className={geekStudioCta}>
+          <a href="/geekstudio" onClick={() => recordClick("geekstudio-hero")} className={geekStudioCta}>
             Conoce Geek Studio
           </a>
           <span className="text-colorCaption">
@@ -176,6 +177,7 @@ export function GeekStudioHomeHero({ onSale }: { onSale: boolean }) {
         {/* Salida para quien no graba su pantalla. Va sin botón: el principal de este hero es Geek Studio. */}
         <Link
           to="/yivi"
+          onClick={() => recordClick("yivi-linea")}
           className="group mt-5 inline-flex min-h-11 items-center gap-2 rounded-full text-left text-[15px] text-colorParagraph transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500"
         >
           <img src={yivi} alt="" width={44} height={44} className="-my-2 w-11 shrink-0 transition-transform duration-300 group-hover:-translate-y-1 motion-reduce:transition-none" />

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import corrido from "~/assets/yivi/corrido.webp";
 import idea from "~/assets/yivi/idea.webp";
 import tula from "~/assets/yivi/tula.webp";
+import { recordClick } from "~/lib/clicks";
 import { Yivi } from "./Yivi";
 
 const fan = [
@@ -21,6 +22,7 @@ export function YiviBanner({
   return (
     <Link
       to="/yivi"
+      onClick={() => recordClick("yivi-franja")}
       className="group flex flex-col items-center gap-6 overflow-hidden rounded-3xl bg-[#191A20] px-6 pt-8 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500 md:flex-row md:gap-8 md:px-10 md:pt-0 md:text-left"
     >
       <Yivi mood="idle" className="-my-4 w-32 shrink-0 md:w-40" />

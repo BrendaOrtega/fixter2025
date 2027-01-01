@@ -3,14 +3,15 @@
 import { useEffect, useState } from "react";
 import { FaFacebook, FaLinkedin, FaYoutube } from "react-icons/fa";
 import { useInView } from "~/components/geekstudio/useInView";
+import { recordClick, type ClickLabel } from "~/lib/clicks";
 import { Yivi } from "./Yivi";
 
-const REQUESTS = [
-  { title: "Cambia lo que le digas", from: "Tú", ask: "Pon el precio más grande", body: "Se lo escribes con tus palabras. También puedes tocar una parte del video y decirle qué le cambias." },
-  { title: "Usa tu marca", from: "Tú", ask: "Usa mi logo y mis colores", body: "Subes tu logo, tus fotos o la liga de tu página, y de ahí toma tus colores y tus datos." },
-  { title: "Le pone voz", from: "Tú", ask: "Ponle una voz mexicana", body: "La voz de Santa es gratis. Hay otras 116 para escoger, 33 de ellas mexicanas." },
-  { title: "Trabaja con tu equipo", from: "Brenda", ask: "Que salgan tres conchas", body: "Invitas con una liga y decides quién sólo mira y quién también pide cambios." },
-  { title: "Publica en tus redes", from: "Tú", ask: "Publícalo el lunes a las 10", body: "Lo publica o lo programa en YouTube, Facebook y LinkedIn cuando tú se lo pides." },
+const REQUESTS: { id: ClickLabel; title: string; from: string; ask: string; body: string }[] = [
+  { id: "peticion-cambios", title: "Cambia lo que le digas", from: "Tú", ask: "Pon el precio más grande", body: "Se lo escribes con tus palabras. También puedes tocar una parte del video y decirle qué le cambias. Cada video trae 5 cambios platicando con ella." },
+  { id: "peticion-marca", title: "Usa tu marca", from: "Tú", ask: "Usa mi logo y mis colores", body: "Subes tu logo, tus fotos o la liga de tu página, y de ahí toma tus colores y tus datos." },
+  { id: "peticion-voz", title: "Le pone voz", from: "Tú", ask: "Ponle una voz mexicana", body: "La voz de Santa es gratis. Hay otras 116 para escoger, 33 de ellas mexicanas." },
+  { id: "peticion-equipo", title: "Trabaja con tu equipo", from: "Brenda", ask: "Que salgan tres conchas", body: "Invitas con una liga y decides quién sólo mira y quién también pide cambios." },
+  { id: "peticion-redes", title: "Publica en tus redes", from: "Tú", ask: "Publícalo el lunes a las 10", body: "Lo publica o lo programa en YouTube, Facebook y LinkedIn cuando tú se lo pides. Para Instagram, TikTok o WhatsApp, lo bajas y lo subes tú." },
 ];
 const NETWORKS = [
   { name: "YouTube", Icon: FaYoutube, color: "#FF0033" },
@@ -136,6 +137,7 @@ export function YiviRequests({ heading }: { heading: string }) {
   }, [inView, auto, step]);
 
   const pick = (i: number) => {
+    recordClick(REQUESTS[i].id);
     setAuto(false);
     setStep(i);
     setDone(i - 1); // vuelve a hacer ese cambio, para que se vea
@@ -205,7 +207,10 @@ export function YiviRequests({ heading }: { heading: string }) {
                 </h3>
                 <div id={`yr-${i}`} className={`grid transition-[grid-template-rows,visibility] duration-500 ease-out ${open ? "visible grid-rows-[1fr]" : "invisible grid-rows-[0fr]"}`}>
                   <p className="overflow-hidden">
-                    <span className="block min-h-[108px] max-w-[52ch] pb-5 sm:min-h-0 text-lg leading-relaxed text-[#B7B9BA]">{r.body}</span>
+                    <span className="block min-h-[136px] max-w-[52ch] pb-5 sm:min-h-0 text-lg leading-relaxed text-[#B7B9BA]">
+                      {r.body}
+                      <span className="sr-only"> Por ejemplo: «{r.ask}».</span>
+                    </span>
                   </p>
                 </div>
                 {open && <span className={`absolute inset-x-0 -bottom-px h-0.5 bg-brand-500 ${auto && i < REQUESTS.length - 1 ? "yr-time" : ""}`} />}

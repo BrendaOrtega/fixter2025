@@ -1,16 +1,22 @@
 // `/yivi`: escaparate de Yivi, la agente de Ghosty Video. Ocupa el lugar de la guía `/integraciones`, que redirige aquí.
 // Lo que hace y lo que cuesta sale de https://video.ghosty.studio/llms.txt; si cambia allá, se cambia aquí.
+import { recordPageVisit } from "~/.server/page-visit.server";
 import tira from "~/assets/yivi/tira.webp";
 import { Footer } from "~/components/Footer";
-import { geekStudioCta, geekStudioLink } from "~/components/geekstudio/GeekStudioBlocks";
+import { geekStudioCta, geekStudioCtaQuiet, geekStudioLink } from "~/components/geekstudio/GeekStudioBlocks";
 import { useInView } from "~/components/geekstudio/useInView";
 import { Yivi } from "~/components/yivi/Yivi";
+import { YiviCta } from "~/components/yivi/YiviCta";
 import { YiviRequests } from "~/components/yivi/YiviRequests";
 import { YiviShowcase } from "~/components/yivi/YiviShowcase";
+import { useState } from "react";
+import type { LoaderFunctionArgs } from "react-router";
 import getMetaTags from "~/utils/getMetaTags";
 
-const APP = "https://video.ghosty.studio/?utm_source=fixtergeek&utm_medium=yivi";
-const PRICES = "https://video.ghosty.studio/anuncios-con-ia?utm_source=fixtergeek&utm_medium=yivi";
+export const loader = ({ request }: LoaderFunctionArgs) => {
+  recordPageVisit(request); // analítica por UTM, sin cookies
+  return null;
+};
 
 export const meta = () =>
   getMetaTags({
@@ -36,7 +42,7 @@ const steps = [
 ];
 
 const CSS = `
-.yv-pass{animation:yv-pass 9s cubic-bezier(.6,0,.3,1) infinite alternate;animation-play-state:paused}
+.yv-pass{animation:yv-pass 9s cubic-bezier(.6,0,.3,1) 4 alternate;animation-play-state:paused}
 .yv-strip[data-on=true] .yv-pass{animation-play-state:running}
 @keyframes yv-pass{0%,8%{left:0}20%,28%{left:16.667%}40%,48%{left:33.333%}58%,66%{left:50%}76%,82%{left:66.667%}94%,100%{left:83.333%}}
 @media (prefers-reduced-motion:reduce){.yv-pass{animation:none}}
@@ -45,13 +51,14 @@ const CSS = `
 /** Yivi pasa cuadro por cuadro sobre un video suyo. */
 function ReviewStrip() {
   const [ref, inView] = useInView<HTMLDivElement>(0.3);
+  const [reviewed, setReviewed] = useState(false); // la recorre dos veces y se queda contenta
   return (
     <div ref={ref} data-on={inView} className="yv-strip relative mt-24 sm:mt-32" aria-hidden="true">
       <style>{CSS}</style>
       <img src={tira} alt="" width={1800} height={533} loading="lazy" className="w-full rounded-xl opacity-50 sm:rounded-3xl" />
-      <div className="yv-pass absolute inset-y-0 w-1/6">
+      <div className="yv-pass absolute inset-y-0 w-1/6" onAnimationEnd={() => setReviewed(true)}>
         <div className="absolute inset-0 rounded-lg ring-2 ring-brand-500 sm:rounded-2xl sm:ring-4" />
-        <Yivi mood="search" className="absolute -top-16 left-1/2 w-24 -translate-x-1/2 sm:-top-32 sm:w-44" />
+        <Yivi mood={reviewed ? "happy" : "search"} className="absolute -top-16 left-1/2 w-24 -translate-x-1/2 sm:-top-32 sm:w-44" />
       </div>
     </div>
   );
@@ -62,18 +69,17 @@ export default function YiviPage() {
     <>
       <main className="overflow-hidden bg-background text-[#D9E0DE]">
         <section className="pb-20 pt-28 sm:pb-28 sm:pt-36">
-          <div className={`${wrap} grid items-center gap-x-12 gap-y-24 lg:grid-cols-[1fr_600px]`}>
+          <div className={`${wrap} grid items-center gap-x-12 gap-y-20 lg:grid-cols-[1fr_600px]`}>
             <div>
               <h1 className="text-balance text-[2.6rem] font-bold leading-[1.03] tracking-[-0.03em] text-[#F2F5F4] sm:text-6xl">
                 ¿Tienes algo que contar y no sabes hacer video?
               </h1>
               <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-[#B7B9BA]">
-                Platícaselo a Yivi, nuestra agente más avanzada. Ella escribe la historia, la dibuja, la anima y le pone voz y música.
+                Platícaselo a Yivi, nuestra agente de IA más avanzada. Ella escribe la historia, la dibuja, la anima y le pone voz y música. Te
+                entrega un video animado vertical para Reels, TikTok o tus estados de WhatsApp.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <a href={APP} target="_blank" rel="noopener" className={geekStudioCta}>
-                  Hacer mi video
-                </a>
+                <YiviCta place="cta-hero" className={geekStudioCta} />
                 <span className="text-[#B7B9BA]">Desde $199 MXN por video</span>
               </div>
             </div>
@@ -85,7 +91,7 @@ export default function YiviPage() {
           <div className={wrap}>
             <h2 className={`${h2} max-w-[18ch]`}>Yivi revisa su propio video antes de dártelo</h2>
             <p className="mt-5 max-w-[56ch] text-lg leading-relaxed text-[#B7B9BA]">
-              Por eso es la más avanzada de nuestros agentes: lleva el trabajo completo, desde la historia hasta la última corrección.
+              Lleva el trabajo completo, desde la historia hasta la última corrección.
             </p>
             <ReviewStrip />
             <ol className="mt-10 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
@@ -98,6 +104,7 @@ export default function YiviPage() {
                 </li>
               ))}
             </ol>
+            <YiviCta place="cta-pasos" className={`${geekStudioCtaQuiet} mt-12`} />
           </div>
         </section>
 
@@ -119,12 +126,10 @@ export default function YiviPage() {
               Tu primer video cuesta $199 MXN. Lo pagas una vez, no caduca y lo bajas en HD sin marca de agua.
             </p>
             <div className="mt-8 flex flex-col items-center gap-4">
-              <a href={APP} target="_blank" rel="noopener" className={geekStudioCta}>
-                Hacer mi video
-              </a>
-              <a href={PRICES} target="_blank" rel="noopener" className={`${geekStudioLink} py-2`}>
+              <YiviCta place="cta-cierre" className={geekStudioCta} />
+              <YiviCta place="precios" to="/anuncios-con-ia" className={`${geekStudioLink} py-2`}>
                 Ver todos los precios
-              </a>
+              </YiviCta>
             </div>
           </div>
         </section>
