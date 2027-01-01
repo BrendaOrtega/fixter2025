@@ -1,7 +1,8 @@
 // Piezas de Geek Studio: el hero de la home, el formulario de pago y el marco de las pantallas chicas.
 import { useState, type ReactNode } from "react";
-import { Form, useNavigation } from "react-router";
+import { Form, Link, useNavigation } from "react-router";
 import icono from "~/assets/geekstudio/icono.webp";
+import yivi from "~/assets/yivi/yivi.svg";
 import { BeforeAfter } from "~/components/geekstudio/GeekStudioDemos";
 import { GEEKSTUDIO_PRICE, mxn, type GeekStudioPlan } from "~/lib/geekstudio";
 
@@ -172,6 +173,16 @@ export function GeekStudioHomeHero({ onSale }: { onSale: boolean }) {
             {onSale ? "Desde" : "Muy pronto, desde"} {mxn(GEEKSTUDIO_PRICE.month)} al mes
           </span>
         </div>
+        {/* Salida para quien no graba su pantalla. Va sin botón: el principal de este hero es Geek Studio. */}
+        <Link
+          to="/yivi"
+          className="group mt-5 inline-flex min-h-11 items-center gap-2 rounded-full text-left text-[15px] text-colorParagraph transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500"
+        >
+          <img src={yivi} alt="" width={44} height={44} className="-my-2 w-11 shrink-0 transition-transform duration-300 group-hover:-translate-y-1 motion-reduce:transition-none" />
+          <span>
+            ¿No tienes qué grabar? <span className="inline-block text-brand-500 underline underline-offset-4">Yivi crea tu video</span>
+          </span>
+        </Link>
       </div>
       <div className="mx-auto mt-12 max-w-[1080px]">
         <BeforeAfter />

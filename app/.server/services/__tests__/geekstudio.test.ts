@@ -118,6 +118,7 @@ vi.mock("stripe", () => ({
   },
 }));
 
+import { MemoryRouter } from "react-router";
 import { GeekStudioHomeHero } from "~/components/geekstudio/GeekStudioBlocks";
 import * as geekstudio from "~/.server/services/geekstudio.server";
 import { addMonths, billingMonth, GEEKSTUDIO_VERSION, isGeekStudioActive, needsOfferEmail, needsRenewalNotice, openOffer } from "~/lib/geekstudio";
@@ -321,7 +322,7 @@ describe("página y descarga", () => {
 });
 
 it("el hero de la home sólo ofrece la app con la venta prendida", () => {
-  const html = (onSale: boolean) => renderToStaticMarkup(createElement(GeekStudioHomeHero, { onSale }));
+  const html = (onSale: boolean) => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(GeekStudioHomeHero, { onSale })));
   expect(html(false)).toContain("Muy pronto");
   expect(html(false)).not.toContain("Descárgala");
   expect(html(true)).toContain('href="/geekstudio#precio"');

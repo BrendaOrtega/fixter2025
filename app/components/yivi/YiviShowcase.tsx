@@ -1,26 +1,30 @@
-// El escaparate de `/yivi`: escoges un video y Yivi reacciona mientras entra. Todos los hizo ella en video.ghosty.studio y
-// son nuestros (Ghosty, FixterGeek y MailMask): los de clientes no se publican aquí.
+// El escaparate de `/yivi`: escoges un video y Yivi reacciona mientras entra. Son nuestros, más Mercadito Verde,
+// que bliss autorizó mostrar; los demás de clientes no se publican. El orden también es suyo (1-ene-2027).
 import { useEffect, useRef, useState } from "react";
-import cerro from "~/assets/yivi/cerro.mp4";
-import cerroPoster from "~/assets/yivi/cerro.webp";
+import { flushSync } from "react-dom";
+import cholula from "~/assets/yivi/cholula.mp4";
+import cholulaPoster from "~/assets/yivi/cholula.webp";
 import corrido from "~/assets/yivi/corrido.mp4";
 import corridoPoster from "~/assets/yivi/corrido.webp";
+import mercadito from "~/assets/yivi/mercadito.mp4";
+import mercaditoPoster from "~/assets/yivi/mercadito.webp";
 import idea from "~/assets/yivi/idea.mp4";
 import ideaPoster from "~/assets/yivi/idea.webp";
-import precio from "~/assets/yivi/precio.mp4";
-import precioPoster from "~/assets/yivi/precio.webp";
 import tula from "~/assets/yivi/tula.mp4";
 import tulaPoster from "~/assets/yivi/tula.webp";
 import { useInView } from "~/components/geekstudio/useInView";
 import { Yivi, type YiviMood } from "./Yivi";
 
-export const YIVI_VIDEOS: { name: string; kind: string; src: string; poster: string; sound: boolean; mood: YiviMood }[] = [
-  { name: "Los gigantes de Tula", kind: "Un misterio en papel recortado", src: tula, poster: tulaPoster, sound: true, mood: "surprised" },
-  { name: "La idea atorada", kind: "Un cuento que se abre como libro", src: idea, poster: ideaPoster, sound: true, mood: "happy" },
-  { name: "El corrido de Yivi", kind: "Una canción con músicos en 3D", src: corrido, poster: corridoPoster, sound: true, mood: "dance" },
-  { name: "La pirámide de Cholula", kind: "Un dato explicado a escala", src: cerro, poster: cerroPoster, sound: false, mood: "yes" },
-  { name: "El precio de MailMask", kind: "Un anuncio con función de teatro", src: precio, poster: precioPoster, sound: false, mood: "celebrate" },
+export const YIVI_VIDEOS: { name: string; kind: string; src: string; poster: string; mood: YiviMood }[] = [
+  { name: "El corrido de Yivi", kind: "Una canción con músicos en 3D", src: corrido, poster: corridoPoster, mood: "dance" },
+  { name: "La idea atorada", kind: "Un cuento que se abre como libro", src: idea, poster: ideaPoster, mood: "happy" },
+  { name: "La pirámide de Cholula", kind: "Un dato explicado a escala", src: cholula, poster: cholulaPoster, mood: "yes" },
+  { name: "Los gigantes de Tula", kind: "Un misterio en papel recortado", src: tula, poster: tulaPoster, mood: "surprised" },
+  { name: "Mercadito Verde", kind: "Un anuncio de fruta a domicilio", src: mercadito, poster: mercaditoPoster, mood: "celebrate" },
 ];
+
+const STALL_MS = 6000; // sin avanzar este tiempo, se vuelve a pedir desde donde iba
+const MAX_RETRIES = 3;
 
 const ring = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500";
 
@@ -28,11 +32,37 @@ export function YiviShowcase() {
   const [picked, setPicked] = useState(0);
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [mood, setMood] = useState<YiviMood>("hello");
-  const [box, inView] = useInView<HTMLDivElement>(0.35);
+  // Se pausa sólo cuando el video ya casi no se ve: antes se callaba con bajar un poco la página.
+  const [box, inView] = useInView<HTMLDivElement>(0.05);
+  // Un solo <video> para los cinco: Safari da permiso de sonar al elemento, y uno nuevo lo pierde.
   const video = useRef<HTMLVideoElement>(null);
   const stopped = useRef(false); // la persona lo pausó: no se reanuda solo
+  const retries = useRef(0);
   const now = YIVI_VIDEOS[picked];
+
+  // Cuando la red falla, el navegador también manda «pause»: ese no lo pidió nadie y no debe frenar los reintentos.
+  const hasSource = () => !video.current!.error && video.current!.networkState !== HTMLMediaElement.NETWORK_NO_SOURCE;
+  // Estos avisos llegan también al vaciarse, o atrasados del video anterior: sólo cuentan si ya hay imagen.
+  const advanced = () => {
+    if (video.current!.readyState < 3) return;
+    setLoading(false);
+    retries.current = 0;
+  };
+
+  const play = () => {
+    setFailed(false);
+    const v = video.current!;
+    v.play().catch((e: DOMException) => {
+      if (e.name === "AbortError") return; // se cambió de video antes de que arrancara
+      // El navegador pidió un toque: queda en «Reproducir». Cualquier otra cosa es la red: se sigue intentando.
+      const blocked = e.name === "NotAllowedError";
+      setPaused(blocked);
+      setLoading(!blocked);
+    });
+  };
 
   useEffect(() => {
     const t = setTimeout(() => setMood("idle"), 2800);
@@ -40,32 +70,62 @@ export function YiviShowcase() {
   }, [mood]);
 
   useEffect(() => {
-    const v = video.current!;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (inView && !stopped.current && (!calm || !muted)) v.play().catch(() => {});
-    else v.pause();
-  }, [inView, picked]);
+    if (!inView) video.current!.pause();
+    else if (!stopped.current && (!calm || !muted)) play();
+  }, [inView]);
+
+  // Vuelve a pedir el video y sigue en el mismo segundo.
+  const reload = () => {
+    const v = video.current!;
+    const at = v.currentTime;
+    v.load();
+    if (at) v.addEventListener("loadedmetadata", () => (v.currentTime = at), { once: true });
+    play();
+  };
+
+  useEffect(() => {
+    if (!loading || paused) return;
+    const t = setInterval(() => {
+      if (retries.current++ < MAX_RETRIES) return reload();
+      video.current!.pause();
+      setPaused(true);
+      setFailed(true);
+    }, STALL_MS);
+    return () => clearInterval(t);
+  }, [loading, paused, picked]);
 
   const pick = (i: number) => {
     stopped.current = false;
-    setPicked(i);
-    setMood(YIVI_VIDEOS[i].mood);
+    retries.current = 0;
+    // El cambio se aplica ya, para que `play()` ocurra dentro del toque y conserve el sonido.
+    flushSync(() => {
+      setPicked(i);
+      setMood(YIVI_VIDEOS[i].mood);
+      setLoading(true);
+    });
+    play();
   };
   const toggle = () => {
     const v = video.current!;
-    stopped.current = !v.paused;
-    if (v.paused) v.play().catch(() => {});
-    else v.pause();
+    stopped.current = !paused;
+    if (!paused) {
+      setPaused(true);
+      return v.pause();
+    }
+    retries.current = 0;
+    if (failed || v.error) reload();
+    else play();
   };
   const sound = () => {
     const v = video.current!;
-    if (muted) {
-      v.currentTime = 0; // con sonido se ve desde el principio
-      stopped.current = false;
-      v.play().catch(() => {});
-      setMood(now.mood);
-    }
+    v.muted = !muted;
     setMuted(!muted);
+    if (!muted) return;
+    v.currentTime = 0; // con sonido se ve desde el principio
+    stopped.current = false;
+    setMood(now.mood);
+    play();
   };
 
   return (
@@ -73,28 +133,29 @@ export function YiviShowcase() {
       <div className="relative sm:w-[340px] sm:shrink-0">
         <Yivi mood={mood} className="absolute -left-4 -top-16 z-10 w-32 sm:-left-16 sm:-top-20 sm:w-44" />
         <video
-          key={now.src}
           ref={video}
           src={now.src}
           poster={now.poster}
-          muted={muted || !now.sound}
+          muted={muted}
           loop
           playsInline
           preload="none"
+          onClick={toggle}
           onPlay={() => setPaused(false)}
-          onPause={() => setPaused(true)}
-          aria-label={`${now.name}, video hecho por Yivi`}
-          className="aspect-[9/16] w-full rounded-[28px] bg-[#191A20] object-cover"
+          onPause={() => hasSource() && setPaused(true)}
+          onWaiting={() => setLoading(true)}
+          onPlaying={advanced}
+          onTimeUpdate={advanced}
+          aria-label={`Video: ${now.name}`}
+          className="aspect-[9/16] w-full cursor-pointer rounded-[28px] bg-[#191A20] object-cover"
         />
         <div className="absolute inset-x-3 bottom-3 flex justify-between gap-2">
           <button type="button" onClick={toggle} className={`min-h-11 rounded-full bg-[#191A20] px-4 text-sm font-semibold text-[#FFF8EC] ${ring}`}>
-            {paused ? "Reproducir" : "Pausar"}
+            {failed ? "Reintentar" : paused ? "Reproducir" : loading ? "Cargando…" : "Pausar"}
           </button>
-          {now.sound && (
-            <button type="button" onClick={sound} className={`min-h-11 rounded-full bg-brand-500 px-4 text-sm font-semibold text-background ${ring}`}>
-              {muted ? "Oír con sonido" : "Quitar sonido"}
-            </button>
-          )}
+          <button type="button" onClick={sound} className={`min-h-11 rounded-full bg-brand-500 px-4 text-sm font-semibold text-background ${ring}`}>
+            {muted ? "Oír con sonido" : "Quitar sonido"}
+          </button>
         </div>
       </div>
 

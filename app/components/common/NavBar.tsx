@@ -16,38 +16,35 @@ import { Triangle } from "./Triangle";
 import { FiLogOut } from "react-icons/fi";
 import { IoIosVideocam } from "react-icons/io";
 
-const navigation: { name: string; link: string; highlight?: boolean; external?: boolean }[] = [
-  // Destacado (10-dic-2026): lista de interesados en la certificación de feb-2027.
-  { name: "Certificación Ghosty", link: "/certificacion", highlight: true },
+const navigation: { name: string; link: string; external?: boolean }[] = [
+  { name: "Yivi", link: "/yivi" },
   { name: "Geek Studio", link: "/geekstudio" },
   { name: "Streaming", link: "/en-vivo" },
   { name: "Club de Agentes", link: "/comunidad/club-de-agentes" },
   { name: "Blog", link: "/blog" },
 ];
 
+// Misma letra, alto y centro para todo lo que va en la barra. El peso no cambia al pasar el cursor: movía a los vecinos.
+const navText = "inline-flex h-9 items-center whitespace-nowrap text-[15px] font-medium leading-none no-underline transition-colors";
+const navFocus = "rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500";
+
 export const SquigglyUnderline = () => {
   const [selectedLink, setSelectedLink] = useState("Home");
   const [isHover, setIsHover] = useState<number | null>(null);
   const location = useLocation();
   return (
-    <div className="flex gap-3 md:gap-6 lg:gap-4 xl:gap-8">
+    <div className="flex items-center gap-6 xl:gap-8">
       {navigation.map((item, i) => {
         const isCurrent = isHover === i;
         const isCurrentRoute =
           !item.external && location.pathname.includes(item.link);
-        const linkClasses = `relative whitespace-nowrap text-sm leading-6 no-underline ${
-          item.highlight
-            ? "font-semibold rounded-full bg-[#85DDCB] px-3 py-1 text-[#0E1317] hover:brightness-110"
-            : isCurrent || isCurrentRoute
-              ? "font-semibold text-white"
-              : "text-white"
-        }`;
+        const linkClasses = cn("relative", navText, navFocus, isCurrent || isCurrentRoute ? "text-white" : "text-[#D9E0DE]");
 
         const content = (
           <>
             {item.name}
-            {!item.highlight && (isCurrent || isCurrentRoute) ? (
-              <motion.div className="absolute -bottom-[1px] left-0 right-0 h-[1px]">
+            {isCurrent || isCurrentRoute ? (
+              <motion.div className="absolute bottom-[3px] left-0 right-0 h-[1px]">
                 <svg width="37" height="8" viewBox="0 0 37 8" fill="none">
                   <motion.path
                     d="M1 5.39971C7.48565 -1.08593 6.44837 -0.12827 8.33643 6.47992C8.34809 6.52075 11.6019 2.72875 12.3422 2.33912C13.8991 1.5197 16.6594 2.96924 18.3734 2.96924C21.665 2.96924 23.1972 1.69759 26.745 2.78921C29.7551 3.71539 32.6954 3.7794 35.8368 3.7794"
@@ -140,7 +137,8 @@ export const NavBar = ({ user }: { user?: User }) => {
             href="https://www.youtube.com/@fixtergeek"
             rel="noreferrer"
             target="_blank"
-            className="place-content-center hover:scale-105 transition-all sm:grid text-white hidden"
+            aria-label="YouTube de FixterGeek"
+            className={cn("grid h-9 place-content-center text-[#D9E0DE] transition-colors hover:text-white", navFocus)}
           >
             <Youtube />
           </a>
@@ -148,10 +146,8 @@ export const NavBar = ({ user }: { user?: User }) => {
           {user?.email ? (
             <UserMenu user={user} />
           ) : (
-            <Link to="/login">
-              <button className="whitespace-nowrap py-2 px-4 text-base rounded-full text-white font-normal bg-brand-900/60">
-                Iniciar sesión
-              </button>{" "}
+            <Link to="/login" className={cn(navText, navFocus, "bg-brand-900 px-4 text-white hover:bg-[#22343A]")}>
+              Iniciar sesión
             </Link>
           )}
         </div>
@@ -348,11 +344,9 @@ const MobileMenu = ({
       className="bg-bloob bg-cover px-6 inset-0 w-full h-screen absolute lg:hidden flex items-center justify-center"
     >
       <div className="text-center flex flex-col  !text-white -mt-10 md: ">
-        <NavItem onClick={toggleMenu} as="Link" to="/certificacion" index={1} isOpen={isOpen} title="Certificación Ghosty" />
-        <NavItem onClick={toggleMenu} as="Link" to="/geekstudio" index={2} isOpen={isOpen} title="Geek Studio" />
-        <NavItem onClick={toggleMenu} as="Link" to="/en-vivo" index={3} isOpen={isOpen} title="Streaming" />
-        <NavItem onClick={toggleMenu} as="Link" to="/comunidad/club-de-agentes" index={4} isOpen={isOpen} title="Club de Agentes" />
-        <NavItem onClick={toggleMenu} as="Link" to="/blog" index={5} isOpen={isOpen} title="Blog" />
+        {navigation.map((item, i) => (
+          <NavItem key={item.name} onClick={toggleMenu} as="Link" to={item.link} external={item.external} index={i + 1} isOpen={isOpen} title={item.name} />
+        ))}
         {user?.email ? (
           <>
             <NavItem

@@ -21,6 +21,7 @@ import {
 } from "./home/club-sections";
 import { WebinarBar } from "~/components/common/WebinarBar";
 import { GeekStudioHomeHero } from "~/components/geekstudio/GeekStudioBlocks";
+import { YiviBanner } from "~/components/yivi/YiviBanner";
 import { LiveHomeSection } from "~/components/live/LiveBlocks";
 import { SoftwareFactoryBand } from "~/components/common/SoftwareFactoryBand";
 import { getUserOrNull } from "~/.server/dbGetters";
@@ -279,6 +280,16 @@ export default function Page({ loaderData }: Route.ComponentProps) {
       {/* La home no se sustituye: cada lanzamiento entra como hero en la posición principal y lo demás baja.
           Hero actual (31-dic-2026): Geek Studio; su landing es `/geekstudio`. */}
       <GeekStudioHomeHero onSale={!!geekStudioOpen} />
+      {/* Reparto de la atención (1-ene-2027): un solo botón sólido arriba, el de Geek Studio. Yivi va después de su demostración,
+          para quien no tiene nada que grabar. */}
+      <section className="bg-background px-4 pb-20 md:px-[5%] xl:px-0">
+        <div className="mx-auto max-w-[1080px]">
+          <YiviBanner
+            title="Yivi crea tu video desde cero"
+            text="Es nuestra agente más avanzada. Le cuentas tu idea y te entrega la historia dibujada, con voz y música, desde $199 MXN."
+          />
+        </div>
+      </section>
       {/* Transmisión a YouTube vendida sola (8-dic-2026), con cobro directo. No depende del club; el detalle largo vive en `/en-vivo`. */}
       <LiveHomeSection />
       {/* Pivote (10-nov-2026): el buscador de comunidades (como Skool) y luego la venta de la
