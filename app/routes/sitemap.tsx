@@ -151,6 +151,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // Lo que de verdad se vende hoy y Google no veía: el taller activo, el
     // producto de secuencias, MentorIA y el libro que sí está a la venta.
     // Faltaban todos mientras el sitemap listaba dos placeholders.
+    { path: "/yivi", priority: "0.8", changefreq: "monthly" },
     { path: "/sistemas-agenticos", priority: "0.9", changefreq: "weekly" },
     { path: "/secuencias", priority: "0.8", changefreq: "weekly" },
     { path: "/coach", priority: "0.8", changefreq: "weekly" },

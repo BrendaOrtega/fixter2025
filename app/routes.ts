@@ -68,7 +68,9 @@ export default [
   route("excalidraw-demo", "routes/excalidraw-demo.tsx"),
   route("api/excalidraw-scene", "routes/api.excalidraw-scene.ts"),
   route("api/partners/youtube", "routes/api.partners.youtube.ts"), // Yivi publica en YouTube (firmado por Studio)
-  route("integraciones", "routes/integraciones.tsx"),
+  route("yivi", "routes/yivi.tsx"), // escaparate de Yivi (video.ghosty.studio)
+  route("integraciones", "routes/integraciones.tsx"), // guía retirada → /yivi
+  route("integraciones.html", "routes/integraciones.tsx", { id: "integraciones-html" }),
   route("aviso-de-privacidad", "routes/aviso.tsx"),
   route("terminos-y-condiciones", "routes/terms.tsx"),
   route("sitemap.xml", "routes/sitemap.tsx"),
