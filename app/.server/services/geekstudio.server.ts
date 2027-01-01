@@ -3,6 +3,7 @@
 import crypto from "node:crypto";
 import type { RecLicense as License } from "@prisma/client";
 import Stripe from "stripe";
+import { getSetting } from "~/.server/config/settings.server";
 import { db } from "~/.server/db";
 import { sendCampaignEmail, startCampaign } from "~/.server/email-campaign.server";
 import { toMembershipStatus } from "~/.server/services/membership.server";
@@ -10,6 +11,7 @@ import {
   addMonths,
   GEEKSTUDIO_OFFER,
   GEEKSTUDIO_PRICE,
+  GEEKSTUDIO_VERSION,
   type GeekStudioPlan,
   isGeekStudioActive,
   longDate,
@@ -23,13 +25,16 @@ import { emailButton, wrapEmailHtml } from "~/utils/emailShell";
 export const GEEKSTUDIO_TYPE = "geekstudio";
 const SITE = "https://www.fixtergeek.com";
 const FROM = "FixterGeek <noreply@fixtergeek.com>";
+const SALES_INBOX = "fixtergeek@gmail.com";
 
 const getStripe = () => new Stripe(process.env.STRIPE_SECRET_KEY as string);
 const baseUrl = () =>
   process.env.BASE_URL || (process.env.NODE_ENV === "development" ? `http://localhost:${process.env.PORT || 3000}` : SITE);
 
-export const geekStudioOnSale = () => process.env.GEEKSTUDIO_ON_SALE === "1";
-export const geekStudioDownloadUrl = () => process.env.GEEKSTUDIO_DOWNLOAD_URL || null;
+/** Se prende y se apaga en `/admin/ajustes`; tarda hasta 15 s en llegar a todos. */
+export const geekStudioOnSale = () => getSetting("geekstudio.onSale");
+/** La app sólo abre ligas https de fixtergeek.com. */
+export const GEEKSTUDIO_DOWNLOAD_URL = `${SITE}/geekstudio/descargar`;
 const accountUrl = (key: string) => `${SITE}/geekstudio/cuenta?key=${key}`;
 const offerUrl = (key: string) => `${SITE}/geekstudio/oferta?key=${key}`;
 
@@ -118,6 +123,7 @@ async function saveSubscription(sub: Stripe.Subscription): Promise<License | nul
     if (!email) throw new Error(`Geek Studio: la suscripción ${sub.id} no tiene correo`);
     try {
       license = await db.recLicense.create({ data: { ...data, ...where, email, key: newGeekStudioKey() } });
+      await sendSaleNotice(license).catch((e) => console.error("[geekstudio] aviso de la venta:", e));
     } catch (e) {
       // El webhook y `/geekstudio/gracias` llegan a la vez: gana uno y el otro usa su clave.
       if ((e as { code?: string }).code !== "P2002") throw e;
@@ -161,14 +167,12 @@ export async function checkGeekStudioLicense(key: string, now = new Date()) {
   const license = await findGeekStudioLicense(key);
   if (!license) return null;
   await db.recLicense.update({ where: { id: license.id }, data: { lastSeenAt: now } });
-  const version = process.env.GEEKSTUDIO_LATEST_VERSION;
-  const url = geekStudioDownloadUrl();
   return {
     active: isGeekStudioActive(license, now),
     plan: license.plan as GeekStudioPlan,
     until: Math.floor(license.periodEnd.getTime() / 1000),
     offer: openOffer(license, now) ? { amount: GEEKSTUDIO_OFFER, url: offerUrl(license.key) } : null,
-    latest: version && url ? { version, url } : null,
+    latest: (await geekStudioOnSale()) ? { version: GEEKSTUDIO_VERSION, url: GEEKSTUDIO_DOWNLOAD_URL } : null,
   };
 }
 
@@ -265,7 +269,6 @@ const p = (html: string) => `<p style="margin:0 0 16px 0;">${html}</p>`;
 const link = (label: string, href: string) => `<a href="${href}" style="color:#186656;font-weight:bold;">${label}</a>`;
 
 export function keyEmail(l: Pick<License, "key">): Email {
-  const download = geekStudioDownloadUrl();
   return {
     campaign: "Geek Studio: clave de la licencia",
     subject: "Tu clave de Geek Studio",
@@ -273,7 +276,7 @@ export function keyEmail(l: Pick<License, "key">): Email {
     body:
       p("Gracias por comprar Geek Studio. Esta es tu clave:") +
       `<p style="margin:0 0 20px 0;padding:16px;border:1px solid #85DDCB;border-radius:12px;font-size:18px;font-weight:bold;text-align:center;">${l.key}</p>` +
-      (download ? `<p style="margin:0 0 16px 0;text-align:center;">${emailButton("Descargar Geek Studio", download)}</p>` : "") +
+      `<p style="margin:0 0 16px 0;text-align:center;">${emailButton("Descargar Geek Studio", GEEKSTUDIO_DOWNLOAD_URL)}</p>` +
       p("Instala Geek Studio en tu Mac, ábrelo y pega la clave para activarlo.") +
       p(`Para cancelar o cambiar tu tarjeta entra a ${link("Administrar mi plan", accountUrl(l.key))}.`),
   };
@@ -342,6 +345,23 @@ async function sendOnce(l: License, before: Mark, after: Mark, email: Email): Pr
 }
 
 const sendKeyEmail = (l: License) => sendOnce(l, { keyEmailed: false }, { keyEmailed: true }, keyEmail(l));
+
+/** Aviso interno de cada compra nueva. No lleva la clave. */
+async function sendSaleNotice(l: License) {
+  const plan = l.plan === "year" ? "anual" : "mensual";
+  const email: Email = {
+    campaign: "Geek Studio: aviso de venta",
+    subject: `Venta de Geek Studio: plan ${plan}, ${mxn(GEEKSTUDIO_PRICE[l.plan as GeekStudioPlan])}`,
+    preheader: `Compró ${l.email}.`,
+    body: p(`<strong>${l.email}</strong> compró el plan ${plan} de Geek Studio.`) + p(`Su plan se renueva el ${longDate(l.periodEnd)}.`),
+  };
+  await sendCampaignEmail(await campaignId(email), {
+    to: SALES_INBOX,
+    from: FROM,
+    subject: email.subject,
+    htmlBody: wrapEmailHtml(email.body, { preheader: email.preheader, promoFooter: false }).replace(/\{\{unsubscribe\}\}/g, SITE),
+  });
+}
 
 /** Job diario: claves que no salieron, avisos de renovación y ofertas. */
 export async function sendGeekStudioEmails(now = new Date()) {

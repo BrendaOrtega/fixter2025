@@ -32,6 +32,15 @@ export const SETTINGS = {
     },
     legacyEnv: () => (process.env.LIVE_TX_UPLOAD === undefined ? undefined : process.env.LIVE_TX_UPLOAD === "1"),
   }),
+  "geekstudio.onSale": def({
+    schema: z.boolean(),
+    default: false,
+    label: "Vender Geek Studio",
+    help: {
+      on: "Encendido: cualquiera puede comprar Geek Studio y descargar el instalador que pide clave.",
+      off: "Apagado: la página dice «Muy pronto», no se cobra y la descarga pública está cerrada. Quien ya compró conserva su plan.",
+    },
+  }),
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS;

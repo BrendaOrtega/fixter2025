@@ -2,7 +2,7 @@
 import { data, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { useState } from "react";
 import { geekStudioCta, geekStudioCtaQuiet, geekStudioLink, GeekStudioPanel } from "~/components/geekstudio/GeekStudioBlocks";
-import { geekStudioDownloadUrl, geekStudioLicenseFromSession } from "~/.server/services/geekstudio.server";
+import { GEEKSTUDIO_DOWNLOAD_URL, geekStudioLicenseFromSession } from "~/.server/services/geekstudio.server";
 
 export const meta = () => [
   { title: "Tu clave de Geek Studio | FixterGeek" },
@@ -12,7 +12,7 @@ export const meta = () => [
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const license = await geekStudioLicenseFromSession(new URL(request.url).searchParams.get("session_id"));
-  return data(license ? { key: license.key, email: license.email, download: geekStudioDownloadUrl() } : null, {
+  return data(license ? { key: license.key, email: license.email, download: GEEKSTUDIO_DOWNLOAD_URL } : null, {
     status: license ? 200 : 404,
     headers: { "cache-control": "no-store" },
   });

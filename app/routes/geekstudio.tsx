@@ -1,5 +1,5 @@
-// `/geekstudio`: venta de Geek Studio, la app de Mac para grabar ventanas. La venta se prende con
-// `GEEKSTUDIO_ON_SALE=1`; apagada, el botón dice «Muy pronto» y el servidor rechaza el cobro.
+// `/geekstudio`: venta de Geek Studio, la app de Mac para grabar ventanas. La venta se prende en
+// `/admin/ajustes`; apagada, el botón dice «Muy pronto» y el servidor rechaza el cobro.
 import { data, redirect, useActionData, useLoaderData, type ActionFunctionArgs } from "react-router";
 import icono from "~/assets/geekstudio/icono.webp";
 import { Footer } from "~/components/Footer";
@@ -9,7 +9,7 @@ import { GeekStudioCheckout, geekStudioCta, geekStudioCtaQuiet, geekStudioLink }
 import { BackdropDemo, BeforeAfter, WordCutDemo } from "~/components/geekstudio/GeekStudioDemos";
 import { PublishDemo } from "~/components/geekstudio/PublishDemo";
 import { RoomPreview } from "~/components/live/LiveBlocks";
-import { createGeekStudioCheckout, geekStudioDownloadUrl, geekStudioOnSale } from "~/.server/services/geekstudio.server";
+import { createGeekStudioCheckout, GEEKSTUDIO_DOWNLOAD_URL, geekStudioOnSale } from "~/.server/services/geekstudio.server";
 import { addMonths, GEEKSTUDIO_PRICE, isGeekStudioPlan, longDate, mxn } from "~/lib/geekstudio";
 import getMetaTags from "~/utils/getMetaTags";
 
@@ -24,17 +24,18 @@ export const meta = () =>
     keywords: "grabar ventana en mac, grabar demo de software, zoom automático en video, grabador de pantalla para mac",
   });
 
-export const loader = () => {
+export const loader = async () => {
   const now = new Date();
+  const onSale = await geekStudioOnSale();
   return data({
-    onSale: geekStudioOnSale(),
-    download: geekStudioDownloadUrl(),
+    onSale,
+    download: onSale ? GEEKSTUDIO_DOWNLOAD_URL : null,
     nextCharge: { month: longDate(addMonths(now, 1)), year: longDate(addMonths(now, 12)) },
   });
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  if (!geekStudioOnSale()) return data({ error: "La venta de Geek Studio todavía no abre." }, { status: 403 });
+  if (!(await geekStudioOnSale())) return data({ error: "La venta de Geek Studio todavía no abre." }, { status: 403 });
   const form = await request.formData();
   const plan = form.get("plan");
   if (!isGeekStudioPlan(plan)) return data({ error: "Elige el plan mensual o el anual." }, { status: 400 });
@@ -102,7 +103,6 @@ export default function GeekStudioLanding() {
                 Grabas tu ventana una vez. Geek Studio acerca la imagen en cada clic, agranda el cursor, le pone fondo 3D y escribe los subtítulos.
               </p>
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-                {/* Aparece cuando existe el instalador público (`GEEKSTUDIO_DOWNLOAD_URL`). */}
                 {download && (
                   <a href={download} className={geekStudioCta}>
                     Descargar para Mac
@@ -119,17 +119,7 @@ export default function GeekStudioLanding() {
           </div>
           <div className="mt-10 sm:mt-14">
             <BeforeAfter />
-            <div className="mt-4 flex flex-wrap justify-between gap-x-8 gap-y-3 text-[#9AA7AA]">
-              <p>Arrastra la línea para comparar. Es la misma grabación, exportada desde Geek Studio.</p>
-              {!download && (
-                <p>
-                  ¿Eres tester?{" "}
-                  <a href="/geekstudio/testers" className={geekStudioLink}>
-                    Descarga Geek Studio con tu código
-                  </a>
-                </p>
-              )}
-            </div>
+            <p className="mt-4 text-[#9AA7AA]">Arrastra la línea para comparar. Es la misma grabación, exportada desde Geek Studio.</p>
           </div>
         </div>
       </section>

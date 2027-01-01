@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Base en memoria: lo justo de Prisma que usa Geek Studio, con sus índices únicos.
@@ -15,6 +17,7 @@ const { rows, sentMail, fake } = vi.hoisted(() => ({
     previewAmount: null as number | null,
     mailFails: null as Error | null,
     blacklist: [] as string[],
+    onSale: false,
   },
 }));
 
@@ -51,6 +54,9 @@ vi.mock("~/.server/db", () => {
     },
   };
 });
+
+vi.mock("~/.server/config/settings.server", () => ({ getSetting: async () => fake.onSale }));
+vi.mock("~/.server/tigrs", () => ({ getReadURL: async (key: string) => `https://files.test/${key}` }));
 
 vi.mock("~/utils/sesTransport", async (original) => ({
   ...(await original<object>()),
@@ -109,14 +115,19 @@ vi.mock("stripe", () => ({
   },
 }));
 
+import { GeekStudioHomeHero } from "~/components/geekstudio/GeekStudioBlocks";
 import * as geekstudio from "~/.server/services/geekstudio.server";
-import { addMonths, billingMonth, isGeekStudioActive, needsOfferEmail, needsRenewalNotice, openOffer } from "~/lib/geekstudio";
+import { addMonths, billingMonth, GEEKSTUDIO_VERSION, isGeekStudioActive, needsOfferEmail, needsRenewalNotice, openOffer } from "~/lib/geekstudio";
 import { action as licenseApi } from "~/routes/api/geekstudio.license";
-import { action as buy } from "~/routes/geekstudio";
+import { action as buy, loader as landing } from "~/routes/geekstudio";
 import { loader as account } from "~/routes/geekstudio.cuenta";
+import { loader as download } from "~/routes/geekstudio.descargar";
 import { loader as thanks } from "~/routes/geekstudio.gracias";
 import { action as acceptOffer, loader as showOffer } from "~/routes/geekstudio.oferta";
 import { action as webhook } from "~/routes/stripeWebhook";
+
+const keyMails = () => sentMail.filter((m) => m.subject === "Tu clave de Geek Studio");
+const saleNotices = () => sentMail.filter((m) => m.subject.startsWith("Venta de Geek Studio"));
 
 const DAY = 24 * 60 * 60 * 1000;
 const at = (iso: string) => new Date(`${iso}T18:00:00Z`);
@@ -153,7 +164,7 @@ beforeEach(() => {
   fake.replies.clear();
   fake.coupons.clear();
   fake.updates.length = fake.checkouts.length = fake.portals.length = 0;
-  Object.assign(fake, { decline: false, previewAmount: null, mailFails: null, blacklist: [] });
+  Object.assign(fake, { decline: false, previewAmount: null, mailFails: null, blacklist: [], onSale: false });
   vi.unstubAllEnvs();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(at("2027-01-11"));
@@ -220,8 +231,11 @@ describe("webhook", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].key).toMatch(/^GEEK(-[0-9A-HJKMNP-TV-Z]{4}){4}$/);
     expect(rows[0]).toMatchObject({ email: "ana@x.mx", plan: "month", status: "active", periodEnd: at("2027-02-10") });
-    expect(sentMail).toHaveLength(1);
-    expect(sentMail[0].htmlBody).toContain(rows[0].key);
+    expect(keyMails()).toHaveLength(1);
+    expect(keyMails()[0].htmlBody).toContain(rows[0].key);
+    expect(keyMails()[0].htmlBody).toContain("/geekstudio/descargar");
+    expect(saleNotices().map((m) => m.subject)).toEqual(["Venta de Geek Studio: plan mensual, $99 MXN"]);
+    expect(saleNotices()[0].htmlBody).not.toContain(rows[0].key);
   });
   it("webhook y página de gracias a la vez: una licencia y un correo", async () => {
     const sub = stripeSub();
@@ -231,7 +245,8 @@ describe("webhook", () => {
       thanks(get("https://x.mx/geekstudio/gracias?session_id=cs_1")),
     ]);
     expect(rows).toHaveLength(1);
-    expect(sentMail).toHaveLength(1);
+    expect(keyMails()).toHaveLength(1);
+    expect(saleNotices()).toHaveLength(1);
   });
   it("un evento viejo que llega tarde no revive lo cancelado", async () => {
     const old = structuredClone(stripeSub());
@@ -260,6 +275,7 @@ describe("webhook", () => {
     stripeSub();
     await event("checkout.session.completed", checkoutDone);
     expect(rows[0].keyEmailed).toBe(false);
+    expect(saleNotices()).toHaveLength(0);
     fake.mailFails = null;
     await geekstudio.sendGeekStudioEmails();
     expect(sentMail.filter((m) => m.subject === "Tu clave de Geek Studio")).toHaveLength(1);
@@ -274,13 +290,13 @@ describe("compra", () => {
     expect(fake.checkouts).toHaveLength(0);
   });
   it("exige plan válido y autorización", async () => {
-    vi.stubEnv("GEEKSTUDIO_ON_SALE", "1");
+    fake.onSale = true;
     expect(((await buy(post(url, { plan: "week", accept: "on" }))) as any).init.status).toBe(400);
     expect(((await buy(post(url, { plan: "year" }))) as any).init.status).toBe(400);
     expect(fake.checkouts).toHaveLength(0);
   });
   it("prendida, abre Stripe con el precio y la metadata en los dos lados", async () => {
-    vi.stubEnv("GEEKSTUDIO_ON_SALE", "1");
+    fake.onSale = true;
     const r: any = await buy(post(url, { plan: "year", accept: "on" })).catch((e) => e);
     expect(r.headers.get("location")).toBe("https://checkout.stripe.test/x");
     const [c] = fake.checkouts;
@@ -288,6 +304,26 @@ describe("compra", () => {
     expect(c.metadata.type).toBe("geekstudio");
     expect(c.subscription_data.metadata.type).toBe("geekstudio");
   });
+});
+
+describe("página y descarga", () => {
+  const go = () => download().catch((e: Response) => e.headers.get("location"));
+  it("apagada no ofrece la descarga; prendida entrega la versión a la venta", async () => {
+    expect(((await landing()) as any).data).toMatchObject({ onSale: false, download: null });
+    expect(await go()).toBe("/geekstudio");
+    fake.onSale = true;
+    expect(((await landing()) as any).data).toMatchObject({ onSale: true, download: "https://www.fixtergeek.com/geekstudio/descargar" });
+    expect(await go()).toBe(`https://files.test/geekstudio/venta/GeekStudio-${GEEKSTUDIO_VERSION}.dmg`);
+  });
+});
+
+it("el hero de la home sólo ofrece la app con la venta prendida", () => {
+  const html = (onSale: boolean) => renderToStaticMarkup(createElement(GeekStudioHomeHero, { onSale }));
+  expect(html(false)).toContain("Muy pronto");
+  expect(html(false)).not.toContain("Descárgala");
+  expect(html(true)).toContain('href="/geekstudio#precio"');
+  expect(html(true)).not.toContain("Muy pronto");
+  for (const on of [true, false]) expect(html(on)).not.toContain("testers");
 });
 
 describe("API de la app", () => {
@@ -308,10 +344,9 @@ describe("API de la app", () => {
       latest: null,
     });
     expect(rows[0].lastSeenAt).toEqual(at("2027-01-11"));
-    vi.stubEnv("GEEKSTUDIO_LATEST_VERSION", "1.2.0");
-    vi.stubEnv("GEEKSTUDIO_DOWNLOAD_URL", "https://x.mx/GeekStudio.dmg");
+    fake.onSale = true;
     vi.setSystemTime(at("2027-03-01"));
-    expect(await (await call(body)).json()).toMatchObject({ active: false, offer: null, latest: { version: "1.2.0", url: "https://x.mx/GeekStudio.dmg" } });
+    expect(await (await call(body)).json()).toMatchObject({ active: false, offer: null, latest: { version: GEEKSTUDIO_VERSION, url: "https://www.fixtergeek.com/geekstudio/descargar" } });
   });
   it("404 si no existe y 400 si el cuerpo está mal", async () => {
     const r = await call(JSON.stringify({ key: "GEEK-0000-0000-0000-0000", version: "1" }));

@@ -24,6 +24,7 @@ import { GeekStudioHomeHero } from "~/components/geekstudio/GeekStudioBlocks";
 import { LiveHomeSection } from "~/components/live/LiveBlocks";
 import { SoftwareFactoryBand } from "~/components/common/SoftwareFactoryBand";
 import { getUserOrNull } from "~/.server/dbGetters";
+import { geekStudioOnSale } from "~/.server/services/geekstudio.server";
 import type { Route } from "./+types/home";
 import getMetaTags from "~/utils/getMetaTags";
 import { FaCog } from "react-icons/fa";
@@ -243,12 +244,12 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   const user = await getUserOrNull(request);
   const isAdmin = user?.role === "ADMIN";
 
-  const [club, podcast] = await Promise.all([loadHomeClub(), loadHomePodcast()]);
-  return { isAdmin, club, podcast };
+  const [club, podcast, geekStudioOpen] = await Promise.all([loadHomeClub(), loadHomePodcast(), geekStudioOnSale()]);
+  return { isAdmin, club, podcast, geekStudioOpen };
 };
 
 export default function Page({ loaderData }: Route.ComponentProps) {
-  const { isAdmin, club, podcast } = loaderData || {};
+  const { isAdmin, club, podcast, geekStudioOpen } = loaderData || {};
 
   useEffect(() => {
     window.scrollTo({
@@ -277,7 +278,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
       <WebinarBar />
       {/* La home no se sustituye: cada lanzamiento entra como hero en la posición principal y lo demás baja.
           Hero actual (31-dic-2026): Geek Studio; su landing es `/geekstudio`. */}
-      <GeekStudioHomeHero />
+      <GeekStudioHomeHero onSale={!!geekStudioOpen} />
       {/* Transmisión a YouTube vendida sola (8-dic-2026), con cobro directo. No depende del club; el detalle largo vive en `/en-vivo`. */}
       <LiveHomeSection />
       {/* Pivote (10-nov-2026): el buscador de comunidades (como Skool) y luego la venta de la

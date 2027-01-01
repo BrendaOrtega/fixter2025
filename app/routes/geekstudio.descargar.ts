@@ -1,11 +1,12 @@
-// `/geekstudio/descargar`: el instalador que se vende. Es público porque sin clave no graba; sale por una liga que vence.
-// Apunta aquí `GEEKSTUDIO_DOWNLOAD_URL`. La versión es `GEEKSTUDIO_LATEST_VERSION`, la misma que se le avisa a la app.
+// `/geekstudio/descargar`: el instalador que se vende (`GEEKSTUDIO_VERSION`). Es público porque sin clave no graba; sale por una liga que vence.
 import { redirect } from "react-router";
+import { geekStudioOnSale } from "~/.server/services/geekstudio.server";
 import { getReadURL } from "~/.server/tigrs";
-import { saleInstallerKey } from "~/lib/geekstudio";
+import { GEEKSTUDIO_VERSION, saleInstallerKey } from "~/lib/geekstudio";
+
+const headers = { "cache-control": "no-store" };
 
 export const loader = async () => {
-  const key = saleInstallerKey(process.env.GEEKSTUDIO_LATEST_VERSION);
-  if (!key) throw redirect("/geekstudio");
-  throw redirect(await getReadURL(key, 10 * 60), { headers: { "cache-control": "no-store" } });
+  if (!(await geekStudioOnSale())) throw redirect("/geekstudio", { headers });
+  throw redirect(await getReadURL(saleInstallerKey(GEEKSTUDIO_VERSION), 10 * 60), { headers });
 };

@@ -1,5 +1,8 @@
 // Geek Studio: precios y fechas. Todo puro; Stripe y la base viven en `geekstudio.server.ts`.
 
+/** Versión a la venta: la que se descarga y la que se le avisa a la app. Antes de subirla aquí, sube su instalador a `saleInstallerKey`. */
+export const GEEKSTUDIO_VERSION = "0.8.2";
+
 export type GeekStudioPlan = "month" | "year";
 
 export const GEEKSTUDIO_PRICE: Record<GeekStudioPlan, number> = { month: 99, year: 999 };
@@ -74,6 +77,5 @@ export const mxn = (n: number) => `$${n.toLocaleString("es-MX")} MXN`;
 export const longDate = (d: Date) =>
   d.toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "long", year: "numeric" });
 
-/** Dónde vive el instalador de venta de esa versión; `null` si la versión falta o no es `1.2.3`. */
-export const saleInstallerKey = (version: string | undefined): string | null =>
-  version && /^\d+\.\d+\.\d+$/.test(version) ? `geekstudio/venta/GeekStudio-${version}.dmg` : null;
+/** Dónde vive el instalador de venta de esa versión en el almacén privado. */
+export const saleInstallerKey = (version: string) => `geekstudio/venta/GeekStudio-${version}.dmg`;
