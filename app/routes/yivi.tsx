@@ -5,6 +5,7 @@ import { Footer } from "~/components/Footer";
 import { geekStudioCta, geekStudioLink } from "~/components/geekstudio/GeekStudioBlocks";
 import { useInView } from "~/components/geekstudio/useInView";
 import { Yivi } from "~/components/yivi/Yivi";
+import { YiviRequests } from "~/components/yivi/YiviRequests";
 import { YiviShowcase } from "~/components/yivi/YiviShowcase";
 import getMetaTags from "~/utils/getMetaTags";
 
@@ -32,15 +33,6 @@ const steps = [
   { title: "Prueba que se entienda", body: "La lee alguien que no sabe nada del tema. La frase que confunde se cambia." },
   { title: "Arma el video", body: "Dibuja, anima y acomoda la voz, la música y los efectos, escena por escena." },
   { title: "Lo mira y lo corrige", body: "Saca cuadros del video, los revisa y arregla lo que quedó mal." },
-];
-
-const more = [
-  ["Cambios", "Le escribes «pon el precio más grande» y lo cambia. También puedes tocar algo del video y decirle «esto»."],
-  ["Tu marca", "Subes tu logo, tus fotos o la liga de tu página, y usa tus colores y tus datos."],
-  ["Voces", "La voz de Santa es gratis. Hay otras 116, 33 de ellas mexicanas."],
-  ["Tu equipo", "Invitas con una liga y decides quién sólo mira y quién también pide cambios."],
-  ["Tus redes", "Publica o programa en YouTube, Facebook y LinkedIn cuando tú se lo pides."],
-  ["Su límite", "Hace animación: dibujo, papel, letras y 3D. No graba con cámara."],
 ];
 
 const CSS = `
@@ -110,16 +102,8 @@ export default function YiviPage() {
         </section>
 
         <section className="py-20 sm:py-28">
-          <div className={`${wrap} grid gap-x-12 gap-y-10 lg:grid-cols-[1fr_1.7fr]`}>
-            <h2 className={h2}>Lo que puedes pedirle</h2>
-            <dl className="divide-y divide-[#232D33]">
-              {more.map(([term, text]) => (
-                <div key={term} className="grid gap-1 py-5 first:pt-0 sm:grid-cols-[9rem_1fr] sm:gap-6">
-                  <dt className="text-lg font-semibold text-[#F2F5F4]">{term}</dt>
-                  <dd className="max-w-[56ch] text-lg leading-relaxed text-[#B7B9BA]">{text}</dd>
-                </div>
-              ))}
-            </dl>
+          <div className={wrap}>
+            <YiviRequests heading="Pídele cambios como si le escribieras a alguien" />
           </div>
         </section>
 
