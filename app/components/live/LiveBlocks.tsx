@@ -5,6 +5,12 @@
 import { useState } from "react";
 import { Form } from "react-router";
 import { airsLabel, formatPrice, liveFeatures, livePlans, priceIn, TRIAL_MINUTES, type LiveCurrency } from "~/lib/live-plans";
+import guest1 from "~/assets/geekstudio/live-guest1.webp";
+import guest2 from "~/assets/geekstudio/live-guest2.webp";
+import guest3 from "~/assets/geekstudio/live-guest3.webp";
+import host from "~/assets/geekstudio/live-host.webp";
+import youtubeLogo from "~/assets/geekstudio/youtube-logo.webp";
+import { SafeImg } from "~/components/geekstudio/SafeImg";
 
 export const liveCta =
   "inline-flex h-12 items-center justify-center rounded-full bg-brand-500 px-7 text-[15px] font-semibold text-background transition hover:-translate-y-0.5 hover:bg-brand-100";
@@ -25,9 +31,9 @@ export function YouTubeLockup({ className = "" }: { className?: string }) {
  *  generadas (MAI Image Flash, 8-dic-2026), no clientes reales. */
 export function RoomPreview() {
   const guests = [
-    { name: "Diego", src: "/live-guest1.webp" },
-    { name: "Sofía", src: "/live-guest2.webp" },
-    { name: "Raúl", src: "/live-guest3.webp" },
+    { name: "Diego", src: guest1 },
+    { name: "Sofía", src: guest2 },
+    { name: "Raúl", src: guest3 },
   ];
   const tag = "absolute bottom-2 left-2 rounded-md bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white";
   return (
@@ -42,12 +48,12 @@ export function RoomPreview() {
       </div>
       <div className="grid grid-cols-3 gap-2 p-3">
         <div className="relative col-span-3 overflow-hidden rounded-xl">
-          <img src="/live-host.webp" alt="Anfitriona presentando su evento en la sala" width={1200} height={678} className="aspect-video w-full object-cover" />
+          <SafeImg src={host} alt="Anfitriona presentando su evento en la sala" width={1200} height={678} className="aspect-video w-full object-cover" />
           <span className={tag}>Mariana · anfitriona</span>
         </div>
         {guests.map((g) => (
           <div key={g.name} className="relative overflow-hidden rounded-xl">
-            <img src={g.src} alt={`${g.name}, participante en la sala`} width={480} height={271} loading="lazy" className="aspect-video w-full object-cover" />
+            <SafeImg src={g.src} alt={`${g.name}, participante en la sala`} width={480} height={271} loading="lazy" className="aspect-video w-full object-cover" />
             <span className={`${tag} hidden sm:block`}>{g.name}</span>
           </div>
         ))}
@@ -59,7 +65,7 @@ export function RoomPreview() {
           <span className="relative inline-flex h-2 w-2 rounded-full bg-[#C4544E]" />
         </span>
         <span>Saliendo en tu canal de</span>
-        <img src="/youtube-logo.png" alt="YouTube" width={1705} height={573} className="-mx-1 h-7 w-auto motion-safe:animate-pulse" />
+        <SafeImg src={youtubeLogo} alt="YouTube" width={320} height={108} className="-mx-1 h-7 w-auto motion-safe:animate-pulse" />
         <span>· 1080p</span>
       </div>
     </div>

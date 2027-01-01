@@ -1,7 +1,20 @@
 // Demostraciones de Geek Studio para la home y la landing. Los videos salieron de la propia app.
+// Los archivos se importan para que salgan con huella en el nombre y el navegador los guarde un año.
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import crudoPoster from "~/assets/geekstudio/crudo.webp";
+import crudo from "~/assets/geekstudio/crudo.mp4";
+import arco from "~/assets/geekstudio/fondo-arco.webp";
+import bloques from "~/assets/geekstudio/fondo-bloques.webp";
+import cinta from "~/assets/geekstudio/fondo-cinta.webp";
+import coral from "~/assets/geekstudio/fondo-coral.webp";
+import flor from "~/assets/geekstudio/fondo-flor.webp";
+import orbe from "~/assets/geekstudio/fondo-orbe.webp";
+import terminadoPoster from "~/assets/geekstudio/terminado.webp";
+import terminado from "~/assets/geekstudio/terminado.mp4";
+import ventana from "~/assets/geekstudio/ventana.webp";
+import { SafeImg } from "./SafeImg";
+import { useInView } from "./useInView";
 
-const ASSETS = "/geekstudio-app";
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** El mismo clip antes y después, con una división que se arrastra. La placa se endereza al bajar la página. */
@@ -81,9 +94,9 @@ export function BeforeAfter() {
         }}
         onPointerMove={follow}
       >
-        <video ref={done} className={video} src={`${ASSETS}/terminado.mp4`} poster={`${ASSETS}/terminado.jpg`} muted loop playsInline preload="metadata" aria-label="Video terminado en Geek Studio: fondo 3D, acercamientos, cursor grande y subtítulos" />
+        <video ref={done} className={video} src={terminado} poster={terminadoPoster} muted loop playsInline preload="metadata" aria-label="Video terminado en Geek Studio: fondo 3D, acercamientos, cursor grande y subtítulos" />
         <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - cut}% 0 0)` }}>
-          <video ref={raw} className={video} src={`${ASSETS}/crudo.mp4`} poster={`${ASSETS}/crudo.jpg`} muted loop playsInline preload="metadata" aria-label="La misma grabación sin editar" />
+          <video ref={raw} className={video} src={crudo} poster={crudoPoster} muted loop playsInline preload="metadata" aria-label="La misma grabación sin editar" />
         </div>
         <span className={`${tag} left-3 bg-[#0E1317]/85 text-[#D9E0DE] transition-opacity sm:left-5 ${cut < 20 ? "opacity-0" : ""}`}>Lo que grabaste</span>
         <span className={`${tag} right-3 bg-brand-500 text-[#0E1317] transition-opacity sm:right-5 ${cut > 74 ? "opacity-0" : ""}`}>Lo que entregas</span>
@@ -119,17 +132,30 @@ const SPEECH: [string, number, boolean?][] = [
   ["No,", 0.5, true], ["me", 0.2, true], ["equivoqué", 0.8, true], ["de", 0.2, true], ["botón.", 0.9, true],
   ["Escribes", 0.6], ["el", 0.2], ["nombre,", 0.6], ["eliges", 0.5], ["la", 0.2], ["rosca", 0.5], ["y", 0.2], ["guardas.", 0.8],
 ];
+const BAD = SPEECH.flatMap((w, i) => (w[2] ? [i] : []));
 // Alturas fijas de la onda: se ve como voz y es igual en el servidor y en el navegador.
 const wave = (i: number, b: number) => 28 + ((i * 37 + b * 53 + i * b * 11) % 66);
 
 export function WordCutDemo() {
   const [gone, setGone] = useState<number[]>([]);
-  const cut = (i: number) => setGone((g) => (g.includes(i) ? g.filter((x) => x !== i) : [...g, i]));
-  const bad = SPEECH.flatMap((w, i) => (w[2] ? [i] : []));
-  const clean = bad.every((i) => gone.includes(i));
+  const [touched, setTouched] = useState(false);
+  const [ref, inView] = useInView<HTMLDivElement>(0.6);
+  const cut = (i: number) => {
+    setTouched(true);
+    setGone((g) => (g.includes(i) ? g.filter((x) => x !== i) : [...g, i]));
+  };
+  // Se corta solo una vez, palabra por palabra, hasta que alguien lo toca.
+  useEffect(() => {
+    if (!inView || touched || calm()) return;
+    const next = BAD.find((i) => !gone.includes(i));
+    if (next === undefined) return;
+    const t = setTimeout(() => setGone((g) => [...g, next]), gone.length ? 420 : 1100);
+    return () => clearTimeout(t);
+  }, [inView, touched, gone]);
+  const clean = BAD.every((i) => gone.includes(i));
   const seconds = SPEECH.reduce((s, w, i) => s + (gone.includes(i) ? 0 : w[1]), 0);
   return (
-    <div className="flex flex-col gap-6">
+    <div ref={ref} className="flex flex-col gap-6">
       <p className="text-xl font-medium leading-[1.9] sm:text-2xl sm:leading-[1.9]">
         {SPEECH.map(([w, , wrong], i) => {
           const out = gone.includes(i);
@@ -140,7 +166,7 @@ export function WordCutDemo() {
               onClick={() => cut(i)}
               aria-pressed={out}
               title={out ? "Regresar esta palabra" : "Quitar esta palabra"}
-              className={`mr-[0.3em] rounded-md px-1 leading-tight transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 ${
+              className={`mr-[0.1em] rounded-md px-1 py-1 leading-tight transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 ${
                 out ? "text-[#5C6A70] line-through decoration-2" : wrong ? "bg-[#4A3A1C] text-[#FFD58A] hover:bg-[#5C4823]" : "text-[#F2F5F4] hover:bg-white/10"
               }`}
             >
@@ -165,12 +191,15 @@ export function WordCutDemo() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button
           type="button"
-          onClick={() => setGone(clean ? [] : bad)}
+          onClick={() => {
+            setTouched(true);
+            setGone(clean ? [] : BAD);
+          }}
           className="inline-flex min-h-11 items-center rounded-full bg-white/10 px-5 text-[15px] font-semibold text-[#F2F5F4] transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
         >
           {clean ? "Regresar todo" : "Quitar lo que salió mal"}
         </button>
-        <p className="text-[#B7B9BA]" aria-live="polite">
+        <p className="text-[#B7B9BA]" aria-live={touched ? "polite" : "off"}>
           El video dura <strong className="tabular-nums text-[#F2F5F4]">{seconds.toFixed(1)} s</strong>
         </p>
       </div>
@@ -179,7 +208,7 @@ export function WordCutDemo() {
 }
 
 // ── Fondo y formato ───────────────────────────────────────────────────────────
-const BACKDROPS = [["cinta", "Cinta azul"], ["coral", "Coral"], ["arco", "Arco"], ["flor", "Flor"], ["bloques", "Bloques"], ["orbe", "Orbe"]];
+const BACKDROPS = [[cinta, "Cinta azul"], [coral, "Coral"], [arco, "Arco"], [flor, "Flor"], [bloques, "Bloques"], [orbe, "Orbe"]];
 const SHAPES: { name: string; use: string; ratio: number; window: number }[] = [
   { name: "16:9", use: "YouTube", ratio: 16 / 9, window: 78 },
   { name: "9:16", use: "TikTok y Reels", ratio: 9 / 16, window: 172 },
@@ -189,19 +218,30 @@ const SHAPES: { name: string; use: string; ratio: number; window: number }[] = [
 export function BackdropDemo() {
   const [bg, setBg] = useState(1);
   const [shape, setShape] = useState(0);
+  const [touched, setTouched] = useState(false);
+  const [ref, inView] = useInView<HTMLDivElement>(0.5);
   const s = SHAPES[shape];
+  // Pasa por los fondos y los formatos hasta que alguien elige uno.
+  useEffect(() => {
+    if (!inView || touched || calm()) return;
+    const t = setTimeout(() => {
+      setBg((b) => (b + 1) % BACKDROPS.length);
+      setShape((v) => (v + 1) % SHAPES.length);
+    }, 2400);
+    return () => clearTimeout(t);
+  }, [inView, touched, bg]);
   return (
-    <div className="flex flex-col gap-5">
-      <div className="grid h-[--h] grid-cols-1 place-items-center [--h:165px] sm:[--h:290px]">
+    <div ref={ref} className="flex flex-col gap-5">
+      <div className="grid h-[--h] grid-cols-1 place-items-center [--h:186px] sm:[--h:340px]">
         <div
           className="relative h-full max-w-full overflow-hidden rounded-2xl transition-[width] duration-500 ease-[cubic-bezier(.3,1.2,.4,1)] motion-reduce:transition-none"
           style={{ width: `calc(var(--h) * ${s.ratio})` }}
         >
-          {BACKDROPS.map(([id], i) => (
-            <img key={id} src={`${ASSETS}/fondos/${id}.jpg`} alt="" loading="lazy" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${i === bg ? "" : "opacity-0"}`} />
+          {BACKDROPS.map(([src, name], i) => (
+            <SafeImg key={name} src={src} alt="" loading="lazy" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${i === bg ? "" : "opacity-0"}`} />
           ))}
-          <img
-            src={`${ASSETS}/ventana.jpg`}
+          <SafeImg
+            src={ventana}
             alt="Ventana de una app con la lista de pedidos de una panadería"
             loading="lazy"
             className="absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 rounded-lg shadow-[0_18px_40px_rgba(0,0,0,0.45)] transition-[width] duration-500 motion-reduce:transition-none"
@@ -210,17 +250,20 @@ export function BackdropDemo() {
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex gap-2.5" role="group" aria-label="Fondo">
-          {BACKDROPS.map(([id, name], i) => (
+        <div className="flex flex-wrap gap-2.5" role="group" aria-label="Fondo">
+          {BACKDROPS.map(([src, name], i) => (
             <button
-              key={id}
+              key={name}
               type="button"
               aria-label={name}
               aria-pressed={i === bg}
-              onClick={() => setBg(i)}
-              className={`h-10 w-10 overflow-hidden rounded-xl transition hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${i === bg ? "ring-2 ring-brand-500 ring-offset-2 ring-offset-[#141B20]" : ""}`}
+              onClick={() => {
+                setTouched(true);
+                setBg(i);
+              }}
+              className={`h-10 w-10 overflow-hidden rounded-xl transition hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${i === bg ? "ring-2 ring-brand-500 ring-offset-2 ring-offset-[#151D23]" : ""}`}
             >
-              <img src={`${ASSETS}/fondos/${id}.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" />
+              <SafeImg src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
             </button>
           ))}
         </div>
@@ -231,8 +274,11 @@ export function BackdropDemo() {
               type="button"
               title={f.use}
               aria-pressed={i === shape}
-              onClick={() => setShape(i)}
-              className={`min-h-9 rounded-full px-4 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 ${i === shape ? "bg-brand-500 text-[#0E1317]" : "text-[#B7B9BA] hover:text-white"}`}
+              onClick={() => {
+                setTouched(true);
+                setShape(i);
+              }}
+              className={`min-h-10 rounded-full px-4 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 ${i === shape ? "bg-brand-500 text-[#0E1317]" : "text-[#B7B9BA] hover:text-white"}`}
             >
               {f.name}
             </button>
