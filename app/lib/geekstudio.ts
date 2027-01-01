@@ -1,7 +1,7 @@
 // Geek Studio: precios y fechas. Todo puro; Stripe y la base viven en `geekstudio.server.ts`.
 
-/** Versión a la venta: la que se descarga y la que se le avisa a la app. Antes de subirla aquí, sube su instalador a `saleInstallerKey`. */
-export const GEEKSTUDIO_VERSION = "0.8.2";
+/** Versión que se descarga (venta y testers) y la que se le avisa a la app. Antes de subirla aquí, sube su instalador a `saleInstallerKey`. */
+export const GEEKSTUDIO_VERSION = "0.8.3";
 
 export type GeekStudioPlan = "month" | "year";
 

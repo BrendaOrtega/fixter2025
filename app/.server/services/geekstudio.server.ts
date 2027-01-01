@@ -6,6 +6,7 @@ import Stripe from "stripe";
 import { getSetting } from "~/.server/config/settings.server";
 import { db } from "~/.server/db";
 import { sendCampaignEmail, startCampaign } from "~/.server/email-campaign.server";
+import { isTesterCode } from "~/.server/services/geekstudio-testers.server";
 import { toMembershipStatus } from "~/.server/services/membership.server";
 import {
   addMonths,
@@ -165,14 +166,19 @@ export async function createGeekStudioPortal(license: { stripeCustomerId: string
 /** Respuesta de `POST /api/geekstudio/license`. Contrato fijo con la app: no cambiar. */
 export async function checkGeekStudioLicense(key: string, now = new Date()) {
   const license = await findGeekStudioLicense(key);
-  if (!license) return null;
+  const latest = (await geekStudioOnSale()) ? { version: GEEKSTUDIO_VERSION, url: GEEKSTUDIO_DOWNLOAD_URL } : null;
+  if (!license) {
+    // Código de tester (GEEK-XXXXXX-XXXXXX): graba sin pagar y se renueva cada vez que la app pregunta.
+    if (!/^GEEK(-[0-9A-Z]{6}){2}$/i.test(key.trim()) || !(await isTesterCode(key))) return null;
+    return { active: true, plan: "tester", until: Math.floor(addMonths(now, 1).getTime() / 1000), offer: null, latest };
+  }
   await db.recLicense.update({ where: { id: license.id }, data: { lastSeenAt: now } });
   return {
     active: isGeekStudioActive(license, now),
     plan: license.plan as GeekStudioPlan,
     until: Math.floor(license.periodEnd.getTime() / 1000),
     offer: openOffer(license, now) ? { amount: GEEKSTUDIO_OFFER, url: offerUrl(license.key) } : null,
-    latest: (await geekStudioOnSale()) ? { version: GEEKSTUDIO_VERSION, url: GEEKSTUDIO_DOWNLOAD_URL } : null,
+    latest,
   };
 }
 

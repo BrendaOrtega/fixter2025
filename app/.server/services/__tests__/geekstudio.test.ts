@@ -56,6 +56,9 @@ vi.mock("~/.server/db", () => {
 });
 
 vi.mock("~/.server/config/settings.server", () => ({ getSetting: async () => fake.onSale }));
+vi.mock("~/.server/services/geekstudio-testers.server", () => ({
+  isTesterCode: async (c: string) => c.replace(/-/g, "") === "GEEKABC123DEF456",
+}));
 vi.mock("~/.server/tigrs", () => ({ getReadURL: async (key: string) => `https://files.test/${key}` }));
 
 vi.mock("~/utils/sesTransport", async (original) => ({
@@ -347,6 +350,15 @@ describe("API de la app", () => {
     fake.onSale = true;
     vi.setSystemTime(at("2027-03-01"));
     expect(await (await call(body)).json()).toMatchObject({ active: false, offer: null, latest: { version: GEEKSTUDIO_VERSION, url: "https://www.fixtergeek.com/geekstudio/descargar" } });
+  });
+  it("el código de tester activa la app sin crear licencia", async () => {
+    const r = await call(JSON.stringify({ key: "GEEK-ABC123-DEF456", version: "1" }));
+    expect([r.status, await r.json()]).toEqual([
+      200,
+      { active: true, plan: "tester", until: unix(at("2027-02-11")), offer: null, latest: null },
+    ]);
+    expect(rows).toHaveLength(0);
+    for (const key of ["GEEK-ABC123-DEF457", "GEEKABC123DEF456"]) expect((await call(JSON.stringify({ key, version: "1" }))).status).toBe(404);
   });
   it("404 si no existe y 400 si el cuerpo está mal", async () => {
     const r = await call(JSON.stringify({ key: "GEEK-0000-0000-0000-0000", version: "1" }));

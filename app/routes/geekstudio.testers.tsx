@@ -1,8 +1,10 @@
-// `/geekstudio/testers`: descarga con código mientras Geek Studio no está a la venta.
+// `/geekstudio/testers`: descarga con código. Es el mismo instalador que se vende; el código también activa la app.
 import { data, Form, redirect, useActionData, type ActionFunctionArgs } from "react-router";
 import { CodeInput } from "~/components/geekstudio/CodeInput";
 import { geekStudioCta, geekStudioLink, GeekStudioPanel } from "~/components/geekstudio/GeekStudioBlocks";
-import { isTesterCode, testerInstallerUrl } from "~/.server/services/geekstudio-testers.server";
+import { isTesterCode } from "~/.server/services/geekstudio-testers.server";
+import { getReadURL } from "~/.server/tigrs";
+import { GEEKSTUDIO_VERSION, saleInstallerKey } from "~/lib/geekstudio";
 
 export const meta = () => [
   { title: "Geek Studio para testers | FixterGeek" },
@@ -15,7 +17,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (!(await isTesterCode(typed.join("")))) {
     return data({ error: "Ese código no es válido. Revisa cómo lo escribiste.", typed }, { status: 403 });
   }
-  const url = await testerInstallerUrl().catch((e) => {
+  const url = await getReadURL(saleInstallerKey(GEEKSTUDIO_VERSION), 10 * 60).catch((e) => {
     console.error("[geekstudio] testers:", e instanceof Error ? e.message : e);
     return null;
   });
@@ -26,6 +28,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 const steps = [
   "Abre el archivo descargado y arrastra Geek Studio a tu carpeta Aplicaciones. Si ya la tenías, elige «Reemplazar».",
   "Abre Geek Studio y confirma que quieres abrir una app descargada de internet.",
+  "Escribe ahí el mismo código, con sus guiones, y da clic en «Activar».",
   "Dale permiso para grabar la pantalla cuando te lo pida y vuelve a abrirlo.",
 ];
 
