@@ -77,7 +77,7 @@ const faqs = [
   },
   {
     q: "¿Mi grabación se sube a algún lado?",
-    a: "No. Los cortes, el texto y los subtítulos se hacen en tu Mac. La primera vez que pides el texto, Geek Studio descarga un modelo de voz de 220 MB. Esa función necesita una Mac con chip Apple (M1 o posterior).",
+    a: "Sólo cuando tú presionas «Publicar». A YouTube se manda directo desde tu Mac. Para Facebook subimos una copia temporal, que se borra después de publicarse. Los cortes, el texto y los subtítulos se hacen en tu Mac. La primera vez que pides el texto, Geek Studio descarga un modelo de voz de 220 MB. Esa función necesita una Mac con chip Apple (M1 o posterior).",
   },
   {
     q: "¿Guarda lo que escribo en el teclado?",
@@ -169,7 +169,7 @@ export default function GeekStudioLanding() {
         <div className={wrap}>
           <h2 className={`${h2} mx-auto max-w-[22ch] text-balance text-center`}>Terminas de grabar y ya tienes tu video</h2>
           <p className="mx-auto mt-4 max-w-[54ch] text-balance text-center text-lg leading-relaxed text-[#B7B9BA]">
-            El editor se abre con los acercamientos puestos. Todo se hace en tu Mac: tu grabación no se sube a ningún lado.
+            El editor se abre con los acercamientos puestos. Todo se hace en tu Mac, y tu video sale de ahí hasta que tú lo publicas.
           </p>
           <Shot src="/geekstudio-app/editor.jpg?v=2" alt="Editor de Geek Studio con la vista previa del video, los fondos y la línea de tiempo con cortes y acercamientos" width={1600} height={1000} className="mt-12 shadow-[0_40px_90px_-20px_rgba(0,0,0,0.75)]" />
           <dl className="mt-14 grid gap-x-10 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
@@ -180,6 +180,19 @@ export default function GeekStudioLanding() {
               </div>
             ))}
           </dl>
+        </div>
+      </section>
+
+      <section className="border-t border-[#232D33] py-24">
+        <div className={`${wrap} grid items-center gap-12 lg:grid-cols-[1fr_1.05fr]`}>
+          <div>
+            <h2 className={h2}>Publícalo en tu canal y en tu Página</h2>
+            <p className="mt-4 max-w-[46ch] text-lg leading-relaxed text-[#B7B9BA]">
+              Escribes el título, eliges YouTube, Facebook o los dos y presionas «Publicar». Tu video sale para todo el mundo y recibes la liga para compartirlo.
+            </p>
+            <p className="mt-4 max-w-[46ch] leading-relaxed text-[#9AA7AA]">En YouTube también puedes dejarlo sólo para quien tenga la liga. Facebook permite publicar en Páginas, no en perfiles personales.</p>
+          </div>
+          <img src="/geekstudio-app/publicar.jpg" alt="Hoja «Publicar» de Geek Studio con título, un canal de YouTube y una Página de Facebook" width={1280} height={1180} loading="lazy" className="h-auto w-full rounded-2xl border border-white/10" />
         </div>
       </section>
 
