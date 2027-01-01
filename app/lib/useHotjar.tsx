@@ -2,6 +2,8 @@ import { useEffect } from "react";
 
 export default () => {
   useEffect(() => {
+    // `/geekstudio/*` lleva la clave de la licencia en la URL: no se le manda a terceros.
+    if (window.location.pathname.startsWith("/geekstudio/")) return;
     const script = document.createElement("script");
     script.innerText = `
         (function(h,o,t,j,a,r){

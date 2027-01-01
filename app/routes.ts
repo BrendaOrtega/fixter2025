@@ -116,9 +116,14 @@ export default [
   route("en-vivo/v/:id/:key", "routes/en-vivo.v.$id.$key.tsx"), // liga pública de una grabación (sin cuenta)
   route("en-vivo/embed/:id/:key", "routes/en-vivo.embed.$id.$key.tsx"), // la misma, para insertar con iframe
   route("en-vivo/logo/:slug", "routes/en-vivo.logo.$slug.ts"), // logo del espacio: 200 directo + subida del dueño
-  route("geekstudio", "routes/geekstudio.tsx"), // landing de Geek Studio, la app de Mac para grabar ventanas
-  route("grec", "routes/grec.tsx"), // dirección anterior: redirige
+  // Geek Studio, la app de Mac para grabar ventanas: venta, clave, portal de pago y oferta anual.
+  route("geekstudio", "routes/geekstudio.tsx"),
+  route("grec", "routes/grec.tsx"), // dirección anterior
   route("geekstudio/testers", "routes/geekstudio.testers.tsx"), // descarga con código
+  route("geekstudio/descargar", "routes/geekstudio.descargar.ts"), // instalador de venta
+  route("geekstudio/gracias", "routes/geekstudio.gracias.tsx"),
+  route("geekstudio/cuenta", "routes/geekstudio.cuenta.tsx"),
+  route("geekstudio/oferta", "routes/geekstudio.oferta.tsx"),
   route("software-factory", "routes/software-factory.tsx", { id: "software-factory" }), // mismo componente que /anti-factory
   route("seis-piezas", "routes/seis-piezas.tsx"), // regalo del webinar → PDF en EasyBits
   route("webinar-1/slides", "routes/webinar-1.slides.tsx"), // ruta vieja ya compartida → canónica
@@ -236,6 +241,7 @@ export default [
     route("leadmagnets", "routes/api/leadmagnets.ts"),
     route("waitlist", "routes/api/waitlist.ts"),
     route("geekstudio/publish", "routes/api/geekstudio.publish.ts"), // la app Geek Studio publica en YouTube y Facebook
+    route("geekstudio/license", "routes/api/geekstudio.license.ts"), // la app Geek Studio valida su clave
     route("coach", "routes/api/coach.tsx"),
     route("coach/checkout", "routes/api/coach.checkout.tsx"),
     // route("clean", "routes/api/cleaun_up.tsx"), // dev only

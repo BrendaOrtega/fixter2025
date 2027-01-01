@@ -1833,3 +1833,36 @@ model YiviPost {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+/// Licencia de Geek Studio, la app de Mac que se vende en `/geekstudio`. Copia de la suscripción de Stripe, que manda.
+model RecLicense {
+  id                   String    @id @default(auto()) @map("_id") @db.ObjectId
+  /// GEEK-XXXX-XXXX-XXXX-XXXX
+  key                  String    @unique
+  email                String
+  plan                 String // month | year
+  status               String // active | past_due | canceled
+  periodEnd            DateTime
+  /// Inicio de la suscripción: de aquí salen las ventanas de la oferta anual.
+  startedAt            DateTime
+  /// Canceló y sólo le queda lo ya pagado: ni aviso de renovación ni oferta.
+  cancelAtPeriodEnd    Boolean   @default(false)
+  stripeCustomerId     String
+  stripeSubscriptionId String    @unique
+  /// Última vez que la app validó la clave.
+  lastSeenAt           DateTime?
+
+  // Correos ya mandados. Con valor inicial y no null: Mongo no encuentra un campo ausente al filtrar por null.
+  keyEmailed        Boolean @default(false)
+  /// `periodEnd` (ISO) de la última renovación avisada.
+  noticedPeriod     String  @default("")
+  /// Mes de cobro de la última oferta mandada (1, 6, 12…).
+  offeredMonth      Int     @default(0)
+  /// Cobros rechazados al pasar a anual: cambia la llave de idempotencia para poder reintentar.
+  annualTries       Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("rec_licenses")
+}

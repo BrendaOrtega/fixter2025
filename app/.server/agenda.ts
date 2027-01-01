@@ -290,6 +290,13 @@ getAgenda().define("club_gift_ending", { lockLifetime: 15 * 60 * 1000 }, async (
   if (sent) console.info(`Avisos de fin de regalo del club: ${sent} correos`);
 });
 
+// Geek Studio: claves pendientes, aviso 7 días antes de cada renovación y oferta anual. Diario y sólo en producción.
+getAgenda().define("geekstudio_emails", { lockLifetime: 15 * 60 * 1000 }, async () => {
+  const { sendGeekStudioEmails } = await import("./services/geekstudio.server");
+  const { sent } = await sendGeekStudioEmails();
+  if (sent) console.info(`Geek Studio: ${sent} correos`);
+});
+
 // Cajas de llamadas bajo demanda (9-dic-2026): cada hora se tiran los transmisores y las cajas de
 // salas automáticas que llevan 24 h sin uso (siempre queda un transmisor libre). Sólo producción.
 getAgenda().define("call_boxes_reap", { lockLifetime: 30 * 60 * 1000 }, async () => {
@@ -325,6 +332,7 @@ export const initializeAgenda = async () => {
     // 10 am CDMX: la ventana es de un día, así que cada regalo cae en una sola corrida.
     await agenda.every("0 10 * * *", "club_gift_ending", {}, { timezone: "America/Mexico_City" });
     console.info("🎁 Avisos de fin de regalo del club a diario (10 am CDMX)");
+    await agenda.every("0 10 * * *", "geekstudio_emails", {}, { timezone: "America/Mexico_City" });
     await agenda.every("1 hour", "call_boxes_reap");
   }
 

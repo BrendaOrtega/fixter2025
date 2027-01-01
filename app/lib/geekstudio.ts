@@ -73,3 +73,7 @@ export const mxn = (n: number) => `$${n.toLocaleString("es-MX")} MXN`;
 
 export const longDate = (d: Date) =>
   d.toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "long", year: "numeric" });
+
+/** Dónde vive el instalador de venta de esa versión; `null` si la versión falta o no es `1.2.3`. */
+export const saleInstallerKey = (version: string | undefined): string | null =>
+  version && /^\d+\.\d+\.\d+$/.test(version) ? `geekstudio/venta/GeekStudio-${version}.dmg` : null;

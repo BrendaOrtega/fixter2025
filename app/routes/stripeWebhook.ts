@@ -21,6 +21,7 @@ import {
   syncSubscription,
 } from "~/.server/services/membership.server";
 import { LIVE_PLAN_TYPE, syncLiveFromCheckout, syncLiveSubscription } from "~/.server/services/live-plan.server";
+import { GEEKSTUDIO_TYPE, syncGeekStudioFromCheckout, syncGeekStudioSubscription } from "~/.server/services/geekstudio.server";
 import {
   fulfillAntiFactory,
   isAntiFactoryType,
@@ -56,6 +57,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     case "customer.subscription.created":
     case "customer.subscription.updated":
     case "customer.subscription.deleted":
+      // Geek Studio: se relee la suscripción en Stripe, así que da igual el orden en que lleguen los eventos.
+      if (event.data.object.metadata?.type === GEEKSTUDIO_TYPE) {
+        await syncGeekStudioSubscription(event.data.object.id);
+        return new Response(null);
+      }
       // Planes de `/en-vivo`: misma suscripción de Stripe, otro `type` en la metadata.
       if (event.data.object.metadata?.type === LIVE_PLAN_TYPE) await syncLiveSubscription(event.data.object);
       else await syncSubscription(event.data.object);
@@ -84,6 +90,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     case "checkout.session.completed":
       const session = event.data.object;
       invariant(session.metadata);
+      if (session.metadata.type === GEEKSTUDIO_TYPE) {
+        await syncGeekStudioFromCheckout(session);
+        return new Response(null);
+      }
       const email = session.customer_email || session.customer_details?.email;
       if (!email) return data("No email received", { status: 404 });
 
