@@ -485,6 +485,8 @@ model Post {
 
   // defaults
   published Boolean @default(false)
+  // Publicación programada: a esta hora el cron (`publish_due_posts`) lo publica. Sin fecha, se publica a mano.
+  publishAt DateTime?
 
   // Content (Markdown or Tiptap JSON)
   body          String? // Backward compatibility (Markdown)

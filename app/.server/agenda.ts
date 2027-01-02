@@ -309,6 +309,13 @@ getAgenda().define("call_boxes_reap", { lockLifetime: 30 * 60 * 1000 }, async ()
   await applyMainTurn().then((s) => console.log("[turn]", s)).catch((e) => console.error("[turn]", e));
 });
 
+// Posts del blog con fecha (`publishAt`): salen solos al llegar su hora. Sólo en producción.
+getAgenda().define("publish_due_posts", { lockLifetime: 5 * 60 * 1000 }, async () => {
+  const { publishDuePosts } = await import("./services/scheduled-posts.server");
+  const slugs = await publishDuePosts();
+  if (slugs.length) console.info(`Blog: publicados ${slugs.join(", ")}`);
+});
+
 // Initialize Agenda with all job definitions
 export const initializeAgenda = async () => {
   const agenda = getAgenda();
@@ -334,6 +341,7 @@ export const initializeAgenda = async () => {
     console.info("🎁 Avisos de fin de regalo del club a diario (10 am CDMX)");
     await agenda.every("0 10 * * *", "geekstudio_emails", {}, { timezone: "America/Mexico_City" });
     await agenda.every("1 hour", "call_boxes_reap");
+    await agenda.every("5 minutes", "publish_due_posts");
   }
 
   // Start backup scheduler (Domingos 3:00 AM)
