@@ -11,6 +11,7 @@
     "deploy": "git push origin main",
     "prisma": "npx -y prisma generate",
     "test": "vitest",
+    "blog": "node scripts/blog.mjs",
     "newsletter:check": "npx tsx scripts/check-newsletter-migration.ts",
     "newsletter:migrate": "npx tsx scripts/migrate-newsletter-data.ts",
     "sequences:create": "npx tsx scripts/create-sample-sequences.ts",

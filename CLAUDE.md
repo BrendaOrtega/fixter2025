@@ -130,6 +130,8 @@ await db.post.create({
 
 **Via API**: `POST /api/blog.save-post` con JSON body (usa el blog editor en `/admin/blog-editor/new`).
 
+**Desde la terminal, con fecha de salida** (1-ene-2027): `npm run blog` muestra los comandos (`ls`, `add`, `at`, `cancel`, `now`, `rm`). Escribe en producción. Las fechas son hora de México y el post sale solo, con hasta 5 min de margen (`publishAt` + cron `publish_due_posts`). El editor web todavía no programa: ahí, guardar publica de inmediato.
+
 **Autores válidos**: bliss (@hectorbliss), brendi (@brendago), david (@DeividZavala).
 
 **Tags disponibles**: react, typescript, javascript, css, tailwind, node, prisma, nextjs, remix, vite, ai, claude, openai, agentes, tutorial, opinion, carrera.
